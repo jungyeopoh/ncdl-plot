@@ -39,3 +39,4 @@
 | 2026-11-22 08:42 | 29 | B-039 clock-time columns | committed | 111 tests, bench 28/28 | before: timestamps became 1000 category names or were dropped |
 | 2026-11-22 08:43 | 30 | fit box: only the quoted numbers (τ; τ1, τ2; slope) | committed | 111 tests | full parameter set stays in Checks |
 | 2026-11-22 08:44 | 31 | heatmap cells: counts / row % / % of all in the GUI | committed | 111 tests | - |
+| 2026-11-22 08:49 | 32 | GUI smoke test of all 20 synthetic files (load, log toggle, undo) | committed | 112 tests | heatmap info note no longer shown as a warning; loads 0.3-1.2 s incl. 3 renders |

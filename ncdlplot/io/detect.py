@@ -541,7 +541,7 @@ def _heatmap_spec(path: Path, sheet, df: pd.DataFrame, size: Size | None) -> Fig
     hm = Heatmap(data="d", columns=[str(c) for c in df.columns[1:]], row_labels=str(df.columns[0]))
     return FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path))},
                       series=[], x=Axis(title=xtitle), y=Axis(title=ytitle), heatmap=hm, legends=[],
-                      size=size or Size(), notes=["matrix table -> heatmap (B-019)"])
+                      size=size or Size())
 
 
 def _category_spec(path: Path, sheet, df: pd.DataFrame, xc: ColumnInfo, ycs: list[ColumnInfo],
