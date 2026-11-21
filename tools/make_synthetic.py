@@ -99,6 +99,15 @@ def main():
         pd.DataFrame({"Setting": ["SYNTHETIC TEST DATA", "Test", "Device"],
                       "Value": ["not measured", "vds-id", "nmosfet"]}).to_excel(xw, sheet_name="Settings", index=False)
         pd.concat(rows).to_excel(xw, sheet_name="Run1", index=False)
+    # 11. category tables (B-012): names on X -> bars
+    with open(OUT / "accuracy_compare.csv", "w", encoding="utf-8") as f:
+        f.write(TAG + "\nMethod,Accuracy (%)\n")
+        for name, acc in (("Software", 97.9), ("Ideal device", 96.8), ("This work", 95.4), ("Linear model", 91.2)):
+            f.write(f"{name},{acc}\n")
+    with open(OUT / "dataset_accuracy.csv", "w", encoding="utf-8") as f:
+        f.write(TAG + "\nDataset,Software (%),This work (%)\n")
+        for name, a, b in (("MNIST", 98.1, 96.9), ("Fashion-MNIST", 89.5, 86.2), ("CIFAR-10", 81.3, 74.8)):
+            f.write(f"{name},{a},{b}\n")
     print("wrote", sorted(q.name for q in OUT.iterdir()))
 
 

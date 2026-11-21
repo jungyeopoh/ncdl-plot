@@ -12,6 +12,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.legend import Legend as MplLegend
 from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 from matplotlib.ticker import FixedFormatter, FixedLocator, NullFormatter
 
 from ..io.formulas import apply_formulas
@@ -83,12 +84,36 @@ def _grow(m: np.ndarray) -> np.ndarray:
     return g
 
 
+def is_categorical(df: pd.DataFrame, col: str) -> bool:
+    """B-012: a text column (sample names, methods, states) is a category axis."""
+    if col not in df.columns:
+        return False
+    v = df[col]
+    if pd.api.types.is_numeric_dtype(v):
+        return False
+    return bool(pd.to_numeric(v.dropna(), errors="coerce").isna().any())
+
+
+def categories(df: pd.DataFrame, col: str) -> list[str]:
+    """Category names in order of first appearance."""
+    out: list[str] = []
+    for v in df[col].dropna().astype(str):
+        if v not in out:
+            out.append(v)
+    return out
+
+
 def series_xy(s: Series, df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     for col in (s.x, s.y):
         if col not in df.columns:
             raise KeyError(f"Column '{col}' not found. Available: {list(df.columns)}")
     keep = row_mask(df, s.where)
-    x = df[s.x].to_numpy(dtype=float)[keep] * s.x_factor
+    if is_categorical(df, s.x):
+        cats = categories(df, s.x)
+        pos = df[s.x].map(lambda v: cats.index(str(v)) if pd.notna(v) else np.nan)
+        x = pos.to_numpy(dtype=float)[keep]
+    else:
+        x = df[s.x].to_numpy(dtype=float)[keep] * s.x_factor
     y = df[s.y].to_numpy(dtype=float)[keep] * s.y_factor
     if s.abs_y:
         y = np.abs(y)
@@ -127,8 +152,20 @@ def _sizes(item, k):
     return lw, ms, mew
 
 
-def legend_handle(item, k) -> Line2D:
+def _bar_kw(item, k) -> dict:
+    """Filled bars: colour face with a black outline; white bars: coloured outline (R-DATA style)."""
+    ew = item.line_width if item.line_width is not None else theme.AT15["ref_w"] * k
+    if item.marker_fill == "filled":
+        return dict(facecolor=item.color, edgecolor="#000000", linewidth=ew)
+    if item.marker_fill == "white":
+        return dict(facecolor="white", edgecolor=item.color, linewidth=max(ew, theme.AT15["marker_edge"] * k))
+    return dict(facecolor="none", edgecolor=item.color, linewidth=max(ew, theme.AT15["marker_edge"] * k))
+
+
+def legend_handle(item, k):
     lw, ms, mew = _sizes(item, k)
+    if item.kind == "bar":
+        return Patch(**_bar_kw(item, k))
     if item.kind == "scatter":
         return Line2D([], [], ls="None", **_marker_kw(item.color, item.marker, ms, mew, item.marker_fill))
     if item.kind == "line":
@@ -144,6 +181,9 @@ def auto_entries(spec: FigureSpec) -> list[LegendEntry]:
         if not s.label or not s.visible:
             continue
         e = entries.setdefault(s.label, {"label": s.label, "color": s.color, "has_line": False, "has_mark": False})
+        if s.kind == "bar":
+            e.update(bar=True, marker_fill=s.marker_fill, line_width=s.line_width, color=s.color)
+            continue
         if s.kind in ("line", "line+symbol"):
             e.update(has_line=True, line_style=s.line_style if not s.segments else s.segments[0].line_style,
                      line_width=s.line_width)
@@ -154,6 +194,8 @@ def auto_entries(spec: FigureSpec) -> list[LegendEntry]:
     out = []
     for e in entries.values():
         kind = "line+symbol" if e["has_line"] and e["has_mark"] else ("line" if e["has_line"] else "scatter")
+        if e.pop("bar", False):
+            kind = "bar"
         kw = {k: v for k, v in e.items() if k in LegendEntry.model_fields and v is not None}
         out.append(LegendEntry(kind=kind, **kw))
     return out
@@ -298,6 +340,52 @@ def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positiv
     return (lo, hi), list(zip(majors, labels if a.tick_labels else [""] * len(majors)))
 
 
+def _setup_category_axis(ax, a: Axis, cats: list[str]):
+    """B-012: one major tick per category, labelled with its name; no minor ticks."""
+    lo, hi = a.range if a.range else (-0.5, len(cats) - 0.5)
+    majors = list(range(len(cats)))
+    labels = [to_mathtext(c) for c in cats] if a.tick_labels else [""] * len(cats)
+    ax.set_xlim((hi, lo) if a.reverse else (lo, hi))
+    ax.xaxis.set_major_locator(FixedLocator(majors))
+    ax.xaxis.set_major_formatter(FixedFormatter(labels))
+    ax.xaxis.set_minor_locator(FixedLocator([]))
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.set_xlabel(to_mathtext(a.title))
+    return (lo, hi), list(zip(majors, labels))
+
+
+def _wrap2(label: str) -> str:
+    """Two lines, broken at the space nearest the middle."""
+    sp = [i for i, ch in enumerate(label) if ch == " "]
+    if not sp:
+        return label
+    i = min(sp, key=lambda j: abs(j - len(label) / 2))
+    return label[:i] + "\n" + label[i + 1:]
+
+
+def _labels_overlap(fig, ax, gap_px: float = 2.0) -> bool:
+    r = fig.canvas.get_renderer()
+    boxes = sorted((t.get_window_extent(r) for t in ax.xaxis.get_ticklabels() if t.get_text()),
+                   key=lambda b: b.x0)
+    return any(b.x0 < a.x1 + gap_px for a, b in zip(boxes, boxes[1:]))
+
+
+def _fit_category_labels(fig, ax, cats: list[str]) -> bool:
+    """B-012: overlapping category names are wrapped onto two lines, then tilted 45 degrees."""
+    if not _labels_overlap(fig, ax):
+        return False
+    ax.xaxis.set_major_formatter(FixedFormatter([to_mathtext(_wrap2(c)) for c in cats]))
+    for t in ax.xaxis.get_ticklabels():
+        t.set_linespacing(1.0)
+    if _labels_overlap(fig, ax):
+        ax.xaxis.set_major_formatter(FixedFormatter([to_mathtext(c) for c in cats]))
+        for t in ax.xaxis.get_ticklabels():
+            t.set_rotation(45)
+            t.set_ha("right")
+            t.set_rotation_mode("anchor")
+    return True
+
+
 def apply_frame_style(ax, ax2, spec: FigureSpec, k: float) -> None:
     """F-003: frame line width/colour, tick length/width/direction, per-axis colour."""
     fs = spec.frame
@@ -343,7 +431,12 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
     ax2 = ax.twinx() if any(s.visible and s.axis == "right" for s in spec.series) else None
     res.ax2 = ax2
     xs, ys, ys2, scatter_artists = [], [], [], []
-    for s in spec.series:
+    bars = [i for i, s in enumerate(spec.series) if s.visible and s.kind == "bar"]
+    cats: list[str] = []
+    for s in spec.series:   # B-012: one category axis shared by every series with a text X column
+        if s.visible and is_categorical(tables[s.data], s.x):
+            cats += [c for c in categories(tables[s.data], s.x) if c not in cats]
+    for si, s in enumerate(spec.series):
         if not s.visible:
             continue
         target = ax2 if (ax2 is not None and s.axis == "right") else ax
@@ -351,6 +444,24 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
         x, y = axis_absolute(spec, s, tables[s.data], x, y)
         lw, ms, mew = _sizes(s, k)
         mk = _marker_kw(s.color, s.marker, ms, mew, s.marker_fill)
+        if cats and is_categorical(tables[s.data], s.x):   # positions on the shared category axis
+            own = categories(tables[s.data], s.x)
+            x = np.array([cats.index(own[int(v)]) if np.isfinite(v) else np.nan for v in x])
+        if s.kind == "bar":   # grouped side by side when several bar series share the x positions
+            ux = np.unique(x[np.isfinite(x)])
+            spacing = float(np.min(np.diff(ux))) if ux.size > 1 else 1.0
+            w = s.bar_width * spacing / len(bars)
+            off = (bars.index(si) - (len(bars) - 1) / 2) * w
+            ok = np.isfinite(x) & np.isfinite(y)
+            for r in target.bar(x[ok] + off, y[ok], width=w, align="center",
+                                zorder=s.z if s.z is not None else 2.5, **_bar_kw(s, k)):
+                r.set_gid("ncdl-bar")   # legend placement treats bars as data (shades are not)
+            xs.append(np.concatenate([x[ok] + off - w / 2, x[ok] + off + w / 2]))
+            yb = y[ok]
+            if not ((spec.y2 if target is ax2 else spec.y) or Axis()).scale == "log":
+                yb = np.append(yb, 0.0)          # bars start at zero: the axis must show it
+            (ys2 if target is ax2 else ys).append(yb)
+            continue
         if s.kind == "scatter":
             scatter_artists += [(ln, target) for ln in target.plot(
                 x[:: s.every], y[:: s.every], ls="None", zorder=s.z if s.z is not None else 4, **mk)]
@@ -377,7 +488,10 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
     ylo, yhi = T.finite_minmax(ys)
     xpos = T.finite_minmax([a[a > 0] for a in xs])[0]
     ypos = T.finite_minmax([a[a > 0] for a in ys])[0]
-    res.limits["x"], res.tick_labels["x"] = _setup_axis(ax, "x", spec.x, xlo, xhi, xpos, res.warnings)
+    if cats:
+        res.limits["x"], res.tick_labels["x"] = _setup_category_axis(ax, spec.x, cats)
+    else:
+        res.limits["x"], res.tick_labels["x"] = _setup_axis(ax, "x", spec.x, xlo, xhi, xpos, res.warnings)
     res.limits["y"], res.tick_labels["y"] = _setup_axis(ax, "y", spec.y, ylo, yhi, ypos, res.warnings,
                                                         headroom=True)
     if ax2 is not None:
@@ -407,6 +521,8 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
         ln.set_clip_on(False)
     ax.tick_params(which="both", top=False, right=False)  # R-AXIS-02 (right ticks only for a twin axis)
     apply_frame_style(ax, ax2, spec, k)
+    if cats:
+        ax.tick_params(axis="x", which="major", length=0)   # names sit under the bars, no tick marks
 
     # R-SHADE-01: shaded regions behind everything, filled to the axis end
     for sh in spec.shades:
@@ -448,8 +564,11 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
 
     # first layout pass: fixes the frame size so legend placement is measured at final size
     layout.apply_size(fig, ax, spec.size, res)
+    if cats and spec.x.tick_labels and _fit_category_labels(fig, ax, cats):
+        layout.apply_size(fig, ax, spec.size, res)
+        res.tick_labels["x"] = [(i, t.get_text()) for i, t in enumerate(ax.xaxis.get_ticklabels())]
     for s in spec.series:  # arrows need the final frame size (lengths are physical)
-        if s.visible and s.arrows == "auto" and s.kind != "scatter":
+        if s.visible and s.arrows == "auto" and s.kind in ("line", "line+symbol"):
             x, y, _ = series_xy(s, tables[s.data])
             draw_sweep_arrows(ax, x, y, s.color, _sizes(s, k)[0], k)
     legends = []

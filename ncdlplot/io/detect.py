@@ -143,7 +143,14 @@ def analyze(df: pd.DataFrame) -> list[ColumnInfo]:
     meta = df.attrs.get("column_meta", {}) or {}
     dx, dy = df.attrs.get("default_x"), set(df.attrs.get("default_y", []) or [])
     out = []
+    from ..core.renderer import is_categorical
     for c in df.columns:
+        if is_categorical(df, c):   # B-012: sample / method / state names -> category axis
+            label, unit = split_header(c)
+            n = int(df[c].notna().sum())
+            out.append(ColumnInfo(c, label, unit, "category", 0.9,
+                                  features={"n": n, "unique": int(df[c].nunique()), "categorical": True}))
+            continue
         info = guess(c, df[c].to_numpy(dtype=float))
         m = meta.get(c)
         if m:
@@ -171,7 +178,7 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
             pref = X_PREFERENCE.index(c.quantity) if c.quantity in X_PREFERENCE else len(X_PREFERENCE)
             shape = c.features.get("sweep") or c.features.get("monotonic") or c.features.get("repeating")
             step_var = c.features.get("blocks", False)  # a few repeated values = series parameter, not X
-            hint = 0 if c.features.get("x_hint") else 1   # adapter: the swept terminal / time column
+            hint = 0 if (c.features.get("x_hint") or c.features.get("categorical")) else 1   # adapter: swept terminal
             return (hint, 1 if c.features.get("group_hint") else 0, 0 if shape else 1, 1 if step_var else 0,
                     pref, cols.index(c))
         cand = sorted(free, key=xkey)
@@ -187,7 +194,8 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
         if c.name == group:
             c.role = "group"
     if y is None:
-        rest = [c for c in cols if c.role == "unused" and not c.features.get("skip")]
+        rest = [c for c in cols if c.role == "unused" and not c.features.get("skip")
+                and not c.features.get("categorical")]
         hinted = [c for c in rest if c.features.get("y_hint")]
         rest = hinted or rest            # adapter: what the test measures (not formulas, not forced values)
         if rest:
@@ -202,7 +210,7 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
     if y2 is None and auto_y and y:
         # B-005: one other measured quantity (e.g. applied pulse voltage next to current) -> right axis
         primary_q = next(c.quantity for c in cols if c.name == y[0])
-        rest = [c for c in cols if c.role == "unused" and c.quantity not in ("unknown", "count", primary_q)
+        rest = [c for c in cols if c.role == "unused" and c.quantity not in ("unknown", "count", "category", primary_q)
                 and not c.features.get("skip")]
         if any(c.features.get("y_hint") for c in cols):
             rest = [c for c in rest if c.features.get("y_hint")]
@@ -306,6 +314,8 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
         if drop:
             notes.append("not plotted (a third quantity): " + ", ".join(f"{c.name} [{c.quantity}]" for c in drop))
 
+    if xc.features.get("categorical"):
+        return _category_spec(path, sheet, df, xc, ycs + y2cs, size, formulas, notes)
     xv = df[xc.name].to_numpy(dtype=float)
     yv = np.concatenate([df[c.name].to_numpy(dtype=float) for c in ycs])
     yq = ycs[0].quantity
@@ -408,6 +418,28 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
                       series=series, x=xa, y=ya, y2=y2a, legends=[Legend()] if legend_needed else [],
                       size=size or Size(), notes=notes)
     return spec
+
+
+def _category_spec(path: Path, sheet, df: pd.DataFrame, xc: ColumnInfo, ycs: list[ColumnInfo],
+                   size: Size | None, formulas, notes: list[str]) -> FigureSpec:
+    """B-012: names on X (samples, methods, states) -> grouped bars, one colour per Y column."""
+    ycs = [c for c in ycs if c.quantity == ycs[0].quantity] or ycs[:1]
+    yv = np.concatenate([df[c.name].to_numpy(dtype=float) for c in ycs])
+    yf, yunit = _scale_for(ycs[0], yv, False)
+    n = len(ycs)
+    colors = ["#000000"] if n == 1 else [theme.ORIGIN_COLORS[i % 10] for i in range(n)]
+    series = [Series(data="d", x=xc.name, y=c.name, label=(param_label(c.label) or c.label) if n > 1 else None,
+                     kind="bar", color=colors[i], marker_fill="filled" if n > 1 else "white",
+                     y_factor=yf, bar_width=0.6 if n == 1 else 0.8)
+              for i, c in enumerate(ycs)]
+    sym = axis_symbol(ycs[0]) if n == 1 else (QUANTITIES.get(ycs[0].quantity, ("",))[0] or ycs[0].label)
+    unit = yunit or ycs[0].unit
+    ya = Axis(title=f"{sym} ({unit})" if unit else sym)
+    xa = Axis(title=xc.label if xc.label.lower() not in ("name", "sample", "col1") else "")
+    return FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path),
+                                                          formulas=dict(formulas or {}))},
+                      series=series, x=xa, y=ya, legends=[Legend()] if n > 1 else [], size=size or Size(),
+                      notes=notes)
 
 
 def describe(path, sheet=None) -> str:

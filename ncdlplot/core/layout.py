@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 from matplotlib.legend import Legend as MplLegend
 from matplotlib.lines import Line2D
+from matplotlib.patches import Rectangle
 from matplotlib.text import Text
 from matplotlib.transforms import Bbox
 
@@ -87,6 +88,17 @@ def data_points_display(ax, max_per_line: int = 4000) -> np.ndarray:
                 pts.append(d)
         else:
             pts.append(xy[ok])
+    for a in ax.figure.axes:   # B-012: bars count as data over their whole area (a 3 px grid)
+        for r in a.patches:
+            if not isinstance(r, Rectangle) or not r.get_visible() or r.get_gid() != "ncdl-bar":
+                continue
+            bb = r.get_window_extent()
+            if not np.all(np.isfinite([bb.x0, bb.y0, bb.x1, bb.y1])) or bb.width <= 0 or bb.height <= 0:
+                continue
+            gx = np.linspace(bb.x0, bb.x1, max(2, int(bb.width // 3) + 1))
+            gy = np.linspace(bb.y0, bb.y1, max(2, int(bb.height // 3) + 1))
+            g = np.array(np.meshgrid(gx, gy)).reshape(2, -1).T
+            pts.append(g[:: max(1, len(g) // 2000)])
     if not pts:
         return np.zeros((0, 2))
     return np.vstack(pts)

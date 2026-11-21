@@ -119,3 +119,47 @@ def test_workbook_picks_data_sheet():
     spec = auto_spec(SYN / "multisheet_like.xlsx")
     assert spec.series[0].x == "DrainV" and len(spec.series) == 3     # one curve per GateV step
     assert spec.x.title == "V_{D} (V)" and spec.series[0].label == "V_{G} = 1 V"
+
+
+# ---------------------------------------------------------------- B-012 categories and bars
+def test_category_csv_gives_bars():
+    df = read_table(SYN / "accuracy_compare.csv")
+    assert df["Method"].tolist()[:2] == ["Software", "Ideal device"]
+    spec = auto_spec(SYN / "accuracy_compare.csv")
+    assert [s.kind for s in spec.series] == ["bar"] and spec.series[0].x == "Method"
+    assert spec.y.title == "Accuracy (%)" and spec.legends == []
+    res = render(spec)
+    assert [t.replace("\n", " ") for _, t in res.tick_labels["x"]] == \
+        ["Software", "Ideal device", "This work", "Linear model"]
+    assert res.limits["y"][0] == 0                      # bars start at zero
+    assert not res.overlaps
+
+
+def test_grouped_bars_side_by_side():
+    spec = auto_spec(SYN / "dataset_accuracy.csv")
+    assert [s.kind for s in spec.series] == ["bar", "bar"] and len(spec.legends) == 1
+    res = render(spec)
+    rects = [p for p in res.ax.patches if p is not res.ax.patch]
+    assert len(rects) == 6
+    first = sorted((r.get_x(), r.get_x() + r.get_width()) for r in rects)[:2]
+    assert first[0][1] <= first[1][0] + 1e-9            # neighbours do not overlap
+
+
+def test_excel_label_column(tmp_path):
+    import pandas as pd
+    p = tmp_path / "acc.xlsx"
+    pd.DataFrame({"Sample": ["A", "B", "C"], "Ion/Ioff": [1e5, 3e6, 2e4]}).to_excel(p, index=False)
+    df = read_table(p)
+    assert df["Sample"].tolist() == ["A", "B", "C"] and df["Ion/Ioff"].iloc[1] == 3e6
+    assert auto_spec(p).series[0].kind == "bar"
+
+
+def test_numeric_tables_unchanged_by_label_rule():
+    # key/value preamble lines must not be taken for a category table
+    df = read_table(SYN / "b1500_like.csv")
+    assert all(pd_is_numeric(df[c]) for c in df.columns)
+
+
+def pd_is_numeric(s):
+    import pandas as pd
+    return pd.api.types.is_numeric_dtype(s)

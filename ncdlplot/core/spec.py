@@ -51,14 +51,15 @@ class Series(Strict):
     x: str
     y: str
     label: Optional[str] = None
-    kind: Literal["line", "scatter", "line+symbol"] = "line"
+    kind: Literal["line", "scatter", "line+symbol", "bar"] = "line"
     color: str = "#000000"
     marker: Marker = "o"
     marker_size: Optional[float] = None
     marker_edge_width: Optional[float] = None
-    marker_fill: Literal["white", "filled", "none"] = "white"
+    marker_fill: Literal["white", "filled", "none"] = "white"   # bar: filled = colour face, white = outline
     line_style: LineStyle = "solid"
     line_width: Optional[float] = None
+    bar_width: float = Field(0.6, gt=0, le=1)   # B-012: share of the category spacing (all bars of a group)
     every: int = Field(1, ge=1)
     where: list[Condition] = []
     segments: list[Segment] = []
@@ -126,7 +127,7 @@ class Text(Strict):
 
 class LegendEntry(Strict):
     label: str
-    kind: Literal["line", "scatter", "line+symbol"] = "line"
+    kind: Literal["line", "scatter", "line+symbol", "bar"] = "line"
     color: str = "#000000"
     marker: Marker = "o"
     marker_size: Optional[float] = None

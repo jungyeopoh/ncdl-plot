@@ -16,3 +16,5 @@
 | 2026-11-22 07:50 | CAU-1 | B-016 Keithley 4200 adapter | committed | 55 tests, bench 19/19 | 280/280 PI files load; X from the setup (sweep master / time / pulse number); review fixed: right series jumping between runs, right axis red next to red run, reservoir list sweep as X, endurance cycles as X |
 | 2026-11-22 08:00 | 10 | B-017 Windows build workflow + manual | committed | 60 tests | build queued on GitHub Actions |
 | 2026-11-22 08:05 | 11 | B-032 generic workbook sheets | committed | 62 tests, bench 17/17 | generic multi-sheet xlsx (synthetic) |
+| 2026-11-22 08:04 | 12 | CI: Windows run failed after all tests passed (Qt teardown) | committed | 68 tests | hard exit with pytest's status when NCDL_HARD_EXIT=1 |
+| 2026-11-22 08:09 | 13 | B-012 category X + bars | committed | 73 tests, bench 22/22 | CSV/Excel "name, value" tables -> bars; grouped bars; long names wrapped; GUI type "Bar" |

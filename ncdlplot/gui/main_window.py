@@ -28,7 +28,7 @@ from ..core.markup import plain, to_html
 from .session import QUANTITY_LABELS, ROLE_LABELS, ROLES, Session, series_key
 
 DATA_FILTER = "Data (*.csv *.txt *.tsv *.dat *.xlsx *.xls);;All files (*)"
-KINDS = [("Line", "line"), ("Scatter", "scatter"), ("Line + Symbol", "line+symbol")]
+KINDS = [("Line", "line"), ("Scatter", "scatter"), ("Line + Symbol", "line+symbol"), ("Bar", "bar")]
 MARKERS = [("○", "o"), ("□", "s"), ("△", "^"), ("▽", "v"),
            ("◇", "D"), ("+", "+"), ("×", "x"), ("none", "none")]
 FILLS = [("Hollow", "white"), ("Filled", "filled")]
@@ -767,7 +767,7 @@ class MainWindow(QMainWindow):
         self.data_view.setHorizontalHeaderLabels([str(c) for c in df.columns])
         for i in range(n):
             for j, v in enumerate(df.iloc[i]):
-                self.data_view.setItem(i, j, QTableWidgetItem(f"{v:.6g}"))
+                self.data_view.setItem(i, j, QTableWidgetItem(f"{v:.6g}" if isinstance(v, (int, float)) else str(v)))
 
     # ------------------------------------------------------------ plots table (Origin Plot Details)
     def populate_plots(self):

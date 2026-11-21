@@ -30,7 +30,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-009 | P1 | R-AXIS-09: frame-to-title distance constant across figures of one template | two figures, title offset equal +-0.1 mm | todo |
 | B-010 | P1 | Curve-name labels (R-TEXT-03) placed at line ends in free space | no overlap warnings | todo |
 | B-011 | P1 | Paste from Excel, per-column multipliers (A -> uA) in GUI | paste test | todo |
-| B-012 | P1 | Categorical x + bars (4-bit states, accuracy comparison) | reservoir_states_4bit gallery | todo |
+| B-012 | P1 | Categorical x + bars (4-bit states, accuracy comparison) | reservoir_states_4bit gallery | done (home): text X column -> category axis, grouped bars, wrap/tilt long names; 4-bit "0101" names still read as numbers |
 | B-013 | P1 | Offset stacking for spectra/traces; hide y ticks (a.u.) | spectra_stack gallery | todo |
 | B-014 | P1 | Fits: linear, exp, double exp (PPF), saturation; parameter table | ppf_fit gallery | todo |
 | B-015 | P1 | CDF / histogram for device-to-device variation | cdf_variation gallery | todo |

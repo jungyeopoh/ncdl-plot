@@ -69,6 +69,12 @@ def read_text_table(path: str | Path) -> pd.DataFrame:
                 i = max(j, i + 1)
             else:
                 i += 1
+    labelled = False
+    if best is None or best[0] < 3:
+        # B-012: "name, value(s)" rows (sample names, methods, states) -> first column is a category
+        lab = _labelled_block(lines)
+        if lab is not None and (best is None or lab[0] > best[0]):
+            best, labelled = lab, True
     if best is None:
         raise ValueError(f"No numeric table found in {path.name}")
     nrows, delim, start, ncol = best
@@ -81,11 +87,37 @@ def read_text_table(path: str | Path) -> pd.DataFrame:
     preamble = lines[: start - (1 if header else 0)]
     if header is None:
         header = [f"col{i + 1}" for i in range(ncol)]
-    data = [[float(c) if c.strip() and c.strip().lower() != "nan" else np.nan for c in r] for r in rows]
+    data = [[(c.strip() if labelled and i == 0 else
+              float(c) if c.strip() and c.strip().lower() != "nan" else np.nan) for i, c in enumerate(r)]
+            for r in rows]
     df = pd.DataFrame(data, columns=_dedupe(header))
     df.attrs["preamble"] = preamble
     df.attrs["source"] = str(path)
     return df
+
+
+def _is_labelled_row(r: list[str]) -> bool:
+    return len(r) >= 2 and bool(r[0].strip()) and not _is_num(r[0]) and all(_is_num(c) for c in r[1:])
+
+
+def _labelled_block(lines: list[str]):
+    """Longest run of rows 'text, number, number...' with a header line above it."""
+    best = None
+    for delim in (",", "\t", ";"):
+        rows = [_split(ln, delim) if ln.strip() else [] for ln in lines]
+        i = 0
+        while i < len(rows):
+            if _is_labelled_row(rows[i]):
+                n, j = len(rows[i]), i
+                while j < len(rows) and len(rows[j]) == n and _is_labelled_row(rows[j]):
+                    j += 1
+                has_header = i > 0 and len(rows[i - 1]) == n and not any(_is_num(c) for c in rows[i - 1])
+                if j - i >= 2 and has_header and (best is None or (j - i, n) > (best[0], best[3])):
+                    best = (j - i, delim, i, n)
+                i = j
+            else:
+                i += 1
+    return best
 
 
 SKIP_SHEETS = ("settings", "setting", "calc", "info", "log", "parameters", "params", "notes")
@@ -113,9 +145,20 @@ def read_excel_table(path: str | Path, sheet=None) -> pd.DataFrame:
     # same rule as text: header = row above the first mostly numeric row
     numeric = raw.apply(lambda r: pd.to_numeric(r, errors="coerce").notna().sum(), axis=1)
     width = raw.notna().sum(axis=1)
-    start = next((i for i in range(len(raw)) if width[i] and numeric[i] >= 0.8 * width[i]), 0)
+    start = next((i for i in range(len(raw)) if width[i] and numeric[i] >= 0.8 * width[i]), None)
+    label_col = None
+    if start is None:
+        # B-012: "name | value(s)" rows -> the text column becomes a category axis
+        first = raw.notna().idxmax(axis=1)
+        lab = [i for i in range(len(raw)) if width[i] >= 2 and numeric[i] == width[i] - 1
+               and isinstance(raw.iat[i, first[i]], str)]
+        if len(lab) >= 2 and lab[0] > 0:
+            start, label_col = lab[0], raw.columns[first[lab[0]]]
+    start = start or 0
     header = [str(c) for c in raw.iloc[start - 1]] if start > 0 else [f"col{i + 1}" for i in range(raw.shape[1])]
     df = raw.iloc[start:].apply(pd.to_numeric, errors="coerce")
+    if label_col is not None:
+        df[label_col] = raw.iloc[start:][label_col].map(lambda v: str(v).strip() if pd.notna(v) else np.nan)
     df.columns = _dedupe(header)
     df = df.loc[:, df.notna().any()].reset_index(drop=True)
     df.attrs["preamble"] = [" ".join(str(v) for v in raw.iloc[i] if pd.notna(v)) for i in range(max(start - 1, 0))]

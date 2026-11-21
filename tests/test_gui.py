@@ -211,3 +211,12 @@ def test_sheet_selector(app):
     assert w.sheet_combo.isVisibleTo(w) and w.sheet_combo.currentText() == "Run1"
     assert len(w.session.spec.series) == 3
     w.close()
+
+
+def test_category_file_in_gui(app):
+    from ncdlplot.gui.main_window import MainWindow
+    w = MainWindow()
+    w.load_file(str(SYN / "dataset_accuracy.csv"))
+    assert [s.kind for s in w.session.spec.series] == ["bar", "bar"]
+    assert w.session.png()[:4] == b"\x89PNG"
+    w.close()
