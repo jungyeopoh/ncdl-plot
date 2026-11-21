@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.0.dev7 additions (2026-11-22 08:00-09:00, nightly, home chat)
+- Bars and category axes (B-012): a text first column (samples, methods, datasets) gives bars; several Y columns
+  are grouped side by side; long names wrap onto two lines or tilt. CSV and Excel.
+- Fits (B-014): linear, exp decay, double exp (PPF), saturation, power; numpy only, deterministic; dashed line in
+  the series colour; parameter box placed like a legend; R² table in Checks; preset "PPF (double-exp fit)".
+- CDF and histogram plot types (B-015) for cycle-to-cycle / device-to-device variation.
+- Heatmap (B-019): matrix tables (row names = column names, e.g. confusion matrix) with numbers and colour bar.
+- Stacked spectra (B-013): several intensity curves are offset, named beside the curves, no y numbers.
+- Legend location "curves" (B-010): names next to their own curves in free space.
+- Paste cells from Excel with Ctrl+V or by dragging them (B-011). Batch export with the window's settings
+  (Ctrl+B) or `ncdlplot batch files --preset NAME` (B-018).
+- Excel: the data sheet is chosen automatically, sheet box when there are several (B-032).
+- Detection: prefixed header units (ms, µA) kept as written (B-033); instrument terminal names 90-100 % (B-021);
+  header rows whose names are numbers (0, 1, 2 ...) are read as headers; V_{RESET}-style subscripts.
+- GUI: fits 1920x1080 without scrolling (B-028); table columns sized to their widgets.
+- CI: Windows build green (Qt teardown crash after passing tests fixed); artifact NCDLPlot-windows-nightly.
+
 ## 0.1.0.dev7 (2026-11-22, nightly, CAU work PC)
 - Keithley 4200A-SCS adapter (B-016): .xls/.xlsx exports with Data / Append<n> / Cycle<n> / Settings sheets load
   with no column editing. The test setup decides X (the swept terminal; time for a list of pulse levels; pulse

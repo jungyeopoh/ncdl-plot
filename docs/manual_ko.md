@@ -16,11 +16,14 @@
 
 ## 2. 30초 사용법
 1. 왼쪽 **Presets**에서 그림 종류를 고릅니다(Transfer (log), Output family, Memristor I-V …). 모르겠으면 "(automatic)".
-2. 데이터 파일(CSV/TXT/XLSX)을 창에 끌어다 놓습니다. 바로 그려집니다.
+2. 데이터 파일(CSV/TXT/XLS/XLSX)을 창에 끌어다 놓습니다. 바로 그려집니다.
+   엑셀에서 셀을 복사(Ctrl+C)한 뒤 창에서 **Ctrl+V** 해도 됩니다(제목 줄 + 숫자 열).
 3. 틀린 부분만 고칩니다.
    - **Data columns**: 열마다 물리량(직접 입력 가능)과 역할(X / Y / Y (right) / Series by / —). "X ↔ Y"로 맞바꾸기.
    - **Axes**: X | Y | Y right 한 표에서 제목, log, 범위, 주 눈금 간격, 보조 눈금 수, 소수 자릿수, 뒤집기, 색, |값|. 비우면 자동.
-   - **Plots**: 칼럼마다 표시, Line / Scatter / Line + Symbol, 색, 심볼, 채움, 크기, 선 종류, 두께. 이름을 더블클릭하면 범례 글씨 수정.
+   - **Plots**: 칼럼마다 표시, 종류(Line / Scatter / Line+Sym / Bar / CDF / Histogram), 색, 심볼, 채움, 크기, 선 종류,
+     두께, **Fit**. 이름을 더블클릭하면 범례 글씨 수정.
+   - 범례 위치 **curves**: 범례 상자 대신 곡선마다 옆에 이름을 씁니다(빈 자리를 찾아서). **stack curves**: 곡선을 위로 쌓기.
    - **Figure**: 프레임 크기(mm), 기준 글씨(pt), 프레임 선 두께·색, 눈금 길이·방향. "Page fixed"로 바꾸면 캔버스 크기와 프레임 위치를 직접 지정.
 4. **Save (Ctrl+S)**: 같은 이름으로 SVG·PDF·PNG(600 dpi)·JSON(설정)을 저장합니다. **Copy (Ctrl+C)**: 클립보드로 복사.
 
@@ -35,6 +38,23 @@ Data columns의 **ƒ(x) Formula columns…**: 한 줄에 하나씩 `이름 = 식
 ## 5. 프리셋
 지금 그림을 **Save current as…**로 저장하면 축 설정, 계열별 색·심볼, 크기, 프레임이 그대로 프리셋이 됩니다.
 **Update selected**로 덮어쓰기. 내 프리셋은 `%USERPROFILE%\.ncdlplot\presets` (**Open preset folder**).
+
+## 5-1. 그림 종류별 메모
+- **막대 (Bar)**: 첫 열이 글자(샘플 이름, 방법, 데이터셋)이고 나머지가 숫자면 자동으로 막대그래프. Y 열이 여러 개면 나란히.
+  이름이 길면 두 줄로 나누거나 비스듬히 씁니다.
+- **피팅 (Fit)**: Plots 표의 Fit 칸에서 Linear / Exp(감쇠) / 2-Exp(PPF) / Satur.(LTP류) / Power. 점선으로 그려지고,
+  τ 등 값은 그림 안 상자와 Checks 탭에 R²와 함께 나옵니다. 프리셋 "PPF (double-exp fit)"은 고르기만 하면 바로 피팅.
+- **CDF / Histogram**: 사이클별 V<sub>SET</sub>/V<sub>RESET</sub>, HRS/LRS 산포. 종류를 CDF로 바꾸면 X가 그 값,
+  Y가 누적 확률(0–100 %)이 됩니다.
+- **혼동 행렬 (heatmap)**: 첫 열의 이름과 제목 줄의 이름이 같은 표(예: `True \ Predicted, 0, 1, … 9`)는 자동으로
+  색 칸 + 숫자 + 색 막대. 칸 아무 역할이나 바꾸면 보통 그래프로 돌아갑니다.
+- **라만/PL 여러 개**: Intensity (a.u.) 열이 여러 개면 자동으로 위로 쌓고, 이름을 곡선 옆에 씁니다(Y 숫자 없음).
+- 단위: 파일 제목에 이미 ms, µA, kΩ처럼 접두어가 있으면 그대로 씁니다. A, V, s처럼 기본 단위면 µA, mV 등으로 자동 환산.
+
+## 5-2. 여러 파일 한꺼번에 (Batch)
+지금 창의 설정(프레임, 글씨, 축, 계열 모양)으로 여러 파일을 같은 모양으로 저장: **File → Batch export (Ctrl+B)** →
+파일 여러 개 선택 → 저장 폴더 선택. 열은 물리량으로 맞추므로 열 이름이 달라도 됩니다. 읽지 못한 파일은 Checks에 표시.
+명령줄: `ncdlplot batch data\*.xls --preset "Transfer (log)" -o figs`
 
 ## 6. 다시 고치기
 저장한 `.json`을 창에 끌어다 놓거나 File → Open figure. 같은 데이터, 같은 모양으로 열립니다. Ctrl+Z / Ctrl+Y로 되돌리기.

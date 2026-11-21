@@ -29,3 +29,4 @@
 | 2026-11-22 08:35 | CAU-3 | B-029 Keithley run picker | committed | 97 tests, bench 25/25 | GUI screenshot checked (combo next to file name); 280/280 PI files still load |
 | 2026-11-22 08:29 | 21 | B-010 names at the curves | committed | 98 tests, bench 26/26 | free-spot search above/below each curve; B-024 dropped per PI |
 | 2026-11-22 08:31 | 22 | B-021 instrument names confidence | committed | 101 tests | GateV/DrainI/Vg/Id 40-60 % -> 90-100 % |
+| 2026-11-22 08:32 | 23 | docs: Korean manual (new plot types, paste, batch), shortcuts help, CHANGELOG | committed | 101 tests | - |

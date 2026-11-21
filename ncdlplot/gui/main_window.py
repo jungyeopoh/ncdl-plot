@@ -515,8 +515,9 @@ class MainWindow(QMainWindow):
         a.triggered.connect(lambda: QMessageBox.information(
             self, "Shortcuts", "Ctrl+O open data\nCtrl+Shift+O open a saved figure (.json)\nCtrl+Z / Ctrl+Y undo / redo\n"
                                "Ctrl+S save figure (svg, pdf, png, json)\n"
-                               "Ctrl+Shift+S export as...\nCtrl+C copy figure\nL / Shift+L toggle log Y / X\n"
-                               "Drop a file on the window to open it"))
+                               "Ctrl+Shift+S export as...\nCtrl+C copy figure\nCtrl+V paste cells copied in Excel\n"
+                               "Ctrl+B batch export (many files, current settings)\nL / Shift+L toggle log Y / X\n"
+                               "Drop a file (or Excel cells) on the window to open it"))
         h.addAction(a)
 
     # ------------------------------------------------------------ layout
