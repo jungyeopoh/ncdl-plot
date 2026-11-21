@@ -4,3 +4,9 @@ __pycache__/
 out/
 benchmarks/out/
 *.pyc
+# PI data never goes to GitHub (figure sets, raw instrument files)
+samples/private/
+*.pptx
+*.ppt
+*.opju
+*.opj

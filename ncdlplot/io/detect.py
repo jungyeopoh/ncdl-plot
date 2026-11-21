@@ -257,6 +257,12 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
     gc = next((c for c in cols if c.role == "group"), None)
     if not ycs:
         raise ValueError(f"No Y column found in {path.name}: {[c.name for c in cols]}")
+    notes = []
+    mixed = [c for c in ycs if c.quantity != ycs[0].quantity]
+    if mixed:  # one axis shows one kind of quantity; the rest waits for the right axis (B-005)
+        notes.append("not plotted (different quantity than " + axis_symbol(ycs[0]) + "): " +
+                     ", ".join(f"{c.name} [{c.quantity}]" for c in mixed))
+        ycs = [c for c in ycs if c.quantity == ycs[0].quantity]
 
     xv = df[xc.name].to_numpy(dtype=float)
     yv = np.concatenate([df[c.name].to_numpy(dtype=float) for c in ycs])
@@ -314,7 +320,7 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
     ya = Axis(title=title(ycs[0], yunit, multi=len(ycs) > 1 and gc is None), scale="log" if ylog else "linear",
               tick_labels=not (yq == "intensity" and ycs[0].unit in ("", "a.u.")))
     spec = FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path))},
-                      series=series, x=xa, y=ya, legends=[Legend()], size=size or Size())
+                      series=series, x=xa, y=ya, legends=[Legend()], size=size or Size(), notes=notes)
     return spec
 
 

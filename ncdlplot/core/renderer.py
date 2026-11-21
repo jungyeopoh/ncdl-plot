@@ -221,6 +221,7 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
     fam, fallback = theme.font_family()
     if fallback:
         res.warnings.append(f"Arial Bold not installed: using {fam} Bold (R-FONT-01)")
+    res.warnings.extend(spec.notes)
 
     xs, ys = [], []
     for s in spec.series:

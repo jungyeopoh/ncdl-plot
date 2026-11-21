@@ -33,6 +33,8 @@ its budget is used, then schedules the next wake-up. Talk to the PI in Korean; c
 - Schedule the next wake-up with `send_later` (about 10 min; longer if usage limits interrupt) unless the PI said stop.
 
 ## Never
+- Commit PI data: figure-set PPTs and raw instrument files stay in `samples/private/` (git-ignored).
+  Tests use synthetic look-alike files in `samples/synthetic/`.
 - Change STYLE_RULES defaults or other default style values -> `loop/PROPOSALS.md` with before/after figures.
 - Create or alter measured data. Synthetic test files carry a `# SYNTHETIC` line and live in `samples/synthetic/`.
 - Delete PI files, push to `main` of a shared remote without PI approval, upload data anywhere.

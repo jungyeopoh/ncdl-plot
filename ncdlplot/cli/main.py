@@ -64,6 +64,11 @@ def cmd_inspect(a) -> int:
     return 0
 
 
+def cmd_gui(a) -> int:
+    from ..gui.main_window import main as gui_main
+    return gui_main(["ncdlplot"] + ([a.data] if a.data else []))
+
+
 def report(res) -> None:
     print(f"frame {res.frame_mm[0]:.2f} x {res.frame_mm[1]:.2f} mm | canvas {res.canvas_mm[0]:.2f} x "
           f"{res.canvas_mm[1]:.2f} mm | base {res.spec.size.base_pt:g} pt")
@@ -98,6 +103,9 @@ def main(argv=None) -> int:
     i.add_argument("data")
     i.add_argument("--sheet")
     i.set_defaults(fn=cmd_inspect)
+    g = sub.add_parser("gui", help="open the window (optionally with a data file)")
+    g.add_argument("data", nargs="?")
+    g.set_defaults(fn=cmd_gui)
     a = p.parse_args(argv)
     return a.fn(a)
 

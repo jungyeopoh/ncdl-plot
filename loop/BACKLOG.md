@@ -10,7 +10,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-004 | P0 | GUI v0 (PySide6): drag-drop file, column panel (quantity/role dropdowns, X<->Y swap), live preview, quick bar (log x/y, abs y, ranges), save figure + json | headless screenshot test; preview == export | todo |
 | B-005 | P1 | Right y-axis for a second quantity (pulse V vs t, Vth + on/off) | pulse_response shows V on right axis | todo |
 | B-006 | P1 | Sweep-direction arrows for round-trip sweeps (transfer, memristor I-V) | arrows auto on round_trip X | todo |
-| B-007 | P1 | Auto range: tight log decades (retention 1e2-1e7 now), optional headroom so peaks do not touch frame | retention 1e2-1e7 -> 1e2/1e3..1e6/1e7 per data; pulse peaks clear | todo |
+| B-007 | P1 | Auto range: tight log decades (retention 1e2-1e7 now); data running along the frame line (pulse peaks, V_G = 3 V in transfer swap) | retention 1e2-1e7 -> 1e2/1e3..1e6/1e7 per data; pulse peaks clear | todo |
 | B-008 | P1 | Recipes as templates + recipe picker (transfer_dual_sweep, output_family, memristor_iv_cycles, pulse_response_family, ltp_ltd, retention_endurance, accuracy_epoch) | each recipe has a gallery figure | todo |
 | B-009 | P1 | R-AXIS-09: frame-to-title distance constant across figures of one template | two figures, title offset equal +-0.1 mm | todo |
 | B-010 | P1 | Curve-name labels (R-TEXT-03) placed at line ends in free space | no overlap warnings | todo |
@@ -24,3 +24,6 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-018 | P2 | Batch export: one template, many data files | 3 files -> 3 figures same frame | todo |
 | B-019 | P2 | Heatmap (confusion matrix) | gallery figure | todo |
 | B-020 | P1 | Figure-by-figure audit of the 5 first-author papers -> recipe list | audit table in plan doc | needs-PI (PDFs) |
+| B-021 | P2 | Higher detection confidence for known instrument column names (GateV, DrainI: shown as 40-60%) | Keithley names >= 90% | todo |
+| B-022 | P1 | GUI: per-series style editing (colour, symbol, line) and legend position drag | edit one series, preview updates | todo |
+| B-023 | P1 | GUI: save/load figure .json (template reuse on new data) | template applied to second file, same frame | todo |

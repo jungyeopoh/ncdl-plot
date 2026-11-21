@@ -154,6 +154,7 @@ class FigureSpec(Strict):
     rules_version: str = RULES_VERSION
     program_version: str = __version__
     name: str = "figure"
+    notes: list[str] = []          # informational (e.g. columns left out); not drawn
     data: dict[str, DataSource] = {}
     series: list[Series] = []
     x: Axis = Axis()

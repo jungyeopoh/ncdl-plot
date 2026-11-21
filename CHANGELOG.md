@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0.dev2 (2026-11-22, nightly)
+- GUI v0 (`ncdlplot gui [file]`): drag-drop file, column panel (quantity and role dropdowns, X<->Y swap), axis boxes
+  (title, range, step, log, reverse; empty = automatic), size (frame mm, base pt), Fit/100% zoom, export svg+pdf+png+json.
+- Choosing a Y column as X puts the old X in its place; one axis plots one kind of quantity (others listed as a note).
+- PI data folder `samples/private/` is git-ignored.
+
 ## 0.1.0.dev1 (2026-11-22, nightly)
 - Spec schema (pydantic), theme from STYLE_RULES v0.1, single renderer, frame/canvas sizing, auto legend placement, overlap report.
 - Export SVG (text kept, size in pt, spec in metadata), PDF (Type 42), PNG/TIFF 600 dpi with DPI info; spec .json next to each figure.
