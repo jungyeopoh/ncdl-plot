@@ -142,7 +142,8 @@ def analyze(df: pd.DataFrame) -> list[ColumnInfo]:
 
 # ---------------------------------------------------------------- roles
 def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | None = None,
-                 group: str | None = None) -> list[ColumnInfo]:
+                 group: str | None = None, y2: list[str] | None = None) -> list[ColumnInfo]:
+    auto_y = y is None
     for c in cols:
         c.role = "unused"
         if c.features.get("constant"):
@@ -178,6 +179,14 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
     for c in cols:
         if c.name in y:
             c.role = "y"
+    if y2 is None and auto_y and y:
+        # B-005: one other measured quantity (e.g. applied pulse voltage next to current) -> right axis
+        primary_q = next(c.quantity for c in cols if c.name == y[0])
+        rest = [c for c in cols if c.role == "unused" and c.quantity not in ("unknown", "count", primary_q)]
+        y2 = [c.name for c in rest] if rest and len({c.quantity for c in rest}) == 1 else []
+    for c in cols:
+        if c.name in (y2 or []):
+            c.role = "y2"
     return cols
 
 
@@ -241,7 +250,8 @@ def _colors(n: int, ordered: bool) -> tuple[list[str], list[str]]:
 # ---------------------------------------------------------------- spec
 def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] | None = None,
               group: str | None = None, xlog: bool | None = None, ylog: bool | None = None,
-              quantities: dict[str, str] | None = None, size: Size | None = None) -> FigureSpec:
+              quantities: dict[str, str] | None = None, size: Size | None = None,
+              y2: list[str] | None = None, y2log: bool | None = None) -> FigureSpec:
     path = Path(path)
     df = read_table(path, sheet)
     cols = analyze(df)
@@ -250,7 +260,7 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
             c.quantity, c.confidence = quantities[c.name], 1.0
         if not c.unit and c.quantity in ("voltage", "current"):
             c.unit = QUANTITIES[c.quantity][1]  # instrument names (GateV, Id) are in SI base units
-    assign_roles(cols, x=x, y=y, group=group)
+    assign_roles(cols, x=x, y=y, group=group, y2=y2)
     byname = {c.name: c for c in cols}
     xc = next(c for c in cols if c.role == "x")
     ycs = [c for c in cols if c.role == "y"]
@@ -258,11 +268,17 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
     if not ycs:
         raise ValueError(f"No Y column found in {path.name}: {[c.name for c in cols]}")
     notes = []
+    y2cs = [c for c in cols if c.role == "y2"]
     mixed = [c for c in ycs if c.quantity != ycs[0].quantity]
-    if mixed:  # one axis shows one kind of quantity; the rest waits for the right axis (B-005)
-        notes.append("not plotted (different quantity than " + axis_symbol(ycs[0]) + "): " +
-                     ", ".join(f"{c.name} [{c.quantity}]" for c in mixed))
+    if mixed:  # one axis shows one kind of quantity
         ycs = [c for c in ycs if c.quantity == ycs[0].quantity]
+        if not y2cs:
+            y2cs = mixed                      # a different quantity marked Y goes to the right axis
+    if y2cs:
+        drop = [c for c in y2cs if c.quantity != y2cs[0].quantity]
+        y2cs = [c for c in y2cs if c.quantity == y2cs[0].quantity]
+        if drop:
+            notes.append("not plotted (a third quantity): " + ", ".join(f"{c.name} [{c.quantity}]" for c in drop))
 
     xv = df[xc.name].to_numpy(dtype=float)
     yv = np.concatenate([df[c.name].to_numpy(dtype=float) for c in ycs])
@@ -299,9 +315,30 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
             series.append(Series(data="d", x=xc.name, y=c.name, label=label if n_series > 1 else None,
                                  kind=kind, color=colors[i], marker=markers[i], where=where, marker_size=msize,
                                  x_factor=xf, y_factor=yf, abs_y=bool(ylog),
-                                 arrows="auto" if (xc.features.get("round_trip") and kind == "line"
-                                                   and c is ycs[0]) else "none"))
+                                 arrows="none"))  # F-006: PI adds arrows in PowerPoint; option stays
             i += 1
+
+    y2a = None
+    legend_needed = True
+    if y2cs:
+        y2v = np.concatenate([df[c.name].to_numpy(dtype=float) for c in y2cs])
+        q2 = y2cs[0].quantity
+        if y2log is None:
+            dec2 = features(np.abs(y2v)).get("decades", 0)
+            y2log = (q2 == "current" and dec2 >= 4) or (q2 == "resistance" and dec2 >= 2)
+        f2, unit2 = _scale_for(y2cs[0], y2v, y2log)
+        start = len(series)
+        n2 = len(groups) * len(y2cs)
+        for j, c in enumerate(y2cs):
+            col = theme.ORIGIN_COLORS[(start + j) % 10] if not ordered else theme.ORIGIN_COLORS[1 + j % 9]
+            series.append(Series(data="d", x=xc.name, y=c.name, label=axis_symbol(c), kind=kind, color=col,
+                                 marker=theme.MARKER_CYCLE[(start + j) % 10], x_factor=xf, y_factor=f2,
+                                 abs_y=bool(y2log), axis="right", marker_size=msize))
+        if n_series == 1 and n2:
+            series[0] = series[0].model_copy(update={"label": axis_symbol(ycs[0])})
+        legend_needed = not (n_series == 1 and n2 == 1)  # one line per side: coloured axes say which is which
+        y2a = Axis(title=f"{', '.join(axis_symbol(c) for c in y2cs[:3])} ({unit2})" if unit2 else
+                   ", ".join(axis_symbol(c) for c in y2cs[:3]), scale="log" if y2log else "linear")
 
     def title(c, unit, multi=False):
         sym = axis_symbol(c)
@@ -322,7 +359,8 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
     ya = Axis(title=title(ycs[0], yunit, multi=len(ycs) > 1 and gc is None), scale="log" if ylog else "linear",
               tick_labels=not (yq == "intensity" and ycs[0].unit in ("", "a.u.")))
     spec = FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path))},
-                      series=series, x=xa, y=ya, legends=[Legend()], size=size or Size(), notes=notes)
+                      series=series, x=xa, y=ya, y2=y2a, legends=[Legend()] if legend_needed else [],
+                      size=size or Size(), notes=notes)
     return spec
 
 

@@ -4,11 +4,19 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 
 | ID | P | Item | Done when | Status |
 |---|---|---|---|---|
+| F-001 | P0 | One-window GUI per PI sketch (docs/pi_ui_sketch_2026-11-22.png): menu bar; left-top Figure panel; left-bottom Graph panel (axes + per-column plots); right preview with Copy/Save buttons; right-bottom tabs (checks, data preview, templates) | screenshot matches sketch layout; all controls edit the spec | todo |
+| F-002 | P0 | Figure geometry: canvas W x H, frame W x H and position (left/top mm) in page mode; frame-fixed mode keeps auto canvas | both modes from the panel; frame +-0.1 mm | todo |
+| F-003 | P0 | Frame line width + colour; tick length major/minor, tick width linked to frame width; minor count per axis; tick direction | per-figure overrides in spec (defaults unchanged) | todo |
+| F-004 | P0 | Per-column plot control (Origin Plot Details): show/hide, scatter/line/line+symbol, colour, symbol, size, edge width, fill, line style/width, left/right axis | each column editable; saved in spec | todo |
+| F-005 | P0 | Clipboard copy (Ctrl+C) and Save (Ctrl+S) buttons on the preview; check how PowerPoint sizes pasted images | paste into PPT keeps physical size (document the method) | todo |
+| F-006 | P0 | Sweep arrows off by default (PI adds arrows in PPT); keep as option | auto_spec never adds arrows | done (cycle 6) |
+| F-007 | P1 | Dual Y: left/right axis colours and separate tick settings per side | Y-right axis box in Graph panel | todo |
+| F-008 | P1 | Optimal frame size/position from PI's Origin figures in the PPT figure sets -> default templates | needs PPT files | needs-PI (files coming) |
 | B-001 | P0 | Spec, theme (rules v0.1), renderer, layout, export, CLI | R7a c-f reproduced from specs only | done |
 | B-002 | P0 | Gate checks + benchmark gallery | pytest + tools/bench.py run in every cycle | done |
 | B-003 | P0 | Column detection v1 + `ncdlplot quick` | synthetic + R7a files get right X/Y/scale/titles | done |
 | B-004 | P0 | GUI v0 (PySide6): drag-drop file, column panel (quantity/role dropdowns, X<->Y swap), live preview, quick bar (log x/y, abs y, ranges), save figure + json | headless screenshot test; preview == export | todo |
-| B-005 | P1 | Right y-axis for a second quantity (pulse V vs t, Vth + on/off) | pulse_response shows V on right axis | todo |
+| B-005 | P1 | Right y-axis for a second quantity (pulse V vs t, Vth + on/off) | pulse_response shows V on right axis | done (cycle 6): twin axis, auto y2 for one other quantity, coloured axes, primary data on top, no redundant legend |
 | B-006 | P1 | Sweep-direction arrows for round-trip sweeps (transfer, memristor I-V) | arrows auto on round_trip X | done (cycle 5): arrowheads per leg (0 V-start sweeps split at 0 V), median direction so noise/jumps cannot flip them |
 | B-007 | P1 | Auto range: tight log decades (retention 1e2-1e7 now); data running along the frame line (pulse peaks, V_G = 3 V in transfer swap) | retention 1e2-1e7 -> 1e2/1e3..1e6/1e7 per data; pulse peaks clear | done (cycle 4): y headroom when a curve hits a nice end (not at 0); edge symbols drawn whole, outside ones dropped. Log ends stay at decades per R-AXIS-04/05 |
 | B-008 | P1 | Recipes as templates + recipe picker (transfer_dual_sweep, output_family, memristor_iv_cycles, pulse_response_family, ltp_ltd, retention_endurance, accuracy_epoch) | each recipe has a gallery figure | todo |

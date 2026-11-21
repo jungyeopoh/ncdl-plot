@@ -67,6 +67,7 @@ class Series(Strict):
     z: Optional[float] = None
     visible: bool = True
     arrows: Literal["none", "auto"] = "none"   # sweep-direction arrowheads on round-trip sweeps (B-006)
+    axis: Literal["left", "right"] = "left"    # right = second y axis (B-005)
 
 
 class Axis(Strict):
@@ -160,6 +161,7 @@ class FigureSpec(Strict):
     series: list[Series] = []
     x: Axis = Axis()
     y: Axis = Axis()
+    y2: Optional[Axis] = None      # right y axis, used when a series has axis="right"
     shades: list[Shade] = []
     ref_lines: list[RefLine] = []
     texts: list[Text] = []

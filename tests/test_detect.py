@@ -32,7 +32,7 @@ def test_auto_spec(path, x, ys, yscale, xt, yt):
     spec = auto_spec(path)
     assert spec.series[0].x == x
     if ys:
-        assert sorted({s.y for s in spec.series}) == sorted(ys)
+        assert sorted({s.y for s in spec.series if s.axis == 'left'}) == sorted(ys)
     assert spec.y.scale == yscale
     assert spec.x.title == xt
     if yt:
@@ -82,9 +82,31 @@ def test_sweep_arrows_on_round_trips():
     from ncdlplot.core.renderer import sweep_branches
     import numpy as np
     assert len(sweep_branches(np.array([0, 1, 2, 3, 2, 1, 0, -1, -2, -3, -2, -1, 0.0]))) == 4
-    t = render(auto_spec(SYN / "transfer_keithley_like.csv"), ROOT)
+    def with_arrows(spec):  # F-006: arrows are opt-in now
+        spec.series = [s.model_copy(update={"arrows": "auto"}) if i == 0 or s.y == spec.series[0].y else s
+                       for i, s in enumerate(spec.series)]
+        return spec
+    assert all(s.arrows == "none" for s in auto_spec(SYN / "memristor_iv.txt").series)
+    t = render(with_arrows(auto_spec(SYN / "transfer_keithley_like.csv")), ROOT)
     assert len([a for a in t.ax.texts if getattr(a, "arrow_patch", None) is not None]) == 2   # I_D only
-    m = render(auto_spec(SYN / "memristor_iv.txt"), ROOT)
+    m = render(with_arrows(auto_spec(SYN / "memristor_iv.txt")), ROOT)
     assert len([a for a in m.ax.texts if getattr(a, "arrow_patch", None) is not None]) == 4
-    o = render(auto_spec(SYN / "output_long.csv"), ROOT)
+    o = render(with_arrows(auto_spec(SYN / "output_long.csv")), ROOT)
     assert not [a for a in o.ax.texts if getattr(a, "arrow_patch", None) is not None]
+
+
+def test_right_axis_for_second_quantity(tmp_path):
+    """B-005: pulse voltage goes to the right axis next to the current."""
+    spec = auto_spec(SYN / "pulse_response.csv")
+    right = [s for s in spec.series if s.axis == "right"]
+    assert [s.y for s in right] == ["Voltage (V)"]
+    assert spec.y2 is not None and spec.y2.title == "Voltage (V)"
+    res = render(spec, ROOT)
+    assert res.ax2 is not None and "y2" in res.limits
+    assert res.ax2.get_position().bounds == res.ax.get_position().bounds   # same frame
+    from ncdlplot.export.save import save
+    from ncdlplot.core import checks
+    save(res, tmp_path, formats=["svg"], write_spec=False)
+    assert checks.check_svg(tmp_path / f"{spec.name}.svg", spec.size.base_pt) == []
+    fw, fh = checks.svg_frame_mm(tmp_path / f"{spec.name}.svg")
+    assert abs(fw - spec.size.frame_mm[0]) < 0.1 and abs(fh - spec.size.frame_mm[1]) < 0.1

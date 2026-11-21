@@ -13,8 +13,8 @@ from ..export.save import save
 from ..io.detect import QUANTITIES, ColumnInfo, analyze, assign_roles, auto_spec
 from ..io.loaders import read_table
 
-ROLES = ["x", "y", "group", "none"]
-ROLE_LABELS = {"x": "X", "y": "Y", "group": "Series by", "none": "—"}
+ROLES = ["x", "y", "y2", "group", "none"]
+ROLE_LABELS = {"x": "X", "y": "Y", "y2": "Y (right)", "group": "Series by", "none": "—"}
 QUANTITY_LABELS = {k: k.capitalize() for k in QUANTITIES}
 AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals")
 
@@ -37,7 +37,7 @@ class Session:
         self.path, self.sheet = Path(path), sheet
         df = read_table(self.path, sheet)
         self.columns = assign_roles(analyze(df))
-        self.roles = {c.name: (c.role if c.role in ("x", "y", "group") else "none") for c in self.columns}
+        self.roles = {c.name: (c.role if c.role in ("x", "y", "y2", "group") else "none") for c in self.columns}
         self.quantities = {}
         self.axis = {"x": {}, "y": {}}
         self.kind = None
@@ -100,12 +100,13 @@ class Session:
         x = next((k for k, v in self.roles.items() if v == "x"), None)
         ys = [k for k, v in self.roles.items() if v == "y"]
         group = next((k for k, v in self.roles.items() if v == "group"), None)
+        y2 = [k for k, v in self.roles.items() if v == "y2"]
         if not x or not ys:
             raise ValueError("Choose one X column and at least one Y column")
         xlog = None if "scale" not in self.axis["x"] else self.axis["x"]["scale"] == "log"
         ylog = None if "scale" not in self.axis["y"] else self.axis["y"]["scale"] == "log"
         spec = auto_spec(self.path, self.sheet, x=x, y=ys, group=group, xlog=xlog, ylog=ylog,
-                         quantities=self.quantities or None, size=self.size)
+                         quantities=self.quantities or None, size=self.size, y2=y2)
         for which in ("x", "y"):
             upd = {k: v for k, v in self.axis[which].items() if k in AXIS_KEYS and k != "scale"}
             if upd:

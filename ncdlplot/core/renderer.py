@@ -29,6 +29,7 @@ class RenderResult:
     fig: Figure
     ax: object
     spec: FigureSpec
+    ax2: object = None
     frame_mm: tuple[float, float] = (0.0, 0.0)
     canvas_mm: tuple[float, float] = (0.0, 0.0)
     warnings: list[str] = field(default_factory=list)
@@ -301,16 +302,20 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
         res.warnings.append(f"Arial Bold not installed: using {fam} Bold (R-FONT-01)")
     res.warnings.extend(spec.notes)
 
-    xs, ys, scatter_artists = [], [], []
+    # B-005: series with axis="right" go on a twin axis sharing x
+    ax2 = ax.twinx() if any(s.visible and s.axis == "right" for s in spec.series) else None
+    res.ax2 = ax2
+    xs, ys, ys2, scatter_artists = [], [], [], []
     for s in spec.series:
         if not s.visible:
             continue
+        target = ax2 if (ax2 is not None and s.axis == "right") else ax
         x, y, _ = series_xy(s, tables[s.data])
         lw, ms, mew = _sizes(s, k)
         mk = _marker_kw(s.color, s.marker, ms, mew, s.marker_fill)
         if s.kind == "scatter":
-            scatter_artists += ax.plot(x[:: s.every], y[:: s.every], ls="None",
-                                       zorder=s.z if s.z is not None else 4, **mk)
+            scatter_artists += [(ln, target) for ln in target.plot(
+                x[:: s.every], y[:: s.every], ls="None", zorder=s.z if s.z is not None else 4, **mk)]
         elif s.kind == "line":
             z = s.z if s.z is not None else 3
             if s.segments:
@@ -319,16 +324,16 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
                     m = row_mask(df, seg.where)
                     if seg.join:
                         m = _grow(m)
-                    ax.plot(np.where(m, x, np.nan), np.where(m, y, np.nan), ls=mpl_linestyle(seg.line_style),
-                            lw=lw, color=s.color, zorder=z, solid_capstyle="butt", dash_capstyle="butt")
+                    target.plot(np.where(m, x, np.nan), np.where(m, y, np.nan), ls=mpl_linestyle(seg.line_style),
+                                lw=lw, color=s.color, zorder=z, solid_capstyle="butt", dash_capstyle="butt")
             else:
-                ax.plot(x, y, ls=mpl_linestyle(s.line_style), lw=lw, color=s.color, zorder=z,
-                        solid_capstyle="butt", dash_capstyle="butt")
+                target.plot(x, y, ls=mpl_linestyle(s.line_style), lw=lw, color=s.color, zorder=z,
+                            solid_capstyle="butt", dash_capstyle="butt")
         else:  # line+symbol: line through all points, symbols every n-th (R-DATA-02)
-            ax.plot(x, y, ls=mpl_linestyle(s.line_style), lw=lw, color=s.color, markevery=s.every,
-                    zorder=s.z if s.z is not None else 3.5, **mk)
+            target.plot(x, y, ls=mpl_linestyle(s.line_style), lw=lw, color=s.color, markevery=s.every,
+                        zorder=s.z if s.z is not None else 3.5, **mk)
         xs.append(x)
-        ys.append(y)
+        (ys2 if target is ax2 else ys).append(y)
 
     xlo, xhi = T.finite_minmax(xs)
     ylo, yhi = T.finite_minmax(ys)
@@ -337,15 +342,32 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
     res.limits["x"], res.tick_labels["x"] = _setup_axis(ax, "x", spec.x, xlo, xhi, xpos, res.warnings)
     res.limits["y"], res.tick_labels["y"] = _setup_axis(ax, "y", spec.y, ylo, yhi, ypos, res.warnings,
                                                         headroom=True)
+    if ax2 is not None:
+        y2lo, y2hi = T.finite_minmax(ys2)
+        y2pos = T.finite_minmax([a[a > 0] for a in ys2])[0]
+        res.limits["y2"], res.tick_labels["y2"] = _setup_axis(ax2, "y", spec.y2 or Axis(), y2lo, y2hi, y2pos,
+                                                              res.warnings, headroom=True)
+        ax2.yaxis.set_label_position("right")
+        ax.set_zorder(ax2.get_zorder() + 1)   # primary (left) data is drawn on top of the right-axis data
+        ax.patch.set_visible(False)
+        ax2.tick_params(which="both", left=False, right=True, labelleft=False, labelright=True,
+                        top=False, bottom=False, direction="in")
+        # each y axis takes the colour of its series when that side has a single colour
+        for side, a in (("left", ax), ("right", ax2)):
+            cols = {s.color for s in spec.series if s.visible and (s.axis == "right") == (side == "right")}
+            if len(cols) == 1 and cols != {"#000000"}:
+                c = cols.pop()
+                a.yaxis.label.set_color(c)
+                a.tick_params(axis="y", which="both", labelcolor=c)
     # symbols on the frame edge are drawn whole (Origin look); symbols outside the range are dropped
-    (x0, x1), (y0, y1) = (sorted(res.limits["x"]), sorted(res.limits["y"]))
-    tx, ty = (x1 - x0) * 1e-9, (y1 - y0) * 1e-9
-    for ln in scatter_artists:
+    for ln, a in scatter_artists:
+        (x0, x1), (y0, y1) = sorted(a.get_xlim()), sorted(a.get_ylim())
+        tx, ty = (x1 - x0) * 1e-9, (y1 - y0) * 1e-9
         xd, yd = np.asarray(ln.get_xdata(), float), np.asarray(ln.get_ydata(), float)
         keep = (xd >= x0 - tx) & (xd <= x1 + tx) & (yd >= y0 - ty) & (yd <= y1 + ty)
         ln.set_data(xd[keep], yd[keep])
         ln.set_clip_on(False)
-    ax.tick_params(which="both", top=False, right=False)  # R-AXIS-02
+    ax.tick_params(which="both", top=False, right=False)  # R-AXIS-02 (right ticks only for a twin axis)
     for sp in ax.spines.values():
         sp.set_visible(True)                                # R-AXIS-01
 
@@ -405,14 +427,15 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
         kw = dict(ncol=L.ncol, frameon=L.frame, fontsize=theme.font_size(L.size, base),
                   title=to_mathtext(L.title) if L.title else None,
                   title_fontsize=theme.font_size(L.size, base), alignment="left")
+        top_ax = ax  # the left axes is the top layer (also with a twin axis)
         if L.loc == "auto" and L.anchor is None:
-            loc = layout.best_legend_loc(fig, ax, handles, labels, kw, legends, res)
+            loc = layout.best_legend_loc(fig, top_ax, handles, labels, kw, legends, res)
         else:
             loc = "upper left" if L.loc == "auto" else L.loc
-        leg = MplLegend(ax, handles, labels, loc=loc, bbox_to_anchor=L.anchor, **kw)
+        leg = MplLegend(top_ax, handles, labels, loc=loc, bbox_to_anchor=L.anchor, **kw)
         leg.set_zorder(6)
         leg.get_frame().set_edgecolor(theme.FRAME_COLOR)
-        ax.add_artist(leg)
+        top_ax.add_artist(leg)
         legends.append(leg)
 
     layout.apply_size(fig, ax, spec.size, res)

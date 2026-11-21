@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0.dev4 (2026-11-22, nightly)
+- Right y axis: a second measured quantity (e.g. pulse voltage next to current) goes on a twin axis with its own
+  range/scale; each side takes its series colour; primary data drawn on top. GUI role "Y (right)".
+- Sweep arrows are opt-in (PI adds arrows in PowerPoint).
+
 ## 0.1.0.dev3 (2026-11-22, nightly)
 - Sweep-direction arrowheads on round-trip sweeps (transfer hysteresis, memristor I-V legs 0->+V->0->-V->0).
 - Auto y range leaves headroom when a curve reaches the range end (zero baseline kept); edge symbols drawn whole.

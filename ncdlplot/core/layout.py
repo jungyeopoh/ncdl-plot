@@ -64,12 +64,13 @@ def data_points_display(ax, max_per_line: int = 4000) -> np.ndarray:
     """Display coordinates of every plotted point, with lines densified so a legend
     sitting on a line segment between two vertices is still detected."""
     pts = []
-    for ln in ax.get_lines():
+    lines = [ln for a in ax.figure.axes for ln in a.get_lines()]   # includes a twin (right) axis
+    for ln in lines:
         if not isinstance(ln, Line2D) or not ln.get_visible():
             continue
         x, y = ln.get_xdata(orig=False), ln.get_ydata(orig=False)
         try:
-            xy = ax.transData.transform(np.column_stack([np.asarray(x, float), np.asarray(y, float)]))
+            xy = ln.axes.transData.transform(np.column_stack([np.asarray(x, float), np.asarray(y, float)]))
         except ValueError:
             continue
         ok = np.all(np.isfinite(xy), axis=1)
@@ -126,7 +127,7 @@ def overlap_report(fig, ax, legends) -> list[str]:
     r = fig.canvas.get_renderer()
     pts = data_points_display(ax)
     out = []
-    boxes = [(f"text '{t.get_text()[:30]}'", t.get_window_extent(r)) for t in ax.texts
+    boxes = [(f"text '{t.get_text()[:30]}'", t.get_window_extent(r)) for a in ax.figure.axes for t in a.texts
              if t.get_visible() and t.get_text()]
     boxes += [(f"legend {i + 1}", lg.get_window_extent(r)) for i, lg in enumerate(legends)]
     for name, bb in boxes:
@@ -137,7 +138,7 @@ def overlap_report(fig, ax, legends) -> list[str]:
         for j in range(i + 1, len(boxes)):
             if boxes[i][1].overlaps(boxes[j][1]):
                 out.append(f"{boxes[i][0]} overlaps {boxes[j][0]}")
-    for axis in (ax.xaxis, ax.yaxis):
+    for axis in [a for x in ax.figure.axes for a in (x.xaxis, x.yaxis)]:
         labs = [t for t in axis.get_ticklabels() if t.get_visible() and t.get_text()]
         bbs = [t.get_window_extent(r) for t in labs]
         for i in range(len(bbs) - 1):
