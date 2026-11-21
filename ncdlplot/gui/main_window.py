@@ -15,14 +15,15 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QMimeData, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPixmap
+from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPixmap, QTextDocument
 from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
+                               QMenu, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton,
                                QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
                                QListWidget, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSpinBox, QSplitter,
                                QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
 from .. import __version__
-from ..core.markup import plain
+from ..core.markup import plain, to_html
 from .session import QUANTITY_LABELS, ROLE_LABELS, ROLES, Session, series_key
 
 DATA_FILTER = "Data (*.csv *.txt *.tsv *.dat *.xlsx *.xls);;All files (*)"
@@ -103,6 +104,69 @@ class ColorButton(QPushButton):
             self.changed.emit(None)
             return
         super().mousePressEvent(e)
+
+
+class RichTextDelegate(QStyledItemDelegate):
+    """Shows notation rendered (V_{G} -> V with subscript G); editing still uses the plain notation."""
+
+    def paint(self, painter, option, index):
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        text = opt.text
+        opt.text = ""
+        opt.widget.style().drawControl(QStyle.CE_ItemViewItem, opt, painter, opt.widget)
+        doc = QTextDocument()
+        doc.setDefaultFont(opt.font)
+        doc.setHtml(to_html(text))
+        painter.save()
+        painter.translate(opt.rect.left() + 3, opt.rect.top() + (opt.rect.height() - doc.size().height()) / 2)
+        doc.drawContents(painter)
+        painter.restore()
+
+
+GREEK_KEYS = ["\u03b1", "\u03b2", "\u03b3", "\u03b4", "\u03b5", "\u03b8", "\u03bb", "\u00b5", "\u03c0",
+              "\u03c1", "\u03c3", "\u03c4", "\u03c6", "\u03c9", "\u0394", "\u03a9", "\u00b0", "\u00b1", "\u00b7"]
+
+
+class NotationBar(QWidget):
+    """x_ / x^ / Greek buttons that type into the last text field you used."""
+
+    def __init__(self):
+        super().__init__()
+        h = QHBoxLayout(self)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(3)
+        self.target: QLineEdit | None = None
+        QApplication.instance().focusChanged.connect(self._focus)
+        for text, tip, ins, back in (("x\u2082", "subscript: _{ }", "_{}", 1), ("x\u00b2", "superscript: ^{ }", "^{}", 1)):
+            b = QToolButton()
+            b.setText(text)
+            b.setToolTip(tip)
+            b.setFocusPolicy(Qt.NoFocus)
+            b.clicked.connect(lambda _=False, s=ins, k=back: self.insert(s, k))
+            h.addWidget(b)
+        g = QToolButton()
+        g.setText("\u03b1\u03b2 \u25be")
+        g.setToolTip("Greek letters and symbols")
+        g.setFocusPolicy(Qt.NoFocus)
+        g.setPopupMode(QToolButton.InstantPopup)
+        menu = QMenu(g)
+        for ch in GREEK_KEYS:
+            menu.addAction(ch, lambda c=ch: self.insert(c, 0))
+        g.setMenu(menu)
+        h.addWidget(g)
+
+    def _focus(self, old, new):
+        if isinstance(new, QLineEdit):
+            self.target = new
+
+    def insert(self, text, back):
+        t = self.target
+        if t is None:
+            return
+        t.insert(text)
+        t.setCursorPosition(t.cursorPosition() - back)
+        t.setFocus()
 
 
 # ====================================================================== figure panel
@@ -229,6 +293,16 @@ class AxesGrid(QGroupBox):
             d["decimals"].valueChanged.connect(lambda _=0, k=key: self._emit(k))
             d["reverse"].toggled.connect(lambda _=False, k=key: self._emit(k))
             d["color"].changed.connect(lambda _=None, k=key: self._emit(k))
+        self.preview = {}
+        for c, key in enumerate(("x", "y", "y2")):
+            lab = QLabel()
+            lab.setTextFormat(Qt.RichText)
+            lab.setStyleSheet("font-weight: bold;")
+            self.preview[key] = lab
+            g.addWidget(lab, len(self.PROPS) + 1, c + 1, alignment=Qt.AlignCenter)
+        g.addWidget(QLabel("Shown as"), len(self.PROPS) + 1, 0)
+        self.notation = NotationBar()
+        g.addWidget(self.notation, 0, 0)
         for r, prop in enumerate(self.PROPS):
             g.addWidget(QLabel(prop), r + 1, 0)
         g.setColumnStretch(1, 1)
@@ -258,8 +332,10 @@ class AxesGrid(QGroupBox):
         for wdg in d.values():
             wdg.setEnabled(enabled)
         if not enabled:
+            self.preview[key].setText("")
             return
         d["title"].setPlaceholderText(axis.title or "auto")
+        self.preview[key].setText(to_html(axis.title))
         if limits:
             lo, hi = sorted(limits)
             d["from"].setPlaceholderText(f"{lo:g}")
@@ -381,6 +457,8 @@ class MainWindow(QMainWindow):
                                               "Line", "Width"])
         self.plots.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.plots.verticalHeader().setVisible(False)
+        self.plots.setItemDelegateForColumn(1, RichTextDelegate(self.plots))
+        self.plots.itemChanged.connect(self.on_plot_label)
         pb.addWidget(self.plots)
         leg = QHBoxLayout()
         self.leg_show = _combo([("Legend: auto", None), ("Legend: on", True), ("Legend: off", False)])
@@ -591,10 +669,10 @@ class MainWindow(QMainWindow):
             show.setChecked(s.visible)
             show.toggled.connect(lambda v, k=key: self.on_series(k, visible=v))
             self.plots.setCellWidget(i, 0, show)
-            name = plain(s.label or s.y)
-            item = QTableWidgetItem(f"{name}{'  (right)' if s.axis == 'right' else ''}")
-            item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-            item.setToolTip(key)
+            item = QTableWidgetItem(s.label or s.y)
+            item.setData(Qt.UserRole, key)
+            item.setToolTip(f"{key}{'  (right axis)' if s.axis == 'right' else ''}\n"
+                            "double-click to edit the legend text, e.g. V_{G} = 1 V")
             self.plots.setItem(i, 1, item)
             kind = _combo(KINDS, s.kind)
             kind.currentIndexChanged.connect(lambda _=0, k=key, w=kind: self.on_series(k, kind=w.currentData()))
@@ -625,6 +703,12 @@ class MainWindow(QMainWindow):
         self.plots.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.plots.setFixedHeight(min(28 + 32 * len(spec.series), 330))
         self._building = False
+
+    def on_plot_label(self, item):
+        if self._building or item.column() != 1:
+            return
+        self.session.set_series(item.data(Qt.UserRole), label=item.text().strip() or None)
+        self.timer.start()
 
     def on_series(self, key, **kw):
         if self._building:

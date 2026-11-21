@@ -24,3 +24,10 @@ def test_spaces_inside_scripts_escaped():
 def test_passthrough_and_plain():
     assert to_mathtext("$x^2$") == "$x^2$"
     assert plain(r"I_{D} (\mu A)") == "ID (µA)"
+
+
+def test_html_for_gui():
+    from ncdlplot.core.markup import to_html
+    assert to_html("V_{GS} = -1.5 V") == "V<sub>GS</sub> = −1.5 V"
+    assert to_html("10^{-3} cm^{2}/Vs") == "10<sup>−3</sup> cm<sup>2</sup>/Vs"
+    assert to_html("a<b") == "a&lt;b"

@@ -109,3 +109,15 @@ def test_line_symbol_default_abs_toggle_custom_quantity():
     s.set_quantity("Vg (V)", "voltage")
     assert s.quantity("Vg (V)") == "voltage"
     s.render()
+
+
+def test_legend_label_edit_in_plots_table(app):
+    from ncdlplot.gui.main_window import MainWindow
+    w = MainWindow()
+    w.load_file(str(SYN / "output_long.csv"))
+    item = w.plots.item(2, 1)
+    item.setText("V_{GS} = 2 V (edited)")
+    w.refresh()
+    assert any(s.label == "V_{GS} = 2 V (edited)" for s in w.session.spec.series)
+    assert "<sub>" in w.axes.preview["y"].text()
+    w.close()

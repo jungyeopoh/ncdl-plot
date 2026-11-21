@@ -13,7 +13,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | F-007 | P1 | Dual Y: left/right axis colours and separate tick settings per side | Y-right axis box in Graph panel | todo |
 | F-008 | P1 | Optimal frame size/position from PI's Origin figures in the PPT figure sets -> default templates | needs PPT files | needs-PI (files coming) |
 | F-009 | P0 | Default plot type for measured sweeps = line + symbols (symbols thinned to ~20 per curve) | transistor examples show line+symbol | done: voltage sweeps line+symbol (~20 symbols), pulse/cycle symbols, spectra/time lines |
-| F-010 | P0 | Notation shown rendered in the GUI: plot names (sub/superscript, Greek), title previews, insert buttons x_ x^ and Greek | Plots table shows V<sub>G</sub>; titles preview | todo |
+| F-010 | P0 | Notation shown rendered in the GUI: plot names (sub/superscript, Greek), title previews, insert buttons x_ x^ and Greek | Plots table shows V<sub>G</sub>; titles preview | done: Plots names rendered (editable legend text), 'Shown as' row, x_ x^ Greek buttons |
 | F-011 | P0 | Absolute value on/off per axis (|y|, also |x|) in the axes grid | toggle changes all series on that axis | done: Axis.absolute (auto / on / off) in axes grid for X, Y, Y right |
 | F-012 | P0 | Quantity is free text (editable list + custom), not a fixed set | custom quantity accepted, one axis per quantity | done: editable quantity combo; unknown names kept as custom quantities |
 | F-013 | P0 | Formula columns (Origin "Set column values"): new column from an expression of other columns (V/I, abs, log10, gradient) saved in the spec | derived column plots and re-renders from json | done: io/formulas.py; DataSource.formulas; GUI 'f(x) Formula columns...' (name = expr per line) |
@@ -46,3 +46,4 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-025 | P1 | GUI: undo/redo of spec edits; remember last folder and window layout | Ctrl+Z works | todo |
 | B-026 | P1 | GUI: open/save figure .json (re-edit a saved figure) from File menu | round trip | todo |
 | B-027 | P2 | Clipboard: EMF/vector paste for PowerPoint on Windows if PNG paste size is wrong | PI check | todo |
+| B-028 | P2 | Left panel fits 1080p without scrolling (legend row now just below the fold) | screenshot at 1920x1080 | todo |

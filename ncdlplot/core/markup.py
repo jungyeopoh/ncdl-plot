@@ -57,3 +57,16 @@ def plain(s: str | None) -> str:
         return ""
     s = _GREEK_RE.sub(lambda m: GREEK[m.group(1)], s)
     return re.sub(r"[_^]\{([^{}]*)\}", r"\1", s)
+
+
+def to_html(s: str | None) -> str:
+    """Notation -> Qt rich text (for GUI labels): V_{G} -> V<sub>G</sub>, 10^{-3} -> 10<sup>-3</sup>."""
+    if not s:
+        return ""
+    s = s.replace("$", "")
+    s = _GREEK_RE.sub(lambda m: GREEK[m.group(1)], s)
+    s = _MINUS_RE.sub(lambda m: m.group(1) + "\u2212", s)
+    s = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    s = re.sub(r"_\{([^{}]*)\}", r"<sub>\1</sub>", s)
+    s = re.sub(r"\^\{([^{}]*)\}", r"<sup>\1</sup>", s)
+    return s
