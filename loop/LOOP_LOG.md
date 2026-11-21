@@ -9,3 +9,4 @@
 | 2026-11-22 07:00 | 4 | B-007 ranges | committed | 45 tests, bench 16/16 | pulse 0-160 -> 0-175; LTP/retention edge symbols whole; log decade ends kept (rule-conform) |
 | 2026-11-22 07:10 | 5 | B-006 sweep arrows | committed | 46 tests, bench 16/16 | self-review caught 2 wrong-direction arrows (noise, reset jump) -> median step direction |
 | 2026-11-22 07:15 | 6 | B-005 right axis + F-006 arrows off | committed | 47 tests, bench 16/16 | pulse V on red right axis; review fixed legend-over-pulses and right data covering left data |
+| 2026-11-22 07:45 | 7 | F-001..F-005 one-window GUI | committed | 48 tests, bench 16/16 | review fixed: plots table below the fold, cut-off columns, table stretch, group gaps |

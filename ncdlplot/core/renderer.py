@@ -286,6 +286,31 @@ def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positiv
     return (lo, hi), list(zip(majors, labels if a.tick_labels else [""] * len(majors)))
 
 
+def apply_frame_style(ax, ax2, spec: FigureSpec, k: float) -> None:
+    """F-003: frame line width/colour, tick length/width/direction, per-axis colour."""
+    fs = spec.frame
+    lw = fs.line_width if fs.line_width is not None else theme.AT15["frame_lw"] * k
+    tw = fs.tick_width if fs.tick_width is not None else lw
+    mw = tw * theme.AT15["minor_w"] / theme.AT15["major_w"]         # R-AXIS-03 ratio 1.2 : 1.5
+    ml = fs.major_len if fs.major_len is not None else theme.AT15["major_len"] * k
+    nl = fs.minor_len if fs.minor_len is not None else theme.AT15["minor_len"] * k
+    for a in (ax, ax2):
+        if a is None:
+            continue
+        for sp in a.spines.values():
+            sp.set_visible(True)                                    # R-AXIS-01
+            sp.set_linewidth(lw)
+            sp.set_edgecolor(fs.color)
+        a.tick_params(which="major", length=ml, width=tw, direction=fs.tick_dir, color=fs.color)
+        a.tick_params(which="minor", length=nl, width=mw, direction=fs.tick_dir, color=fs.color)
+    for a, axis_spec, which in ((ax, spec.x, "x"), (ax, spec.y, "y"), (ax2, spec.y2, "y")):
+        if a is None or axis_spec is None or not axis_spec.color:
+            continue
+        c = axis_spec.color
+        a.tick_params(axis=which, which="both", labelcolor=c, color=c)
+        (a.xaxis if which == "x" else a.yaxis).label.set_color(c)
+
+
 # ---------------------------------------------------------------- main
 def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = None) -> RenderResult:
     base = spec.size.base_pt
@@ -368,8 +393,7 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
         ln.set_data(xd[keep], yd[keep])
         ln.set_clip_on(False)
     ax.tick_params(which="both", top=False, right=False)  # R-AXIS-02 (right ticks only for a twin axis)
-    for sp in ax.spines.values():
-        sp.set_visible(True)                                # R-AXIS-01
+    apply_frame_style(ax, ax2, spec, k)
 
     # R-SHADE-01: shaded regions behind everything, filled to the axis end
     for sh in spec.shades:

@@ -124,3 +124,17 @@ def test_y_headroom_and_whole_edge_symbols(tmp_path):
     assert res.limits["y"][0] == 0           # zero baseline stays
     sc = [ln for ln in res.ax.get_lines() if ln.get_linestyle() == "None"]
     assert sc and not sc[0].get_clip_on()
+
+
+def test_frame_style_overrides(tmp_path):
+    """F-003: frame width/colour and tick length follow the spec; ticks take the frame width."""
+    from ncdlplot.core.spec import FrameStyle
+    spec = FigureSpec.load(R7A / "Fig_R7a_e_time.json")
+    spec = spec.model_copy(update={"frame": FrameStyle(line_width=2.0, color="#0000FF", major_len=8.0, minor_len=4.0),
+                                   "y": spec.y.model_copy(update={"color": "#FF0000"})})
+    res = render(spec, R7A)
+    ax = res.ax
+    assert ax.spines["left"].get_linewidth() == 2.0
+    t = ax.yaxis.get_major_ticks()[0].tick1line
+    assert t.get_markersize() == 8.0 and t.get_markeredgewidth() == 2.0
+    assert ax.yaxis.label.get_color() == "#FF0000"

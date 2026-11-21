@@ -69,10 +69,26 @@ def test_window_loads_and_reacts(app, tmp_path):
     w.load_file(str(SYN / "memristor_iv.txt"))
     assert w.table.rowCount() == 2
     assert not w.preview.pixmap().isNull()
-    role = w.table.cellWidget(1, 2)              # Current(A) role dropdown
-    role.setCurrentIndex(role.findData("x"))     # user: X is current
-    w.refresh()
+    assert w.plots.rowCount() == 1                      # one plotted column
+    role = w.table.cellWidget(1, 2)                     # Current(A) role dropdown
+    role.setCurrentIndex(role.findData("x"))            # user: X is current
     assert w.session.spec.series[0].x == "Current(A)"
     assert w.table.cellWidget(0, 2).currentData() == "y"
-    w.ybox.log.setChecked(False) if w.ybox.log.isChecked() else None
+    kind = w.plots.cellWidget(0, 2)                     # per-column plot type
+    kind.setCurrentIndex(kind.findData("scatter"))
+    w.refresh()
+    assert w.session.spec.series[0].kind == "scatter"
+    d = w.axes.w["y"]                                   # axes grid: Y from/to/step
+    d["from"].setText("-2"); d["to"].setText("2"); d["major"].setText("1")
+    w.axes._emit("y")
+    w.refresh()
+    assert w.session.spec.y.range == (-2.0, 2.0) and w.session.spec.y.major == 1.0
+    fp = w.figure_panel                                 # page mode: frame position
+    fp.mode.setCurrentIndex(fp.mode.findData("page"))
+    fp.cw.setValue(100); fp.ch.setValue(80); fp.fl.setValue(18); fp.ft.setValue(6)
+    w.refresh()
+    assert abs(w.session.result.canvas_mm[0] - 100) < 0.01
+    w.copy_figure()
+    from PySide6.QtWidgets import QApplication
+    assert QApplication.clipboard().mimeData().hasFormat("image/svg+xml")
     w.close()

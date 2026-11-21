@@ -4,11 +4,11 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 
 | ID | P | Item | Done when | Status |
 |---|---|---|---|---|
-| F-001 | P0 | One-window GUI per PI sketch (docs/pi_ui_sketch_2026-11-22.png): menu bar; left-top Figure panel; left-bottom Graph panel (axes + per-column plots); right preview with Copy/Save buttons; right-bottom tabs (checks, data preview, templates) | screenshot matches sketch layout; all controls edit the spec | todo |
-| F-002 | P0 | Figure geometry: canvas W x H, frame W x H and position (left/top mm) in page mode; frame-fixed mode keeps auto canvas | both modes from the panel; frame +-0.1 mm | todo |
-| F-003 | P0 | Frame line width + colour; tick length major/minor, tick width linked to frame width; minor count per axis; tick direction | per-figure overrides in spec (defaults unchanged) | todo |
-| F-004 | P0 | Per-column plot control (Origin Plot Details): show/hide, scatter/line/line+symbol, colour, symbol, size, edge width, fill, line style/width, left/right axis | each column editable; saved in spec | todo |
-| F-005 | P0 | Clipboard copy (Ctrl+C) and Save (Ctrl+S) buttons on the preview; check how PowerPoint sizes pasted images | paste into PPT keeps physical size (document the method) | todo |
+| F-001 | P0 | One-window GUI per PI sketch (docs/pi_ui_sketch_2026-11-22.png): menu bar; left-top Figure panel; left-bottom Graph panel (axes + per-column plots); right preview with Copy/Save buttons; right-bottom tabs (checks, data preview, templates) | screenshot matches sketch layout; all controls edit the spec | done (cycle 7): layout per sketch; screenshots benchmarks/out/gui_*.png |
+| F-002 | P0 | Figure geometry: canvas W x H, frame W x H and position (left/top mm) in page mode; frame-fixed mode keeps auto canvas | both modes from the panel; frame +-0.1 mm | done (cycle 7): frame-fixed / page-fixed modes in Figure panel |
+| F-003 | P0 | Frame line width + colour; tick length major/minor, tick width linked to frame width; minor count per axis; tick direction | per-figure overrides in spec (defaults unchanged) | done (cycle 7): FrameStyle in spec; tick width = frame width; per-axis colour |
+| F-004 | P0 | Per-column plot control (Origin Plot Details): show/hide, scatter/line/line+symbol, colour, symbol, size, edge width, fill, line style/width, left/right axis | each column editable; saved in spec | done (cycle 7): Plots table (show, type, colour, symbol, fill, size, line, width) |
+| F-005 | P0 | Clipboard copy (Ctrl+C) and Save (Ctrl+S) buttons on the preview; check how PowerPoint sizes pasted images | paste into PPT keeps physical size (document the method) | done (cycle 7): Copy (PNG 600 dpi + SVG) / Save / Export; PI to check PowerPoint paste size |
 | F-006 | P0 | Sweep arrows off by default (PI adds arrows in PPT); keep as option | auto_spec never adds arrows | done (cycle 6) |
 | F-007 | P1 | Dual Y: left/right axis colours and separate tick settings per side | Y-right axis box in Graph panel | todo |
 | F-008 | P1 | Optimal frame size/position from PI's Origin figures in the PPT figure sets -> default templates | needs PPT files | needs-PI (files coming) |
@@ -33,6 +33,9 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-019 | P2 | Heatmap (confusion matrix) | gallery figure | todo |
 | B-020 | P1 | Figure-by-figure audit of the 5 first-author papers -> recipe list | audit table in plan doc | needs-PI (PDFs) |
 | B-021 | P2 | Higher detection confidence for known instrument column names (GateV, DrainI: shown as 40-60%) | Keithley names >= 90% | todo |
-| B-022 | P1 | GUI: per-series style editing (colour, symbol, line) and legend position drag | edit one series, preview updates | todo |
-| B-023 | P1 | GUI: save/load figure .json (template reuse on new data) | template applied to second file, same frame | todo |
+| B-022 | P1 | GUI: per-series style editing (colour, symbol, line) and legend position drag | edit one series, preview updates | done (cycle 7, = F-004) |
+| B-023 | P1 | GUI: save/load figure .json (template reuse on new data) | template applied to second file, same frame | done (cycle 7): Templates tab (size, frame, legend, axis style) |
 | B-024 | P2 | Optional leg numbers (1-4) next to memristor arrows; arrow on/off in GUI | toggle in series panel | todo |
+| B-025 | P1 | GUI: undo/redo of spec edits; remember last folder and window layout | Ctrl+Z works | todo |
+| B-026 | P1 | GUI: open/save figure .json (re-edit a saved figure) from File menu | round trip | todo |
+| B-027 | P2 | Clipboard: EMF/vector paste for PowerPoint on Windows if PNG paste size is wrong | PI check | todo |

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0.dev5 (2026-11-22, nightly)
+- One-window GUI after the PI's sketch: menu bar; Figure panel (canvas, frame size and position in page mode,
+  base font, frame line width/colour, tick lengths and direction); Graph panel (data columns, axes grid
+  X | Y | Y right with title, scale, from/to, step, minor ticks, decimals, reverse, colour; Plots table per
+  column with show, type, colour, symbol, fill, size, line, width; legend); preview with Copy / Save / Export /
+  zoom; tabs Checks / Data / Templates.
+- Spec: `frame` (FrameStyle), `Axis.color`; tick width follows the frame line.
+
 ## 0.1.0.dev4 (2026-11-22, nightly)
 - Right y axis: a second measured quantity (e.g. pulse voltage next to current) goes on a twin axis with its own
   range/scale; each side takes its series colour; primary data drawn on top. GUI role "Y (right)".

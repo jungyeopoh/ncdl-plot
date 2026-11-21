@@ -1,26 +1,38 @@
-"""NCDL Plot main window (PySide6).
+"""NCDL Plot main window (PySide6), laid out after the PI's sketch (docs/pi_ui_sketch_2026-11-22.png).
 
-Left: file + column panel (what each column is, its role) + axis/size controls.
-Right: preview drawn by the same renderer as the exported files, shown at physical size.
-Every control edits the Session; a short timer then re-renders, so changes show at once.
+  menu bar (window options)
+  left top     : Figure panel  - canvas size, frame size and position, base font, frame line, ticks
+  left bottom  : Graph panel   - data columns (quantity, role), axes grid (X | Y | Y right),
+                                 plots table (one row per plotted column: show, type, colour, symbol, ...), legend
+  right top    : preview drawn by the same renderer as the exported files; Copy / Save / Export / Zoom
+  right bottom : tabs - checks (overlaps, warnings), data preview, templates
+
+Every control edits the Session; a short timer re-renders, so changes show at once.
 """
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QAction, QKeySequence, QPixmap
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
-                               QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QMainWindow,
-                               QMessageBox, QPushButton, QScrollArea, QSplitter, QTableWidget, QTableWidgetItem,
-                               QToolBar, QVBoxLayout, QWidget)
+from PySide6.QtCore import QByteArray, QMimeData, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPixmap
+from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
+                               QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
+                               QListWidget, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSpinBox, QSplitter,
+                               QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
 from .. import __version__
-from ..core.spec import Size
-from .session import QUANTITY_LABELS, ROLE_LABELS, ROLES, Session
+from ..core.markup import plain
+from .session import QUANTITY_LABELS, ROLE_LABELS, ROLES, Session, series_key
 
 DATA_FILTER = "Data (*.csv *.txt *.tsv *.dat *.xlsx *.xls);;All files (*)"
+KINDS = [("Line", "line"), ("Scatter", "scatter"), ("Line + Symbol", "line+symbol")]
+MARKERS = [("○", "o"), ("□", "s"), ("△", "^"), ("▽", "v"),
+           ("◇", "D"), ("+", "+"), ("×", "x"), ("none", "none")]
+FILLS = [("Hollow", "white"), ("Filled", "filled")]
+LINES = [("Solid", "solid"), ("Dash", "dash"), ("Dot", "dot"), ("Dash-dot", "dashdot"), ("None", "none")]
+LEGEND_LOCS = ["auto", "upper left", "upper center", "upper right", "center left", "center", "center right",
+               "lower left", "lower center", "lower right"]
 
 
 def _num(text: str):
@@ -33,165 +45,409 @@ def _num(text: str):
         return None
 
 
-class AxisBox(QGroupBox):
-    """Title, scale, range and step for one axis. Empty field = automatic."""
+def _combo(items, current=None) -> QComboBox:
+    c = QComboBox()
+    for label, data in items:
+        c.addItem(label, data)
+    if current is not None:
+        i = c.findData(current)
+        c.setCurrentIndex(max(i, 0))
+    return c
 
-    def __init__(self, which: str, on_change):
-        super().__init__(f"{which.upper()} axis")
-        self.which, self.on_change = which, on_change
-        f = QFormLayout(self)
-        self.title = QLineEdit()
-        self.title.setPlaceholderText("auto  (e.g. V_{DS} (V), I_{D} (\\mu A))")
-        self.log = QCheckBox("log")
-        self.rev = QCheckBox("reverse")
-        self.lo, self.hi, self.step = QLineEdit(), QLineEdit(), QLineEdit()
-        for w, ph in ((self.lo, "min"), (self.hi, "max"), (self.step, "step")):
-            w.setPlaceholderText(ph)
-            w.setMaximumWidth(70)
-        row = QHBoxLayout()
-        for w in (self.lo, self.hi, self.step):
-            row.addWidget(w)
-        flags = QHBoxLayout()
-        flags.addWidget(self.log)
-        flags.addWidget(self.rev)
-        flags.addStretch()
-        f.addRow("Title", self.title)
-        f.addRow("Range", row)
-        f.addRow("", flags)
-        self.title.editingFinished.connect(self._changed)
-        for w in (self.lo, self.hi, self.step):
-            w.editingFinished.connect(self._changed)
-        self.log_touched = False
-        self.log.toggled.connect(self._log_changed)
-        self.rev.toggled.connect(self._changed)
 
-    def _log_changed(self):
-        self.log_touched = True  # from now on the user's choice wins over the automatic one
-        self._changed()
+def _auto_spin(lo, hi, step=0.1, decimals=1, suffix="") -> QDoubleSpinBox:
+    """Spin box whose lowest value reads 'auto' (= rule value)."""
+    s = QDoubleSpinBox()
+    s.setRange(lo - step, hi)
+    s.setSingleStep(step)
+    s.setDecimals(decimals)
+    s.setSuffix(suffix)
+    s.setSpecialValueText("auto")
+    s.setValue(lo - step)
+    return s
 
-    def _changed(self):
-        self.on_change(self)
 
-    def values(self) -> dict:
-        lo, hi = _num(self.lo.text()), _num(self.hi.text())
-        return {"title": self.title.text().strip() or None,
-                "scale": ("log" if self.log.isChecked() else "linear") if self.log_touched else None,
+def _auto_value(spin: QDoubleSpinBox):
+    return None if spin.value() <= spin.minimum() + 1e-9 else spin.value()
+
+
+class ColorButton(QPushButton):
+    """Shows a colour; click to pick, right-click to go back to automatic."""
+    changed = Signal(object)
+
+    def __init__(self, color: str | None = None, allow_auto=True):
+        super().__init__()
+        self.allow_auto = allow_auto
+        self.setFixedWidth(46)
+        self.set_color(color)
+        self.clicked.connect(self._pick)
+
+    def set_color(self, color):
+        self.color = color
+        if color:
+            self.setStyleSheet(f"background:{color}; border:1px solid #555;")
+            self.setText("")
+        else:
+            self.setStyleSheet("")
+            self.setText("auto")
+
+    def _pick(self):
+        c = QColorDialog.getColor(QColor(self.color or "#000000"), self, "Colour")
+        if c.isValid():
+            self.set_color(c.name().upper())
+            self.changed.emit(self.color)
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.RightButton and self.allow_auto:
+            self.set_color(None)
+            self.changed.emit(None)
+            return
+        super().mousePressEvent(e)
+
+
+# ====================================================================== figure panel
+class FigurePanel(QGroupBox):
+    """Canvas, frame size/position (Origin page/layer), base font, frame line and ticks."""
+    changed = Signal()
+
+    def __init__(self):
+        super().__init__("Figure")
+        g = QGridLayout(self)
+        g.setHorizontalSpacing(6)
+        self.mode = _combo([("Frame fixed, canvas auto", "frame"), ("Page fixed, frame position set", "page")])
+        self.base = QDoubleSpinBox()
+        self.base.setRange(5, 30)
+        self.base.setSuffix(" pt")
+        self.base.setValue(10)
+
+        def mm(v, lo=1, hi=400):
+            s = QDoubleSpinBox()
+            s.setRange(lo, hi)
+            s.setDecimals(1)
+            s.setSuffix(" mm")
+            s.setValue(v)
+            return s
+
+        self.cw, self.ch = mm(88), mm(70)
+        self.fw, self.fh = mm(70), mm(56)
+        self.fl, self.ft = mm(14, 0), mm(5, 0)
+        self.line = _auto_spin(0.2, 5, 0.1, 2, " pt")
+        self.color = ColorButton("#1A1A1A", allow_auto=False)
+        self.major = _auto_spin(0.5, 20, 0.5, 1, " pt")
+        self.minor = _auto_spin(0.5, 20, 0.5, 1, " pt")
+        self.tdir = _combo([("In", "in"), ("Out", "out"), ("Both", "both")])
+        rows = [
+            [("Mode", self.mode), ("Base font", self.base), ("Ticks", self.tdir)],
+            [("Canvas W", self.cw), ("Canvas H", self.ch), ("Frame W", self.fw), ("Frame H", self.fh)],
+            [("Frame left", self.fl), ("Frame top", self.ft), ("Frame line", self.line), ("Colour", self.color)],
+            [("Major tick", self.major), ("Minor tick", self.minor)],
+        ]
+        for r, pairs in enumerate(rows):
+            c = 0
+            for label, w in pairs:
+                g.addWidget(QLabel(label), r, c)
+                span = 3 if w is self.mode else 1
+                g.addWidget(w, r, c + 1, 1, span)
+                c += 1 + span
+        for w in (self.base, self.cw, self.ch, self.fw, self.fh, self.fl, self.ft, self.line, self.major, self.minor):
+            w.valueChanged.connect(self._emit)
+        self.mode.currentIndexChanged.connect(self._emit)
+        self.tdir.currentIndexChanged.connect(self._emit)
+        self.color.changed.connect(self._emit)
+        self._sync_enabled()
+
+    def _emit(self, *_):
+        self._sync_enabled()
+        self.changed.emit()
+
+    def _sync_enabled(self):
+        page = self.mode.currentData() == "page"
+        for w in (self.cw, self.ch, self.fl, self.ft):
+            w.setEnabled(page)
+
+    def show_auto_canvas(self, canvas_mm, frame_mm):
+        """In frame mode the canvas is computed: show it without firing signals."""
+        if self.mode.currentData() == "frame":
+            for w, v in ((self.cw, canvas_mm[0]), (self.ch, canvas_mm[1])):
+                w.blockSignals(True)
+                w.setValue(v)
+                w.blockSignals(False)
+
+
+# ====================================================================== axes grid
+class AxesGrid(QGroupBox):
+    """One grid for all axes: rows = property, columns = X | Y | Y right."""
+    changed = Signal(str, dict)
+
+    PROPS = ["Title", "Scale", "From / To", "Step / minor", "Dec. / rev. / colour"]
+
+    def __init__(self):
+        super().__init__("Axes")
+        g = QGridLayout(self)
+        g.setHorizontalSpacing(6)
+        self.w: dict[str, dict] = {}
+        for c, (name, key) in enumerate((("X", "x"), ("Y", "y"), ("Y right", "y2"))):
+            g.addWidget(QLabel(f"<b>{name}</b>"), 0, c + 1, alignment=Qt.AlignCenter)
+            d = {
+                "title": QLineEdit(),
+                "scale": _combo([("Auto", None), ("Linear", "linear"), ("Log", "log")]),
+                "from": QLineEdit(), "to": QLineEdit(), "major": QLineEdit(),
+                "minor": QSpinBox(), "decimals": QSpinBox(),
+                "reverse": QCheckBox(), "color": ColorButton(None),
+            }
+            d["title"].setPlaceholderText("auto")
+            for k in ("from", "to", "major"):
+                d[k].setPlaceholderText("auto")
+            d["major"].setToolTip("major tick step (e.g. 1, 10, 100)")
+            d["minor"].setToolTip("minor ticks between majors")
+            d["decimals"].setToolTip("decimals of tick labels")
+            d["reverse"].setToolTip("reverse axis")
+            for k, hi in (("minor", 9), ("decimals", 6)):
+                d[k].setRange(-1, hi)
+                d[k].setSpecialValueText("auto")
+                d[k].setValue(-1)
+            self.w[key] = d
+            def pair(*ws):
+                box = QWidget()
+                h = QHBoxLayout(box)
+                h.setContentsMargins(0, 0, 0, 0)
+                h.setSpacing(3)
+                for x in ws:
+                    h.addWidget(x)
+                return box
+            cells = [d["title"], d["scale"], pair(d["from"], d["to"]), pair(d["major"], d["minor"]),
+                     pair(d["decimals"], d["reverse"], d["color"])]
+            for r, cell in enumerate(cells):
+                g.addWidget(cell, r + 1, c + 1)
+            d["title"].editingFinished.connect(lambda k=key: self._emit(k))
+            for k2 in ("from", "to", "major"):
+                d[k2].editingFinished.connect(lambda k=key: self._emit(k))
+            d["scale"].currentIndexChanged.connect(lambda _=0, k=key: self._emit(k))
+            d["minor"].valueChanged.connect(lambda _=0, k=key: self._emit(k))
+            d["decimals"].valueChanged.connect(lambda _=0, k=key: self._emit(k))
+            d["reverse"].toggled.connect(lambda _=False, k=key: self._emit(k))
+            d["color"].changed.connect(lambda _=None, k=key: self._emit(k))
+        for r, prop in enumerate(self.PROPS):
+            g.addWidget(QLabel(prop), r + 1, 0)
+        g.setColumnStretch(1, 1)
+        g.setColumnStretch(2, 1)
+        g.setColumnStretch(3, 1)
+
+    def values(self, key) -> dict:
+        d = self.w[key]
+        lo, hi = _num(d["from"].text()), _num(d["to"].text())
+        return {"title": d["title"].text().strip() or None,
+                "scale": d["scale"].currentData(),
                 "range": (lo, hi) if lo is not None and hi is not None and lo != hi else None,
-                "major": _num(self.step.text()),
-                "reverse": self.rev.isChecked() or None}
+                "major": _num(d["major"].text()),
+                "minor": None if d["minor"].value() < 0 else d["minor"].value(),
+                "decimals": None if d["decimals"].value() < 0 else d["decimals"].value(),
+                "reverse": d["reverse"].isChecked() or None,
+                "color": d["color"].color}
 
-    def show_spec(self, axis) -> None:
-        """Reflect what the renderer decided (auto values) without firing change signals."""
-        for w in (self.log, self.rev):
-            w.blockSignals(True)
-        self.log.setChecked(axis.scale == "log")
-        self.rev.setChecked(axis.reverse)
-        for w in (self.log, self.rev):
-            w.blockSignals(False)
-        if not self.title.text():
-            self.title.setPlaceholderText(axis.title or "auto")
+    def _emit(self, key):
+        self.changed.emit(key, self.values(key))
+
+    def show_auto(self, key, axis, limits=None):
+        """Placeholders show what the renderer chose automatically."""
+        d = self.w[key]
+        enabled = axis is not None
+        for wdg in d.values():
+            wdg.setEnabled(enabled)
+        if not enabled:
+            return
+        d["title"].setPlaceholderText(axis.title or "auto")
+        if limits:
+            lo, hi = sorted(limits)
+            d["from"].setPlaceholderText(f"{lo:g}")
+            d["to"].setPlaceholderText(f"{hi:g}")
+
+    def clear(self):
+        for d in self.w.values():
+            for k in ("title", "from", "to", "major"):
+                d[k].blockSignals(True)
+                d[k].clear()
+                d[k].blockSignals(False)
+            for k in ("scale",):
+                d[k].blockSignals(True)
+                d[k].setCurrentIndex(0)
+                d[k].blockSignals(False)
+            for k in ("minor", "decimals"):
+                d[k].blockSignals(True)
+                d[k].setValue(-1)
+                d[k].blockSignals(False)
+            d["reverse"].blockSignals(True)
+            d["reverse"].setChecked(False)
+            d["reverse"].blockSignals(False)
+            d["color"].set_color(None)
 
 
+# ====================================================================== main window
 class MainWindow(QMainWindow):
     def __init__(self, session: Session | None = None):
         super().__init__()
         self.session = session or Session()
+        self.save_base: Path | None = None
         self.setWindowTitle(f"NCDL Plot {__version__}")
         self.setAcceptDrops(True)
         self.timer = QTimer(self, singleShot=True, interval=120)
         self.timer.timeout.connect(self.refresh)
-        self._building_table = False
+        self._building = False
+        self._build_menu()
         self._build_ui()
-        self.resize(1280, 820)
+        self.resize(1500, 920)
 
-    # ------------------------------------------------------------ layout
-    def _build_ui(self):
-        tb = QToolBar("Main")
-        tb.setMovable(False)
-        self.addToolBar(tb)
-        for text, key, fn in (("Open", QKeySequence.Open, self.open_dialog),
-                              ("Export", QKeySequence.Save, self.export_dialog)):
+    # ------------------------------------------------------------ menu bar ("window options")
+    def _build_menu(self):
+        mb = self.menuBar()
+        f = mb.addMenu("&File")
+        for text, key, fn in (("Open data...", QKeySequence.Open, self.open_dialog),
+                              ("Save figure", QKeySequence.Save, self.save_figure),
+                              ("Export as...", QKeySequence("Ctrl+Shift+S"), self.export_dialog),
+                              ("Copy figure to clipboard", QKeySequence.Copy, self.copy_figure)):
             a = QAction(text, self)
             a.setShortcut(key)
             a.triggered.connect(fn)
-            tb.addAction(a)
-        tb.addSeparator()
-        self.swap_btn = QPushButton("X ↔ Y")
-        self.swap_btn.setToolTip("Swap X and the first Y column")
-        self.swap_btn.clicked.connect(self.swap_xy)
-        tb.addWidget(self.swap_btn)
-        tb.addSeparator()
-        tb.addWidget(QLabel(" Plot as "))
-        self.kind = QComboBox()
-        self.kind.addItems(["Auto", "Line", "Symbols", "Line + symbols"])
-        self.kind.currentIndexChanged.connect(self.on_kind)
-        tb.addWidget(self.kind)
-        tb.addSeparator()
-        tb.addWidget(QLabel(" Zoom "))
-        self.zoom = QComboBox()
-        self.zoom.addItems(["Fit", "100%", "150%", "200%"])
-        self.zoom.setToolTip("100% = physical size, as it will appear in PowerPoint at 100%")
-        self.zoom.currentIndexChanged.connect(lambda _: self.timer.start())
-        tb.addWidget(self.zoom)
-        for key, which in (("L", "y"), ("Shift+L", "x")):
-            a = QAction(f"log {which}", self)
+            f.addAction(a)
+            self.addAction(a)
+        f.addSeparator()
+        q = QAction("Quit", self)
+        q.setShortcut(QKeySequence.Quit)
+        q.triggered.connect(self.close)
+        f.addAction(q)
+        v = mb.addMenu("&View")
+        for text, key, which in (("Toggle log Y", "L", "y"), ("Toggle log X", "Shift+L", "x")):
+            a = QAction(text, self)
             a.setShortcut(key)
             a.triggered.connect(lambda _=False, w=which: self.toggle_log(w))
+            v.addAction(a)
             self.addAction(a)
+        h = mb.addMenu("&Help")
+        a = QAction("Shortcuts", self)
+        a.triggered.connect(lambda: QMessageBox.information(
+            self, "Shortcuts", "Ctrl+O open data\nCtrl+S save figure (svg, pdf, png, json)\n"
+                               "Ctrl+Shift+S export as...\nCtrl+C copy figure\nL / Shift+L toggle log Y / X\n"
+                               "Drop a file on the window to open it"))
+        h.addAction(a)
 
+    # ------------------------------------------------------------ layout
+    def _build_ui(self):
+        # left: figure panel + graph panel (scrolls)
         left = QWidget()
         lv = QVBoxLayout(left)
-        self.file_label = QLabel("Drop a data file here or press Open (Ctrl+O)")
-        self.file_label.setWordWrap(True)
+        lv.setContentsMargins(6, 6, 6, 6)
+        self.file_label = QLabel("Drop a data file here or press Ctrl+O")
         lv.addWidget(self.file_label)
+        self.figure_panel = FigurePanel()
+        self.figure_panel.changed.connect(self.on_figure)
+        lv.addWidget(self.figure_panel)
+
+        graph = QWidget()
+        gv = QVBoxLayout(graph)
+        gv.setContentsMargins(0, 0, 0, 0)
+        cols_box = QGroupBox("Data columns")
+        cb = QVBoxLayout(cols_box)
+        top = QHBoxLayout()
+        self.swap_btn = QPushButton("X ↔ Y")
+        self.swap_btn.clicked.connect(self.swap_xy)
+        top.addWidget(QLabel("What each column is and how it is used"))
+        top.addStretch()
+        top.addWidget(self.swap_btn)
+        cb.addLayout(top)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["Column", "Quantity", "Role", "Guess"])
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        hh = self.table.horizontalHeader()
+        for col, mode in ((0, QHeaderView.Stretch), (1, QHeaderView.ResizeToContents),
+                          (2, QHeaderView.ResizeToContents), (3, QHeaderView.ResizeToContents)):
+            hh.setSectionResizeMode(col, mode)
         self.table.verticalHeader().setVisible(False)
-        lv.addWidget(self.table, 3)
-        self.xbox = AxisBox("x", self.on_axis)
-        self.ybox = AxisBox("y", self.on_axis)
-        lv.addWidget(self.xbox)
-        lv.addWidget(self.ybox)
-        size = QGroupBox("Size (frame fixed)")
-        sf = QFormLayout(size)
-        self.fw, self.fh, self.base = QDoubleSpinBox(), QDoubleSpinBox(), QDoubleSpinBox()
-        for w, (lo, hi, v, suf) in zip((self.fw, self.fh, self.base),
-                                       ((20, 300, Size().frame_mm[0], " mm"), (20, 300, Size().frame_mm[1], " mm"),
-                                        (5, 30, Size().base_pt, " pt"))):
-            w.setRange(lo, hi)
-            w.setValue(v)
-            w.setSuffix(suf)
-            w.setDecimals(1)
-            w.valueChanged.connect(self.on_size)
-        row = QHBoxLayout()
-        row.addWidget(self.fw)
-        row.addWidget(QLabel("×"))
-        row.addWidget(self.fh)
-        sf.addRow("Frame", row)
-        sf.addRow("Base font", self.base)
-        lv.addWidget(size)
+        cb.addWidget(self.table)
+        cb.addStretch()
+        gv.addWidget(cols_box)
+        self.axes = AxesGrid()
+        self.axes.changed.connect(self.on_axis)
+        gv.addWidget(self.axes)
+        plots_box = QGroupBox("Plots (one row per plotted column)")
+        pb = QVBoxLayout(plots_box)
+        self.plots = QTableWidget(0, 9)
+        self.plots.setHorizontalHeaderLabels(["Show", "Plot", "Type", "Colour", "Symbol", "Fill", "Size",
+                                              "Line", "Width"])
+        self.plots.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        self.plots.verticalHeader().setVisible(False)
+        pb.addWidget(self.plots)
+        leg = QHBoxLayout()
+        self.leg_show = _combo([("Legend: auto", None), ("Legend: on", True), ("Legend: off", False)])
+        self.leg_loc = _combo([(x, x) for x in LEGEND_LOCS])
+        self.leg_frame = QCheckBox("frame")
+        self.leg_frame.setChecked(True)
+        for w in (self.leg_show, self.leg_loc, self.leg_frame):
+            leg.addWidget(w)
+        leg.addStretch()
+        pb.addLayout(leg)
+        pb.addStretch()
+        self.leg_show.currentIndexChanged.connect(self.on_legend)
+        self.leg_loc.currentIndexChanged.connect(self.on_legend)
+        self.leg_frame.toggled.connect(self.on_legend)
+        gv.addWidget(plots_box)
+        gv.addStretch()
+        gscroll = QScrollArea()
+        gscroll.setWidget(graph)
+        gscroll.setWidgetResizable(True)
+        lv.addWidget(gscroll, 1)
 
+        # right: preview with copy/save + bottom tabs
         right = QWidget()
         rv = QVBoxLayout(right)
+        rv.setContentsMargins(6, 6, 6, 6)
+        bar = QHBoxLayout()
+        self.info = QLabel()
+        bar.addWidget(self.info)
+        bar.addStretch()
+        for text, tip, fn in (("Copy", "Copy figure to clipboard (Ctrl+C)", self.copy_figure),
+                              ("Save", "Save svg + pdf + png + json (Ctrl+S)", self.save_figure),
+                              ("Export...", "Choose name and place (Ctrl+Shift+S)", self.export_dialog)):
+            b = QPushButton(text)
+            b.setToolTip(tip)
+            b.clicked.connect(fn)
+            bar.addWidget(b)
+        self.zoom = QComboBox()
+        self.zoom.addItems(["Fit", "100%", "150%", "200%"])
+        self.zoom.setToolTip("100% = physical size, as in PowerPoint at 100%")
+        self.zoom.currentIndexChanged.connect(lambda _: self.timer.start())
+        bar.addWidget(self.zoom)
+        rv.addLayout(bar)
         self.preview = QLabel()
         self.preview.setAlignment(Qt.AlignCenter)
         self.preview.setStyleSheet("background: white;")
-        scroll = QScrollArea()
-        scroll.setWidget(self.preview)
-        scroll.setWidgetResizable(True)
-        self.scroll = scroll
-        rv.addWidget(scroll, 5)
-        self.info = QLabel()
-        rv.addWidget(self.info)
+        self.scroll = QScrollArea()
+        self.scroll.setWidget(self.preview)
+        self.scroll.setWidgetResizable(True)
+        rv.addWidget(self.scroll, 5)
+        self.tabs = QTabWidget()
         self.messages = QListWidget()
-        self.messages.setMaximumHeight(110)
-        rv.addWidget(self.messages)
+        self.tabs.addTab(self.messages, "Checks")
+        self.data_view = QTableWidget()
+        self.tabs.addTab(self.data_view, "Data")
+        tpl = QWidget()
+        tl = QHBoxLayout(tpl)
+        self.tpl_list = QListWidget()
+        tl.addWidget(self.tpl_list, 1)
+        tb = QVBoxLayout()
+        for text, fn in (("Save current as template...", self.save_template),
+                         ("Apply selected template", self.apply_template)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            tb.addWidget(b)
+        tb.addStretch()
+        tl.addLayout(tb)
+        self.tabs.addTab(tpl, "Templates")
+        rv.addWidget(self.tabs, 2)
+        self.refresh_templates()
 
         split = QSplitter()
         split.addWidget(left)
         split.addWidget(right)
-        split.setSizes([430, 850])
+        split.setSizes([700, 800])
         self.setCentralWidget(split)
 
     # ------------------------------------------------------------ file
@@ -206,16 +462,12 @@ class MainWindow(QMainWindow):
         except Exception as e:  # unreadable file: say why, keep the window usable
             QMessageBox.warning(self, "Cannot read file", f"{Path(path).name}\n\n{e}")
             return
+        self.save_base = None
         self.file_label.setText(f"<b>{Path(path).name}</b>")
-        for box in (self.xbox, self.ybox):
-            for w in (box.title, box.lo, box.hi, box.step):
-                w.clear()
-            box.log_touched = False
-        self.kind.blockSignals(True)
-        self.kind.setCurrentIndex(0)
-        self.kind.blockSignals(False)
-        self.populate_table()
-        self.refresh()
+        self.axes.clear()
+        self.populate_columns()
+        self.populate_data()
+        self.refresh(structure=True)
 
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls():
@@ -226,25 +478,19 @@ class MainWindow(QMainWindow):
         if urls:
             self.load_file(urls[0].toLocalFile())
 
-    # ------------------------------------------------------------ column panel
-    def populate_table(self):
-        self._building_table = True
+    # ------------------------------------------------------------ data columns
+    def populate_columns(self):
+        self._building = True
         cols = self.session.columns
         self.table.setRowCount(len(cols))
         for i, c in enumerate(cols):
             item = QTableWidgetItem(c.name)
             item.setFlags(item.flags() & ~Qt.ItemIsEditable)
             self.table.setItem(i, 0, item)
-            q = QComboBox()
-            for key, lab in QUANTITY_LABELS.items():
-                q.addItem(lab, key)
-            q.setCurrentIndex(q.findData(self.session.quantity(c.name)))
+            q = _combo(list((v, k) for k, v in QUANTITY_LABELS.items()), self.session.quantity(c.name))
             q.currentIndexChanged.connect(lambda _=0, col=c.name, w=q: self.on_quantity(col, w.currentData()))
             self.table.setCellWidget(i, 1, q)
-            r = QComboBox()
-            for key in ROLES:
-                r.addItem(ROLE_LABELS[key], key)
-            r.setCurrentIndex(r.findData(self.session.roles.get(c.name, "none")))
+            r = _combo([(ROLE_LABELS[k], k) for k in ROLES], self.session.roles.get(c.name, "none"))
             r.currentIndexChanged.connect(lambda _=0, col=c.name, w=r: self.on_role(col, w.currentData()))
             self.table.setCellWidget(i, 2, r)
             why = "constant" if c.role == "constant" else ("0/1 flag" if c.role == "flag" else
@@ -252,59 +498,137 @@ class MainWindow(QMainWindow):
             g = QTableWidgetItem(why)
             g.setFlags(g.flags() & ~Qt.ItemIsEditable)
             self.table.setItem(i, 3, g)
-        self.table.resizeColumnsToContents()
-        self._building_table = False
+        self.table.setFixedHeight(min(28 + 30 * len(cols), 240))
+        self._building = False
 
     def sync_roles(self):
-        """After a change that moves other roles (one X only), update the dropdowns."""
-        self._building_table = True
+        self._building = True
         for i, c in enumerate(self.session.columns):
             w = self.table.cellWidget(i, 2)
             w.blockSignals(True)
             w.setCurrentIndex(w.findData(self.session.roles.get(c.name, "none")))
             w.blockSignals(False)
-        self._building_table = False
+        self._building = False
 
     def on_role(self, col, role):
-        if self._building_table:
+        if self._building:
             return
         self.session.set_role(col, role)
         self.sync_roles()
-        self.timer.start()
+        self.refresh(structure=True)
 
     def on_quantity(self, col, q):
-        if self._building_table:
+        if self._building:
             return
         self.session.set_quantity(col, q)
-        self.timer.start()
+        self.refresh(structure=True)
 
     def swap_xy(self):
         self.session.swap_xy()
         self.sync_roles()
-        for w_from, w_to in ((self.xbox, self.ybox),):
-            for a, b in ((w_from.title, w_to.title), (w_from.lo, w_to.lo), (w_from.hi, w_to.hi),
-                         (w_from.step, w_to.step)):
-                ta, tb_ = a.text(), b.text()
-                a.setText(tb_)
-                b.setText(ta)
+        self.axes.clear()
+        self.refresh(structure=True)
+
+    def populate_data(self):
+        df = self.session.df
+        n = min(len(df), 200)
+        self.data_view.setColumnCount(len(df.columns))
+        self.data_view.setRowCount(n)
+        self.data_view.setHorizontalHeaderLabels([str(c) for c in df.columns])
+        for i in range(n):
+            for j, v in enumerate(df.iloc[i]):
+                self.data_view.setItem(i, j, QTableWidgetItem(f"{v:.6g}"))
+
+    # ------------------------------------------------------------ plots table (Origin Plot Details)
+    def populate_plots(self):
+        spec = self.session.spec
+        if spec is None:
+            return
+        self._building = True
+        self.plots.setRowCount(len(spec.series))
+        for i, s in enumerate(spec.series):
+            key = series_key(s)
+            show = QCheckBox()
+            show.setChecked(s.visible)
+            show.toggled.connect(lambda v, k=key: self.on_series(k, visible=v))
+            self.plots.setCellWidget(i, 0, show)
+            name = plain(s.label or s.y)
+            item = QTableWidgetItem(f"{name}{'  (right)' if s.axis == 'right' else ''}")
+            item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+            item.setToolTip(key)
+            self.plots.setItem(i, 1, item)
+            kind = _combo(KINDS, s.kind)
+            kind.currentIndexChanged.connect(lambda _=0, k=key, w=kind: self.on_series(k, kind=w.currentData()))
+            self.plots.setCellWidget(i, 2, kind)
+            col = ColorButton(s.color, allow_auto=False)
+            col.changed.connect(lambda c, k=key: self.on_series(k, color=c))
+            self.plots.setCellWidget(i, 3, col)
+            mk = _combo(MARKERS, s.marker)
+            mk.currentIndexChanged.connect(lambda _=0, k=key, w=mk: self.on_series(k, marker=w.currentData()))
+            self.plots.setCellWidget(i, 4, mk)
+            fill = _combo(FILLS, s.marker_fill if s.marker_fill != "none" else "white")
+            fill.currentIndexChanged.connect(lambda _=0, k=key, w=fill: self.on_series(k, marker_fill=w.currentData()))
+            self.plots.setCellWidget(i, 5, fill)
+            size = _auto_spin(1, 20, 0.5, 1)
+            if s.marker_size is not None:
+                size.setValue(s.marker_size)
+            size.valueChanged.connect(lambda _=0, k=key, w=size: self.on_series(k, marker_size=_auto_value(w)))
+            self.plots.setCellWidget(i, 6, size)
+            ls = _combo(LINES, s.line_style if isinstance(s.line_style, str) else "solid")
+            ls.currentIndexChanged.connect(lambda _=0, k=key, w=ls: self.on_series(k, line_style=w.currentData()))
+            self.plots.setCellWidget(i, 7, ls)
+            lw = _auto_spin(0.2, 8, 0.1, 1)
+            if s.line_width is not None:
+                lw.setValue(s.line_width)
+            lw.valueChanged.connect(lambda _=0, k=key, w=lw: self.on_series(k, line_width=_auto_value(w)))
+            self.plots.setCellWidget(i, 8, lw)
+        self.plots.resizeColumnsToContents()
+        self.plots.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        self.plots.setFixedHeight(min(28 + 32 * len(spec.series), 330))
+        self._building = False
+
+    def on_series(self, key, **kw):
+        if self._building:
+            return
+        self.session.set_series(key, **kw)
         self.timer.start()
 
-    # ------------------------------------------------------------ quick bar / axes / size
-    def on_axis(self, box: AxisBox):
-        self.session.set_axis(box.which, **box.values())
+    # ------------------------------------------------------------ figure panel / axes / legend
+    def on_figure(self):
+        fp = self.figure_panel
+        try:
+            if fp.mode.currentData() == "page":
+                self.session.set_page((fp.cw.value(), fp.ch.value()), (fp.fw.value(), fp.fh.value()),
+                                      fp.fl.value(), fp.ft.value())
+                self.session.size = self.session.size.model_copy(update={"base_pt": fp.base.value()})
+            else:
+                self.session.set_frame_mode((fp.fw.value(), fp.fh.value()), fp.base.value())
+        except ValueError as e:
+            self.messages.clear()
+            self.messages.addItem(f"⚠ {e}")
+            return
+        self.session.set_frame(line_width=_auto_value(fp.line), color=fp.color.color,
+                               major_len=_auto_value(fp.major), minor_len=_auto_value(fp.minor),
+                               tick_dir=fp.tdir.currentData())
+        self.timer.start()
+
+    def on_axis(self, key, values):
+        self.session.set_axis(key, **values)
         self.timer.start()
 
     def toggle_log(self, which):
-        box = self.xbox if which == "x" else self.ybox
-        box.log.setChecked(not box.log.isChecked())
+        sc = self.axes.w[which]["scale"]
+        cur = self.session.spec.x.scale if (which == "x" and self.session.spec) else \
+            (self.session.spec.y.scale if self.session.spec else "linear")
+        sc.setCurrentIndex(sc.findData("linear" if cur == "log" else "log"))
 
-    def on_kind(self, i):
-        self.session.kind = [None, "line", "scatter", "line+symbol"][i]
-        self.timer.start()
-
-    def on_size(self, *_):
-        self.session.size = self.session.size.model_copy(
-            update={"frame_mm": (self.fw.value(), self.fh.value()), "base_pt": self.base.value()})
+    def on_legend(self, *_):
+        vis = self.leg_show.currentData()
+        self.session.legend = {} if vis is None and self.leg_loc.currentData() == "auto" and \
+            self.leg_frame.isChecked() else {"visible": True if vis is None else vis,
+                                             "loc": self.leg_loc.currentData(), "frame": self.leg_frame.isChecked()}
+        if vis is None and self.session.legend:
+            self.session.legend.pop("visible")
         self.timer.start()
 
     # ------------------------------------------------------------ render
@@ -312,7 +636,7 @@ class MainWindow(QMainWindow):
         scr = self.screen() or QApplication.primaryScreen()
         return (scr.logicalDotsPerInch() if scr else 96.0) * self.devicePixelRatioF()
 
-    def refresh(self):
+    def refresh(self, structure: bool = False):
         if self.session.path is None:
             return
         self.messages.clear()
@@ -339,25 +663,74 @@ class MainWindow(QMainWindow):
         pm.setDevicePixelRatio(self.devicePixelRatioF())
         self.preview.setPixmap(pm)
         self.info.setText(f"frame {res.frame_mm[0]:.1f} × {res.frame_mm[1]:.1f} mm · canvas "
-                          f"{res.canvas_mm[0]:.1f} × {res.canvas_mm[1]:.1f} mm · base "
-                          f"{self.session.size.base_pt:g} pt · zoom {zoom_txt}")
-        self.xbox.show_spec(self.session.spec.x)
-        self.ybox.show_spec(self.session.spec.y)
-        for w in res.warnings:
-            if "Arial" not in w:
-                self.messages.addItem(f"⚠ {w}")
-        for o in res.overlaps:
-            self.messages.addItem(f"overlap: {o}")
+                          f"{res.canvas_mm[0]:.1f} × {res.canvas_mm[1]:.1f} mm · "
+                          f"{self.session.size.base_pt:g} pt · {zoom_txt}")
+        spec = self.session.spec
+        self.axes.show_auto("x", spec.x, res.limits.get("x"))
+        self.axes.show_auto("y", spec.y, res.limits.get("y"))
+        self.axes.show_auto("y2", spec.y2, res.limits.get("y2"))
+        self.figure_panel.show_auto_canvas(res.canvas_mm, res.frame_mm)
+        if structure or self.plots.rowCount() != len(spec.series):
+            self.populate_plots()
+        problems = [w for w in res.warnings if "Arial" not in w] + [f"overlap: {o}" for o in res.overlaps]
+        for p in problems:
+            self.messages.addItem(f"⚠ {p}")
+        if not problems:
+            self.messages.addItem("✓ no overlaps, all tick labels inside the axes")
+        self.tabs.setTabText(0, f"Checks ({len(problems)})" if problems else "Checks")
+
+    # ------------------------------------------------------------ copy / save / export
+    def copy_figure(self):
+        if self.session.result is None:
+            return
+        png = self.session.png(600)
+        img = QImage.fromData(png, "PNG")
+        dpm = round(600 / 0.0254)          # 600 dpi so PowerPoint can size it physically
+        img.setDotsPerMeterX(dpm)
+        img.setDotsPerMeterY(dpm)
+        md = QMimeData()
+        md.setImageData(img)
+        md.setData("image/png", QByteArray(png))
+        md.setData("image/svg+xml", QByteArray(self.session.svg()))
+        QApplication.clipboard().setMimeData(md)
+        self.messages.addItem("copied to clipboard (PNG 600 dpi + SVG)")
+
+    def save_figure(self):
+        if self.session.path is None:
+            return
+        if self.save_base is None:
+            return self.export_dialog()
+        files = self.session.export(self.save_base.parent, basename=self.save_base.stem)
+        self.messages.addItem("saved: " + ", ".join(f.name for f in files))
 
     def export_dialog(self):
         if self.session.path is None:
             return
-        start = str(self.session.path.with_suffix(""))
+        start = str(self.save_base or self.session.path.with_suffix(""))
         p, _ = QFileDialog.getSaveFileName(self, "Export (svg + pdf + png + json)", start, "Figure base name (*)")
         if p:
-            p = Path(p)
-            files = self.session.export(p.parent, basename=p.stem)
-            self.messages.addItem("saved: " + ", ".join(f.name for f in files))
+            self.save_base = Path(p).with_suffix("")
+            self.save_figure()
+
+    # ------------------------------------------------------------ templates
+    def refresh_templates(self):
+        self.tpl_list.clear()
+        for p in Session.templates():
+            self.tpl_list.addItem(p.stem)
+
+    def save_template(self):
+        name, ok = QInputDialog.getText(self, "Save template", "Name (e.g. paper_1col):")
+        if ok and name.strip():
+            self.session.save_template(name.strip())
+            self.refresh_templates()
+
+    def apply_template(self):
+        item = self.tpl_list.currentItem()
+        if item is None:
+            return
+        from .session import TEMPLATE_DIR
+        self.session.apply_template(TEMPLATE_DIR / f"{item.text()}.json")
+        self.timer.start()
 
 
 def main(argv=None) -> int:

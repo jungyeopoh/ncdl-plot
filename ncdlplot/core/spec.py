@@ -81,6 +81,17 @@ class Axis(Strict):
     reverse: bool = False
     tick_labels: bool = True
     title_offset_mm: Optional[float] = None
+    color: Optional[str] = None            # title, tick labels and ticks of this axis (dual-Y colouring)
+
+
+class FrameStyle(Strict):
+    """Per-figure frame and tick settings (F-003). None = the rule value scaled with base size."""
+    line_width: Optional[float] = None     # pt, frame line (R-AXIS-01)
+    color: str = theme.FRAME_COLOR
+    major_len: Optional[float] = None      # pt (R-AXIS-03)
+    minor_len: Optional[float] = None
+    tick_width: Optional[float] = None     # None = same as the frame line (PI: tick width = frame width)
+    tick_dir: Literal["in", "out", "both"] = "in"   # R-AXIS-02
 
 
 class Shade(Strict):
@@ -166,6 +177,7 @@ class FigureSpec(Strict):
     ref_lines: list[RefLine] = []
     texts: list[Text] = []
     legends: list[Legend] = [Legend()]
+    frame: FrameStyle = FrameStyle()
     size: Size = Size()
     export: Export = Export()
 

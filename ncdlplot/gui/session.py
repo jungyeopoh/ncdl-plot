@@ -1,14 +1,17 @@
 """GUI state without Qt: file -> detected columns -> user corrections -> spec -> render.
 
 The window only calls these methods, so every GUI action can be tested headless.
+User choices are stored as overrides on top of the automatic spec, so changing a column role
+re-runs detection without losing colours, axis settings or the figure size.
 """
 from __future__ import annotations
 
 import io
+import json
 from pathlib import Path
 
 from ..core.renderer import RenderResult, render
-from ..core.spec import FigureSpec, Size
+from ..core.spec import Axis, FigureSpec, FrameStyle, Legend, Series, Size
 from ..export.save import save
 from ..io.detect import QUANTITIES, ColumnInfo, analyze, assign_roles, auto_spec
 from ..io.loaders import read_table
@@ -16,30 +19,44 @@ from ..io.loaders import read_table
 ROLES = ["x", "y", "y2", "group", "none"]
 ROLE_LABELS = {"x": "X", "y": "Y", "y2": "Y (right)", "group": "Series by", "none": "—"}
 QUANTITY_LABELS = {k: k.capitalize() for k in QUANTITIES}
-AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals")
+AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals", "color")
+SERIES_KEYS = ("visible", "kind", "color", "marker", "marker_size", "marker_edge_width", "marker_fill",
+               "line_style", "line_width", "axis", "label")
+TEMPLATE_DIR = Path.home() / ".ncdlplot" / "templates"
+
+
+def series_key(s: Series) -> str:
+    """Stable id of a plotted series across rebuilds: Y column (+ group value)."""
+    return s.y + (f"|{s.where[0].value:g}" if s.where else "")
 
 
 class Session:
     def __init__(self):
         self.path: Path | None = None
         self.sheet = None
+        self.df = None
         self.columns: list[ColumnInfo] = []
         self.roles: dict[str, str] = {}
         self.quantities: dict[str, str] = {}
-        self.axis: dict[str, dict] = {"x": {}, "y": {}}
-        self.kind: str | None = None          # None = automatic
+        self.axis: dict[str, dict] = {"x": {}, "y": {}, "y2": {}}
+        self.series_style: dict[str, dict] = {}
+        self.legend: dict = {}               # visible, loc, frame
+        self.kind: str | None = None          # None = automatic (applies to all series)
         self.size = Size()
+        self.frame: dict = {}                 # FrameStyle overrides
         self.spec: FigureSpec | None = None
         self.result: RenderResult | None = None
 
     # ------------------------------------------------------------ data
     def load(self, path, sheet=None) -> None:
         self.path, self.sheet = Path(path), sheet
-        df = read_table(self.path, sheet)
-        self.columns = assign_roles(analyze(df))
-        self.roles = {c.name: (c.role if c.role in ("x", "y", "y2", "group") else "none") for c in self.columns}
+        self.df = read_table(self.path, sheet)
+        self.columns = assign_roles(analyze(self.df))
+        self.roles = {c.name: (c.role if c.role in ROLES else "none") for c in self.columns}
         self.quantities = {}
-        self.axis = {"x": {}, "y": {}}
+        self.axis = {"x": {}, "y": {}, "y2": {}}
+        self.series_style = {}
+        self.legend = {}
         self.kind = None
         self.spec = None
 
@@ -81,7 +98,7 @@ class Session:
             if not a.get("title_user"):
                 a.pop("title", None)
 
-    # ------------------------------------------------------------ quick bar
+    # ------------------------------------------------------------ graph panel
     def set_axis(self, which: str, **kw) -> None:
         for k, v in kw.items():
             if v is None or v == "":
@@ -93,6 +110,39 @@ class Session:
                 if k == "title":
                     self.axis[which]["title_user"] = True
 
+    def set_series(self, key: str, **kw) -> None:
+        o = self.series_style.setdefault(key, {})
+        for k, v in kw.items():
+            if v is None:
+                o.pop(k, None)
+            else:
+                o[k] = v
+
+    def set_frame(self, **kw) -> None:
+        for k, v in kw.items():
+            if v is None:
+                self.frame.pop(k, None)
+            else:
+                self.frame[k] = v
+
+    def set_page(self, canvas_mm, frame_mm, left_mm, top_mm) -> None:
+        """Origin-style page: canvas size plus frame size and position (left/top offsets)."""
+        W, H = canvas_mm
+        fw, fh = frame_mm
+        margins = (left_mm, W - left_mm - fw, H - top_mm - fh, top_mm)
+        if min(margins) < 0:
+            raise ValueError("The frame does not fit inside the canvas")
+        self.size = self.size.model_copy(update={"mode": "canvas", "canvas_mm": (W, H), "margins_mm": margins,
+                                                 "frame_mm": (fw, fh)})
+
+    def set_frame_mode(self, frame_mm=None, base_pt=None) -> None:
+        upd = {"mode": "frame", "canvas_mm": None, "margins_mm": None}
+        if frame_mm:
+            upd["frame_mm"] = tuple(frame_mm)
+        if base_pt:
+            upd["base_pt"] = base_pt
+        self.size = self.size.model_copy(update=upd)
+
     # ------------------------------------------------------------ spec + render
     def build(self) -> FigureSpec:
         if self.path is None:
@@ -103,16 +153,34 @@ class Session:
         y2 = [k for k, v in self.roles.items() if v == "y2"]
         if not x or not ys:
             raise ValueError("Choose one X column and at least one Y column")
-        xlog = None if "scale" not in self.axis["x"] else self.axis["x"]["scale"] == "log"
-        ylog = None if "scale" not in self.axis["y"] else self.axis["y"]["scale"] == "log"
-        spec = auto_spec(self.path, self.sheet, x=x, y=ys, group=group, xlog=xlog, ylog=ylog,
-                         quantities=self.quantities or None, size=self.size, y2=y2)
-        for which in ("x", "y"):
+
+        def log_of(which):
+            sc = self.axis[which].get("scale")
+            return None if sc is None else sc == "log"
+
+        spec = auto_spec(self.path, self.sheet, x=x, y=ys, group=group, xlog=log_of("x"), ylog=log_of("y"),
+                         quantities=self.quantities or None, size=self.size, y2=y2, y2log=log_of("y2"))
+        series = []
+        for s in spec.series:
+            upd = {"kind": self.kind} if self.kind else {}
+            upd.update({k: v for k, v in self.series_style.get(series_key(s), {}).items() if k in SERIES_KEYS})
+            series.append(s.model_copy(update=upd) if upd else s)
+        spec.series = series
+        if any(s.axis == "right" for s in series) and spec.y2 is None:
+            spec.y2 = Axis()
+        for which in ("x", "y", "y2"):
+            cur = getattr(spec, which)
+            if cur is None:
+                continue
             upd = {k: v for k, v in self.axis[which].items() if k in AXIS_KEYS and k != "scale"}
             if upd:
-                setattr(spec, which, getattr(spec, which).model_copy(update=upd))
-        if self.kind:
-            spec.series = [s.model_copy(update={"kind": self.kind}) for s in spec.series]
+                setattr(spec, which, cur.model_copy(update=upd))
+        if self.legend:
+            vis = self.legend.get("visible", bool(spec.legends))
+            spec.legends = [Legend(loc=self.legend.get("loc", "auto"), frame=self.legend.get("frame", True))] \
+                if vis else []
+        if self.frame:
+            spec.frame = FrameStyle(**self.frame)
         self.spec = FigureSpec.model_validate(spec.model_dump())
         return self.spec
 
@@ -127,6 +195,11 @@ class Session:
         self.result.fig.savefig(buf, format="png", dpi=dpi, facecolor="white")
         return buf.getvalue()
 
+    def svg(self) -> bytes:
+        buf = io.BytesIO()
+        self.result.fig.savefig(buf, format="svg", facecolor="white", metadata={"Date": None})
+        return buf.getvalue()
+
     def preview_png(self, dpi: float = 110) -> bytes:
         self.render()
         return self.png(dpi)
@@ -134,3 +207,29 @@ class Session:
     def export(self, out_dir, basename: str | None = None, formats=("svg", "pdf", "png")) -> list[Path]:
         res = self.result or self.render()
         return save(res, out_dir, basename=basename or self.path.stem, formats=list(formats))
+
+    # ------------------------------------------------------------ templates (size + frame + legend style)
+    def template_dict(self) -> dict:
+        return {"size": self.size.model_dump(mode="json"), "frame": dict(self.frame), "legend": dict(self.legend),
+                "axis_style": {w: {k: v for k, v in a.items() if k in ("minor", "decimals", "color")}
+                               for w, a in self.axis.items()}}
+
+    def save_template(self, name: str, folder: Path | None = None) -> Path:
+        folder = folder or TEMPLATE_DIR
+        folder.mkdir(parents=True, exist_ok=True)
+        p = folder / f"{name}.json"
+        p.write_text(json.dumps(self.template_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
+        return p
+
+    def apply_template(self, path: Path) -> None:
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+        self.size = Size.model_validate(d["size"])
+        self.frame = dict(d.get("frame", {}))
+        self.legend = dict(d.get("legend", {}))
+        for w, a in d.get("axis_style", {}).items():
+            self.axis.setdefault(w, {}).update(a)
+
+    @staticmethod
+    def templates(folder: Path | None = None) -> list[Path]:
+        folder = folder or TEMPLATE_DIR
+        return sorted(folder.glob("*.json")) if folder.exists() else []
