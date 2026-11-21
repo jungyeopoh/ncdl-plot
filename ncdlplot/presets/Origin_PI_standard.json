@@ -1,0 +1,23 @@
+{
+  "name": "Origin PI standard (frame 74 x 60 mm)",
+  "description": "F-008: the PI's usual Origin page 108.9 x 83.4 mm, frame 74.1 x 59.7 mm at 19.4 / 9.6 mm, tick labels 11 pt, titles 14 pt (2023-2027 figure sets)",
+  "size": {
+    "mode": "canvas",
+    "canvas_mm": [
+      108.91,
+      83.36
+    ],
+    "margins_mm": [
+      19.39,
+      15.41,
+      14.11,
+      9.6
+    ],
+    "base_pt": 11.0
+  },
+  "frame": {
+    "major_len": 3.6,
+    "minor_len": 1.6,
+    "tick_dir": "in"
+  }
+}

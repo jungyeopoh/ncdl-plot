@@ -9,6 +9,10 @@
   breaks between runs. Checked on all 280 PI files (samples/private, not committed).
 - Right axis with runs: one right series per run (no line jumping between runs); its colour is never a run colour.
 - Benchmark gallery uses synthetic files only (samples/private is skipped). Dependency: xlrd (.xls).
+- F-008 part 1: `tools/origin_figs.py` measures the PI's Origin graphs inside PPT figure sets from their EMF/WMF
+  previews (page, frame position/size, tick label/title/legend pt, tick length/direction). Survey of 573 graphs in
+  docs/F008_origin_survey.md. New presets: "Origin PI standard" (page 108.91 x 83.36 mm, frame 74.11 x 59.65 mm at
+  19.39 / 9.60 mm, 11/14 pt), "Origin PI 14 pt labels", "Origin PI square". Default unchanged (proposals P-6, P-7).
 
 ## 0.1.0.dev6 (2026-11-22, nightly)
 - Presets (F-014): left-most panel; pick a preset, drop a file; 8 built-in presets (transfer log/linear, output,

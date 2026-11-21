@@ -18,3 +18,4 @@
 | 2026-11-22 08:05 | 11 | B-032 generic workbook sheets | committed | 62 tests, bench 17/17 | generic multi-sheet xlsx (synthetic) |
 | 2026-11-22 08:04 | 12 | CI: Windows run failed after all tests passed (Qt teardown) | committed | 68 tests | hard exit with pytest's status when NCDL_HARD_EXIT=1 |
 | 2026-11-22 08:09 | 13 | B-012 category X + bars | committed | 73 tests, bench 22/22 | CSV/Excel "name, value" tables -> bars; grouped bars; long names wrapped; GUI type "Bar" |
+| 2026-11-22 08:15 | CAU-2 | F-008 part 1: Origin survey + template presets | committed | 70 tests, bench 19/19 | 502/573 graphs measured; standard page 108.9x83.4, frame 74.1x59.65 @19.4/9.6, 11/14 pt; replica vs preset checked side by side; P-6/P-7 for PI |
