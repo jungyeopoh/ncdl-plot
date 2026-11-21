@@ -1,0 +1,136 @@
+"""Read CSV / TSV / TXT / XLSX into a DataFrame. First header row = names and units.
+
+Instrument text files often start with metadata lines; the loader finds the block of
+numeric rows and takes the row right above it as the header. Lines before it are kept
+in df.attrs["preamble"]. Empty cells and NaN stay NaN so lines break there (brief 4.1).
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import re
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+_NUM = re.compile(r"^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*$")
+
+
+def sha256(path: str | Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _is_num(s: str) -> bool:
+    return bool(_NUM.match(s)) or s.strip().lower() in ("nan", "")
+
+
+def _split(line: str, delim: str | None) -> list[str]:
+    if delim is None:
+        return line.split()
+    return next(csv.reader([line], delimiter=delim))
+
+
+def _read_text(path: Path) -> str:
+    raw = path.read_bytes()
+    for enc in ("utf-8-sig", "cp949", "latin-1"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("latin-1", errors="replace")
+
+
+def read_text_table(path: str | Path) -> pd.DataFrame:
+    path = Path(path)
+    lines = [ln.rstrip("\r\n") for ln in _read_text(path).splitlines()]
+    best = None  # (n_rows, delim, start)
+    for delim in (",", "\t", ";", None):
+        rows = [_split(ln, delim) if ln.strip() else [] for ln in lines]
+        i = 0
+        while i < len(rows):
+            r = rows[i]
+            if len(r) >= 1 and sum(_is_num(c) for c in r) >= max(1, 0.8 * len(r)) and any(c.strip() for c in r):
+                n = len(r)
+                j = i
+                while j < len(rows) and len(rows[j]) == n and sum(_is_num(c) for c in rows[j]) >= 0.8 * n:
+                    j += 1
+                if best is None or (j - i, n) > (best[0], best[3]):
+                    best = (j - i, delim, i, n)
+                i = max(j, i + 1)
+            else:
+                i += 1
+    if best is None:
+        raise ValueError(f"No numeric table found in {path.name}")
+    nrows, delim, start, ncol = best
+    rows = [_split(ln, delim) for ln in lines[start:start + nrows]]
+    header = None
+    if start > 0:
+        h = _split(lines[start - 1], delim)
+        if len(h) == ncol and not all(_is_num(c) for c in h):
+            header = [c.strip() for c in h]
+    preamble = lines[: start - (1 if header else 0)]
+    if header is None:
+        header = [f"col{i + 1}" for i in range(ncol)]
+    data = [[float(c) if c.strip() and c.strip().lower() != "nan" else np.nan for c in r] for r in rows]
+    df = pd.DataFrame(data, columns=_dedupe(header))
+    df.attrs["preamble"] = preamble
+    df.attrs["source"] = str(path)
+    return df
+
+
+def read_excel_table(path: str | Path, sheet=None) -> pd.DataFrame:
+    path = Path(path)
+    xl = pd.ExcelFile(path)
+    sheet = xl.sheet_names[0] if sheet is None else sheet
+    raw = pd.read_excel(xl, sheet_name=sheet, header=None)
+    # same rule as text: header = row above the first mostly numeric row
+    numeric = raw.apply(lambda r: pd.to_numeric(r, errors="coerce").notna().sum(), axis=1)
+    width = raw.notna().sum(axis=1)
+    start = next((i for i in range(len(raw)) if width[i] and numeric[i] >= 0.8 * width[i]), 0)
+    header = [str(c) for c in raw.iloc[start - 1]] if start > 0 else [f"col{i + 1}" for i in range(raw.shape[1])]
+    df = raw.iloc[start:].apply(pd.to_numeric, errors="coerce")
+    df.columns = _dedupe(header)
+    df = df.loc[:, df.notna().any()].reset_index(drop=True)
+    df.attrs["preamble"] = [" ".join(str(v) for v in raw.iloc[i] if pd.notna(v)) for i in range(max(start - 1, 0))]
+    df.attrs["source"] = f"{path}#{sheet}"
+    return df
+
+
+def read_table(path: str | Path, sheet=None) -> pd.DataFrame:
+    path = Path(path)
+    if path.suffix.lower() in (".xlsx", ".xlsm", ".xls"):
+        return read_excel_table(path, sheet)
+    return read_text_table(path)
+
+
+def read_clipboard_text(text: str) -> pd.DataFrame:
+    """Text copied from Excel (tab separated) -> DataFrame."""
+    tmp = io.StringIO(text)
+    p = Path("clipboard.tsv")
+    lines = tmp.getvalue()
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".tsv", delete=False, encoding="utf-8") as f:
+        f.write(lines)
+    df = read_text_table(f.name)
+    df.attrs["source"] = str(p)
+    return df
+
+
+def _dedupe(names: list[str]) -> list[str]:
+    seen: dict[str, int] = {}
+    out = []
+    for n in names:
+        n = n if n and n.lower() != "nan" else "col"
+        if n in seen:
+            seen[n] += 1
+            out.append(f"{n}.{seen[n]}")
+        else:
+            seen[n] = 0
+            out.append(n)
+    return out

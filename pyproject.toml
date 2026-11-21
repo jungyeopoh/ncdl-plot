@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ncdlplot"
+dynamic = ["version"]
+description = "Origin-style publication XY plots from instrument data files"
+requires-python = ">=3.11"
+dependencies = ["matplotlib>=3.8", "numpy", "pandas", "openpyxl", "pydantic>=2", "pillow"]
+
+[project.optional-dependencies]
+gui = ["PySide6>=6.6"]
+dev = ["pytest"]
+
+[project.scripts]
+ncdlplot = "ncdlplot.cli.main:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "ncdlplot.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["ncdlplot*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

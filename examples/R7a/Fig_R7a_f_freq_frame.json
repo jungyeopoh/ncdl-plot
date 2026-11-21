@@ -1,0 +1,288 @@
+{
+  "schema_version": "0.1",
+  "rules_version": "0.1",
+  "program_version": "0.1.0.dev1",
+  "name": "Fig_R7a_f_freq_frame",
+  "data": {
+    "model": {
+      "path": "data/R7a_f_freq_model.csv",
+      "sheet": null,
+      "sha256": null
+    },
+    "exp": {
+      "path": "data/R7a_f_freq_experiment.csv",
+      "sheet": null,
+      "sha256": null
+    }
+  },
+  "series": [
+    {
+      "data": "model",
+      "x": "Vin_V",
+      "y": "Model_Vg2.1_kHz",
+      "label": null,
+      "kind": "line",
+      "color": "#F08080",
+      "marker": "o",
+      "marker_size": null,
+      "marker_edge_width": null,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": 2.2,
+      "every": 1,
+      "where": [],
+      "segments": [],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": null,
+      "visible": true
+    },
+    {
+      "data": "exp",
+      "x": "Vin_V",
+      "y": "Exp_kHz",
+      "label": null,
+      "kind": "scatter",
+      "color": "#F08080",
+      "marker": "o",
+      "marker_size": 7.5,
+      "marker_edge_width": 1.6,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": null,
+      "every": 1,
+      "where": [
+        {
+          "col": "Vgate_V",
+          "op": "==",
+          "value": 2.1,
+          "tol": 1e-06
+        }
+      ],
+      "segments": [],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": null,
+      "visible": true
+    },
+    {
+      "data": "model",
+      "x": "Vin_V",
+      "y": "Model_Vg2.3_kHz",
+      "label": null,
+      "kind": "line",
+      "color": "#E01818",
+      "marker": "o",
+      "marker_size": null,
+      "marker_edge_width": null,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": 2.2,
+      "every": 1,
+      "where": [],
+      "segments": [],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": null,
+      "visible": true
+    },
+    {
+      "data": "exp",
+      "x": "Vin_V",
+      "y": "Exp_kHz",
+      "label": null,
+      "kind": "scatter",
+      "color": "#E01818",
+      "marker": "s",
+      "marker_size": 7.5,
+      "marker_edge_width": 1.6,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": null,
+      "every": 1,
+      "where": [
+        {
+          "col": "Vgate_V",
+          "op": "==",
+          "value": 2.3,
+          "tol": 1e-06
+        }
+      ],
+      "segments": [],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": null,
+      "visible": true
+    },
+    {
+      "data": "model",
+      "x": "Vin_V",
+      "y": "Model_Vg2.5_kHz",
+      "label": null,
+      "kind": "line",
+      "color": "#8C0000",
+      "marker": "o",
+      "marker_size": null,
+      "marker_edge_width": null,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": 2.2,
+      "every": 1,
+      "where": [],
+      "segments": [],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": null,
+      "visible": true
+    },
+    {
+      "data": "exp",
+      "x": "Vin_V",
+      "y": "Exp_kHz",
+      "label": null,
+      "kind": "scatter",
+      "color": "#8C0000",
+      "marker": "^",
+      "marker_size": 7.5,
+      "marker_edge_width": 1.6,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": null,
+      "every": 1,
+      "where": [
+        {
+          "col": "Vgate_V",
+          "op": "==",
+          "value": 2.5,
+          "tol": 1e-06
+        }
+      ],
+      "segments": [],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": null,
+      "visible": true
+    }
+  ],
+  "x": {
+    "title": "V_{IN} (V)",
+    "scale": "linear",
+    "range": [
+      5.4,
+      7.0
+    ],
+    "major": 0.5,
+    "first_major": 5.5,
+    "minor": null,
+    "decimals": 1,
+    "reverse": false,
+    "tick_labels": true,
+    "title_offset_mm": null
+  },
+  "y": {
+    "title": "Firing Frequency (kHz)",
+    "scale": "linear",
+    "range": [
+      0.0,
+      50.0
+    ],
+    "major": 10.0,
+    "first_major": null,
+    "minor": null,
+    "decimals": null,
+    "reverse": false,
+    "tick_labels": true,
+    "title_offset_mm": null
+  },
+  "shades": [],
+  "ref_lines": [],
+  "texts": [
+    {
+      "text": "Symbols: Experiment\nLines: Simulation",
+      "pos": [
+        0.04,
+        0.6
+      ],
+      "coords": "axes",
+      "size": "legend",
+      "color": "#000000",
+      "ha": "left",
+      "va": "top",
+      "line_spacing": 1.3
+    }
+  ],
+  "legends": [
+    {
+      "entries": [
+        {
+          "label": "V_{G} = 2.1 V",
+          "kind": "line+symbol",
+          "color": "#F08080",
+          "marker": "o",
+          "marker_size": 7.0,
+          "marker_edge_width": 1.5,
+          "marker_fill": "white",
+          "line_style": "solid",
+          "line_width": 2.2
+        },
+        {
+          "label": "V_{G} = 2.3 V",
+          "kind": "line+symbol",
+          "color": "#E01818",
+          "marker": "s",
+          "marker_size": 7.0,
+          "marker_edge_width": 1.5,
+          "marker_fill": "white",
+          "line_style": "solid",
+          "line_width": 2.2
+        },
+        {
+          "label": "V_{G} = 2.5 V",
+          "kind": "line+symbol",
+          "color": "#8C0000",
+          "marker": "^",
+          "marker_size": 7.0,
+          "marker_edge_width": 1.5,
+          "marker_fill": "white",
+          "line_style": "solid",
+          "line_width": 2.2
+        }
+      ],
+      "loc": "upper left",
+      "anchor": null,
+      "frame": true,
+      "ncol": 1,
+      "title": null,
+      "size": "legend",
+      "visible": true
+    }
+  ],
+  "size": {
+    "mode": "frame",
+    "frame_mm": [
+      105.6132,
+      87.17280000000001
+    ],
+    "canvas_mm": null,
+    "margins_mm": null,
+    "base_pt": 15.0,
+    "pad_mm": 1.0,
+    "scale_lines_with_base": true
+  },
+  "export": {
+    "formats": [
+      "svg",
+      "pdf",
+      "png"
+    ],
+    "dpi": 600,
+    "transparent": false,
+    "basename": null
+  }
+}

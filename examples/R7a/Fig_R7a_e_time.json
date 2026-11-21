@@ -1,0 +1,201 @@
+{
+  "schema_version": "0.1",
+  "rules_version": "0.1",
+  "program_version": "0.1.0.dev1",
+  "name": "Fig_R7a_e_time",
+  "data": {
+    "model": {
+      "path": "data/R7a_e_time_model.csv",
+      "sheet": null,
+      "sha256": null
+    },
+    "data": {
+      "path": "data/R7a_e_time_data.csv",
+      "sheet": null,
+      "sha256": null
+    }
+  },
+  "series": [
+    {
+      "data": "model",
+      "x": "tpw_ms",
+      "y": "Imodel_uA",
+      "label": null,
+      "kind": "line",
+      "color": "#404040",
+      "marker": "o",
+      "marker_size": null,
+      "marker_edge_width": null,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": 2.6,
+      "every": 1,
+      "where": [],
+      "segments": [],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": null,
+      "visible": true
+    },
+    {
+      "data": "data",
+      "x": "tpw_ms",
+      "y": "Ipeak_uA",
+      "label": null,
+      "kind": "scatter",
+      "color": "#FF2020",
+      "marker": "o",
+      "marker_size": 8.0,
+      "marker_edge_width": 1.8,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": null,
+      "every": 1,
+      "where": [],
+      "segments": [],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": null,
+      "visible": true
+    }
+  ],
+  "x": {
+    "title": "Pulse Width, t_{pw} (ms)",
+    "scale": "linear",
+    "range": [
+      0.0,
+      1.5
+    ],
+    "major": 0.5,
+    "first_major": null,
+    "minor": 4,
+    "decimals": 1,
+    "reverse": false,
+    "tick_labels": true,
+    "title_offset_mm": null
+  },
+  "y": {
+    "title": "I_{D} (\\mu A)",
+    "scale": "linear",
+    "range": [
+      0.0,
+      20.0
+    ],
+    "major": 5.0,
+    "first_major": null,
+    "minor": null,
+    "decimals": null,
+    "reverse": false,
+    "tick_labels": true,
+    "title_offset_mm": null
+  },
+  "shades": [
+    {
+      "axis": "x",
+      "range": [
+        1.0,
+        1.5
+      ],
+      "color": "#DAE3F3",
+      "label": null,
+      "label_pos": null,
+      "label_coords": "data"
+    }
+  ],
+  "ref_lines": [],
+  "texts": [
+    {
+      "text": "\\tau = 0.37 ms",
+      "pos": [
+        0.3,
+        0.42
+      ],
+      "coords": "axes",
+      "size": "note",
+      "color": "#000000",
+      "ha": "left",
+      "va": "baseline",
+      "line_spacing": 1.3
+    },
+    {
+      "text": "g_{0} = I_{0}/I_{sat} = 0.20",
+      "pos": [
+        0.3,
+        0.33
+      ],
+      "coords": "axes",
+      "size": "note",
+      "color": "#000000",
+      "ha": "left",
+      "va": "baseline",
+      "line_spacing": 1.3
+    }
+  ],
+  "legends": [
+    {
+      "entries": [
+        {
+          "label": "Time Dynamic Device Model",
+          "kind": "line",
+          "color": "#404040",
+          "marker": "o",
+          "marker_size": null,
+          "marker_edge_width": null,
+          "marker_fill": "white",
+          "line_style": "solid",
+          "line_width": 2.6
+        },
+        {
+          "label": "Peak Current",
+          "kind": "scatter",
+          "color": "#FF2020",
+          "marker": "o",
+          "marker_size": 7.0,
+          "marker_edge_width": 1.6,
+          "marker_fill": "white",
+          "line_style": "solid",
+          "line_width": null
+        }
+      ],
+      "loc": "lower right",
+      "anchor": null,
+      "frame": true,
+      "ncol": 1,
+      "title": null,
+      "size": "legend",
+      "visible": true
+    }
+  ],
+  "size": {
+    "mode": "canvas",
+    "frame_mm": [
+      70.0,
+      56.0
+    ],
+    "canvas_mm": [
+      137.16,
+      111.76
+    ],
+    "margins_mm": [
+      26.060399999999998,
+      5.486400000000001,
+      18.999200000000002,
+      5.588
+    ],
+    "base_pt": 15.0,
+    "pad_mm": 1.0,
+    "scale_lines_with_base": true
+  },
+  "export": {
+    "formats": [
+      "svg",
+      "pdf",
+      "png"
+    ],
+    "dpi": 600,
+    "transparent": false,
+    "basename": null
+  }
+}

@@ -1,0 +1,489 @@
+{
+  "schema_version": "0.1",
+  "rules_version": "0.1",
+  "program_version": "0.1.0.dev1",
+  "name": "Fig_R7a_d_dVeff",
+  "data": {
+    "model": {
+      "path": "data/R7a_d_dVeff_model.csv",
+      "sheet": null,
+      "sha256": null
+    },
+    "nodes": {
+      "path": "data/R7a_d_dVeff_measured_nodes.csv",
+      "sheet": null,
+      "sha256": null
+    }
+  },
+  "series": [
+    {
+      "data": "model",
+      "x": "VGS_V",
+      "y": "dVeff_I10uA_V",
+      "label": null,
+      "kind": "line",
+      "color": "#000000",
+      "marker": "o",
+      "marker_size": null,
+      "marker_edge_width": null,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": 2.2,
+      "every": 1,
+      "where": [],
+      "segments": [
+        {
+          "where": [
+            {
+              "col": "VGS_V",
+              "op": "<=",
+              "value": -0.8,
+              "tol": 1e-09
+            },
+            {
+              "col": "VDSextrap_I10uA",
+              "op": "<",
+              "value": 0.5,
+              "tol": 1e-09
+            }
+          ],
+          "line_style": "solid",
+          "join": true
+        },
+        {
+          "where": [
+            {
+              "col": "VGS_V",
+              "op": "<=",
+              "value": -0.8,
+              "tol": 1e-09
+            },
+            {
+              "col": "VDSextrap_I10uA",
+              "op": ">=",
+              "value": 0.5,
+              "tol": 1e-09
+            }
+          ],
+          "line_style": "dot",
+          "join": true
+        },
+        {
+          "where": [
+            {
+              "col": "VGS_V",
+              "op": ">",
+              "value": -0.8,
+              "tol": 1e-09
+            }
+          ],
+          "line_style": "dash",
+          "join": true
+        }
+      ],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": 3.0,
+      "visible": true
+    },
+    {
+      "data": "nodes",
+      "x": "VGS_V",
+      "y": "dVeff_I10uA_V",
+      "label": null,
+      "kind": "scatter",
+      "color": "#000000",
+      "marker": "o",
+      "marker_size": 7.0,
+      "marker_edge_width": 1.5,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": null,
+      "every": 1,
+      "where": [],
+      "segments": [],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": 4.0,
+      "visible": true
+    },
+    {
+      "data": "model",
+      "x": "VGS_V",
+      "y": "dVeff_I15uA_V",
+      "label": null,
+      "kind": "line",
+      "color": "#FF0000",
+      "marker": "o",
+      "marker_size": null,
+      "marker_edge_width": null,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": 2.2,
+      "every": 1,
+      "where": [],
+      "segments": [
+        {
+          "where": [
+            {
+              "col": "VGS_V",
+              "op": "<=",
+              "value": -0.8,
+              "tol": 1e-09
+            },
+            {
+              "col": "VDSextrap_I15uA",
+              "op": "<",
+              "value": 0.5,
+              "tol": 1e-09
+            }
+          ],
+          "line_style": "solid",
+          "join": true
+        },
+        {
+          "where": [
+            {
+              "col": "VGS_V",
+              "op": "<=",
+              "value": -0.8,
+              "tol": 1e-09
+            },
+            {
+              "col": "VDSextrap_I15uA",
+              "op": ">=",
+              "value": 0.5,
+              "tol": 1e-09
+            }
+          ],
+          "line_style": "dot",
+          "join": true
+        },
+        {
+          "where": [
+            {
+              "col": "VGS_V",
+              "op": ">",
+              "value": -0.8,
+              "tol": 1e-09
+            }
+          ],
+          "line_style": "dash",
+          "join": true
+        }
+      ],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": 3.0,
+      "visible": true
+    },
+    {
+      "data": "nodes",
+      "x": "VGS_V",
+      "y": "dVeff_I15uA_V",
+      "label": null,
+      "kind": "scatter",
+      "color": "#FF0000",
+      "marker": "o",
+      "marker_size": 7.0,
+      "marker_edge_width": 1.5,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": null,
+      "every": 1,
+      "where": [],
+      "segments": [],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": 4.0,
+      "visible": true
+    },
+    {
+      "data": "model",
+      "x": "VGS_V",
+      "y": "dVeff_I20uA_V",
+      "label": null,
+      "kind": "line",
+      "color": "#0000FF",
+      "marker": "o",
+      "marker_size": null,
+      "marker_edge_width": null,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": 2.2,
+      "every": 1,
+      "where": [],
+      "segments": [
+        {
+          "where": [
+            {
+              "col": "VGS_V",
+              "op": "<=",
+              "value": -0.8,
+              "tol": 1e-09
+            },
+            {
+              "col": "VDSextrap_I20uA",
+              "op": "<",
+              "value": 0.5,
+              "tol": 1e-09
+            }
+          ],
+          "line_style": "solid",
+          "join": true
+        },
+        {
+          "where": [
+            {
+              "col": "VGS_V",
+              "op": "<=",
+              "value": -0.8,
+              "tol": 1e-09
+            },
+            {
+              "col": "VDSextrap_I20uA",
+              "op": ">=",
+              "value": 0.5,
+              "tol": 1e-09
+            }
+          ],
+          "line_style": "dot",
+          "join": true
+        },
+        {
+          "where": [
+            {
+              "col": "VGS_V",
+              "op": ">",
+              "value": -0.8,
+              "tol": 1e-09
+            }
+          ],
+          "line_style": "dash",
+          "join": true
+        }
+      ],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": 3.0,
+      "visible": true
+    },
+    {
+      "data": "nodes",
+      "x": "VGS_V",
+      "y": "dVeff_I20uA_V",
+      "label": null,
+      "kind": "scatter",
+      "color": "#0000FF",
+      "marker": "o",
+      "marker_size": 7.0,
+      "marker_edge_width": 1.5,
+      "marker_fill": "white",
+      "line_style": "solid",
+      "line_width": null,
+      "every": 1,
+      "where": [],
+      "segments": [],
+      "x_factor": 1.0,
+      "y_factor": 1.0,
+      "abs_y": false,
+      "z": 4.0,
+      "visible": true
+    }
+  ],
+  "x": {
+    "title": "V_{GS} (V)",
+    "scale": "linear",
+    "range": [
+      -1.6,
+      -0.4
+    ],
+    "major": 0.2,
+    "first_major": null,
+    "minor": null,
+    "decimals": 1,
+    "reverse": false,
+    "tick_labels": true,
+    "title_offset_mm": null
+  },
+  "y": {
+    "title": "\\Delta V_{eff} (V)",
+    "scale": "linear",
+    "range": [
+      -0.45,
+      0.35
+    ],
+    "major": 0.2,
+    "first_major": -0.4,
+    "minor": null,
+    "decimals": 1,
+    "reverse": false,
+    "tick_labels": true,
+    "title_offset_mm": null
+  },
+  "shades": [
+    {
+      "axis": "x",
+      "range": [
+        -0.8,
+        -0.4
+      ],
+      "color": "#DAE3F3",
+      "label": "Extrapolated",
+      "label_pos": [
+        -0.78,
+        0.33
+      ],
+      "label_coords": "data"
+    }
+  ],
+  "ref_lines": [
+    {
+      "axis": "y",
+      "value": 0.0,
+      "color": "#808080",
+      "width": 1.0,
+      "style": [
+        1.0,
+        2.0
+      ]
+    }
+  ],
+  "texts": [],
+  "legends": [
+    {
+      "entries": [
+        {
+          "label": "10 \\mu A",
+          "kind": "line+symbol",
+          "color": "#000000",
+          "marker": "o",
+          "marker_size": 6.5,
+          "marker_edge_width": 1.4,
+          "marker_fill": "white",
+          "line_style": "solid",
+          "line_width": 2.2
+        },
+        {
+          "label": "15 \\mu A",
+          "kind": "line+symbol",
+          "color": "#FF0000",
+          "marker": "o",
+          "marker_size": 6.5,
+          "marker_edge_width": 1.4,
+          "marker_fill": "white",
+          "line_style": "solid",
+          "line_width": 2.2
+        },
+        {
+          "label": "20 \\mu A",
+          "kind": "line+symbol",
+          "color": "#0000FF",
+          "marker": "o",
+          "marker_size": 6.5,
+          "marker_edge_width": 1.4,
+          "marker_fill": "white",
+          "line_style": "solid",
+          "line_width": 2.2
+        }
+      ],
+      "loc": "upper left",
+      "anchor": null,
+      "frame": true,
+      "ncol": 1,
+      "title": "Constant I_{D}",
+      "size": "legend",
+      "visible": true
+    },
+    {
+      "entries": [
+        {
+          "label": "Measured nodes",
+          "kind": "scatter",
+          "color": "#1A1A1A",
+          "marker": "o",
+          "marker_size": 6.5,
+          "marker_edge_width": 1.4,
+          "marker_fill": "white",
+          "line_style": "solid",
+          "line_width": null
+        },
+        {
+          "label": "Interpolation",
+          "kind": "line",
+          "color": "#1A1A1A",
+          "marker": "o",
+          "marker_size": null,
+          "marker_edge_width": null,
+          "marker_fill": "white",
+          "line_style": "solid",
+          "line_width": 2.2
+        },
+        {
+          "label": "V_{GS} extrapolation",
+          "kind": "line",
+          "color": "#1A1A1A",
+          "marker": "o",
+          "marker_size": null,
+          "marker_edge_width": null,
+          "marker_fill": "white",
+          "line_style": "dash",
+          "line_width": 2.2
+        },
+        {
+          "label": "V_{DS} extrapolation",
+          "kind": "line",
+          "color": "#1A1A1A",
+          "marker": "o",
+          "marker_size": null,
+          "marker_edge_width": null,
+          "marker_fill": "white",
+          "line_style": "dot",
+          "line_width": 2.2
+        }
+      ],
+      "loc": "lower right",
+      "anchor": null,
+      "frame": true,
+      "ncol": 1,
+      "title": null,
+      "size": "small",
+      "visible": true
+    }
+  ],
+  "size": {
+    "mode": "canvas",
+    "frame_mm": [
+      70.0,
+      56.0
+    ],
+    "canvas_mm": [
+      137.16,
+      111.76
+    ],
+    "margins_mm": [
+      26.060399999999998,
+      5.486400000000001,
+      18.999200000000002,
+      5.588
+    ],
+    "base_pt": 15.0,
+    "pad_mm": 1.0,
+    "scale_lines_with_base": true
+  },
+  "export": {
+    "formats": [
+      "svg",
+      "pdf",
+      "png"
+    ],
+    "dpi": 600,
+    "transparent": false,
+    "basename": null
+  }
+}

@@ -1,0 +1,205 @@
+"""Figure spec: the single source of truth. The GUI only edits a spec; the renderer draws it.
+
+All lengths are physical: mm for sizes, pt for text, lines and markers.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Literal, Optional, Union
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from .. import RULES_VERSION, __version__
+from . import theme
+
+LineStyle = Union[Literal["solid", "dash", "dot", "dashdot", "none"], list[float]]
+Marker = Literal["o", "s", "^", "v", "D", "+", "x", "none"]
+FontSize = Union[Literal["tick", "title", "label", "legend", "note", "small", "letter"], float]
+LegendLoc = Literal["upper left", "upper center", "upper right", "center left", "center",
+                    "center right", "lower left", "lower center", "lower right", "auto"]
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class DataSource(Strict):
+    path: str
+    sheet: Optional[Union[str, int]] = None
+    sha256: Optional[str] = None
+
+
+class Condition(Strict):
+    """Row filter `col op value`. Several conditions are combined with AND."""
+    col: str
+    op: Literal["==", "!=", "<", "<=", ">", ">="]
+    value: float
+    tol: float = 1e-9
+
+
+class Segment(Strict):
+    """Piece of a line drawn with its own style (R-DATA-03); joined by one point (R-DATA-04)."""
+    where: list[Condition]
+    line_style: LineStyle
+    join: bool = True
+
+
+class Series(Strict):
+    data: str
+    x: str
+    y: str
+    label: Optional[str] = None
+    kind: Literal["line", "scatter", "line+symbol"] = "line"
+    color: str = "#000000"
+    marker: Marker = "o"
+    marker_size: Optional[float] = None
+    marker_edge_width: Optional[float] = None
+    marker_fill: Literal["white", "filled", "none"] = "white"
+    line_style: LineStyle = "solid"
+    line_width: Optional[float] = None
+    every: int = Field(1, ge=1)
+    where: list[Condition] = []
+    segments: list[Segment] = []
+    x_factor: float = 1.0
+    y_factor: float = 1.0
+    abs_y: bool = False
+    z: Optional[float] = None
+    visible: bool = True
+
+
+class Axis(Strict):
+    title: str = ""
+    scale: Literal["linear", "log"] = "linear"
+    range: Optional[tuple[float, float]] = None
+    major: Optional[float] = None
+    first_major: Optional[float] = None
+    minor: Optional[int] = None
+    decimals: Optional[int] = None
+    reverse: bool = False
+    tick_labels: bool = True
+    title_offset_mm: Optional[float] = None
+
+
+class Shade(Strict):
+    axis: Literal["x", "y"] = "x"
+    range: tuple[float, float]
+    color: str = theme.SHADE_COLOR
+    label: Optional[str] = None
+    label_pos: Optional[tuple[float, float]] = None
+    label_coords: Literal["data", "axes"] = "data"
+
+
+class RefLine(Strict):
+    axis: Literal["x", "y"] = "y"
+    value: float
+    color: str = theme.REF_COLOR
+    width: Optional[float] = None
+    style: LineStyle = [1.0, 2.0]
+
+
+class Text(Strict):
+    text: str
+    pos: tuple[float, float]
+    coords: Literal["axes", "data"] = "axes"
+    size: FontSize = "label"
+    color: str = "#000000"
+    ha: Literal["left", "center", "right"] = "left"
+    va: Literal["top", "center", "bottom", "baseline"] = "top"
+    line_spacing: float = 1.3
+
+
+class LegendEntry(Strict):
+    label: str
+    kind: Literal["line", "scatter", "line+symbol"] = "line"
+    color: str = "#000000"
+    marker: Marker = "o"
+    marker_size: Optional[float] = None
+    marker_edge_width: Optional[float] = None
+    marker_fill: Literal["white", "filled", "none"] = "white"
+    line_style: LineStyle = "solid"
+    line_width: Optional[float] = None
+
+
+class Legend(Strict):
+    entries: Union[Literal["auto"], list[LegendEntry]] = "auto"
+    loc: LegendLoc = "auto"
+    anchor: Optional[tuple[float, float]] = None
+    frame: bool = True
+    ncol: int = 1
+    title: Optional[str] = None
+    size: FontSize = "legend"
+    visible: bool = True
+
+
+class Size(Strict):
+    mode: Literal["frame", "canvas"] = "frame"
+    frame_mm: tuple[float, float] = theme.DEFAULT_FRAME_MM
+    canvas_mm: Optional[tuple[float, float]] = None
+    margins_mm: Optional[tuple[float, float, float, float]] = None  # left, right, bottom, top
+    base_pt: float = theme.DEFAULT_BASE_PT
+    pad_mm: float = 1.0
+    scale_lines_with_base: bool = True
+
+
+class Export(Strict):
+    formats: list[Literal["svg", "pdf", "png", "tiff"]] = ["svg", "pdf", "png"]
+    dpi: int = Field(600, ge=72)
+    transparent: bool = False
+    basename: Optional[str] = None
+
+
+class FigureSpec(Strict):
+    schema_version: str = "0.1"
+    rules_version: str = RULES_VERSION
+    program_version: str = __version__
+    name: str = "figure"
+    data: dict[str, DataSource] = {}
+    series: list[Series] = []
+    x: Axis = Axis()
+    y: Axis = Axis()
+    shades: list[Shade] = []
+    ref_lines: list[RefLine] = []
+    texts: list[Text] = []
+    legends: list[Legend] = [Legend()]
+    size: Size = Size()
+    export: Export = Export()
+
+    # ---------------------------------------------------------------- io
+    @classmethod
+    def load(cls, path: str | Path) -> "FigureSpec":
+        return cls.model_validate_json(Path(path).read_text(encoding="utf-8"))
+
+    def dump(self, path: str | Path) -> None:
+        Path(path).write_text(self.to_json(), encoding="utf-8")
+
+    def to_json(self) -> str:
+        return json.dumps(self.model_dump(mode="json", exclude_defaults=False), indent=2, ensure_ascii=False)
+
+    def template(self) -> "FigureSpec":
+        """Spec without data (P1 template): keeps size, axes, styles."""
+        return self.model_copy(update={"data": {}, "series": []}, deep=True)
+
+
+def set_path(spec: FigureSpec, dotted: str, value) -> FigureSpec:
+    """Apply a `--set y.scale=log` style override and re-validate."""
+    d = spec.model_dump(mode="json")
+    keys = dotted.split(".")
+    cur = d
+    for k in keys[:-1]:
+        cur = cur[int(k)] if isinstance(cur, list) else cur[k]
+    last = keys[-1]
+    if isinstance(cur, list):
+        cur[int(last)] = value
+    else:
+        cur[last] = value
+    return FigureSpec.model_validate(d)
+
+
+def parse_value(text: str):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        if "," in text:
+            return [parse_value(t) for t in text.split(",")]
+        return text

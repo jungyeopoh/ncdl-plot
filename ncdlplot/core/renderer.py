@@ -1,0 +1,327 @@
+"""spec -> matplotlib Figure. The same renderer feeds the GUI preview and every export (brief 3.3)."""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import matplotlib
+import numpy as np
+import pandas as pd
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
+from matplotlib.legend import Legend as MplLegend
+from matplotlib.lines import Line2D
+from matplotlib.ticker import FixedFormatter, FixedLocator, NullFormatter
+
+from ..io.loaders import read_table
+from . import layout, theme
+from . import ticks as T
+from .markup import to_mathtext
+from .spec import Axis, Condition, FigureSpec, LegendEntry, Series
+
+LOCS = ["upper left", "upper right", "lower right", "lower left", "upper center",
+        "lower center", "center left", "center right", "center"]
+
+
+@dataclass
+class RenderResult:
+    fig: Figure
+    ax: object
+    spec: FigureSpec
+    frame_mm: tuple[float, float] = (0.0, 0.0)
+    canvas_mm: tuple[float, float] = (0.0, 0.0)
+    warnings: list[str] = field(default_factory=list)
+    tick_labels: dict = field(default_factory=dict)
+    limits: dict = field(default_factory=dict)
+    overlaps: list[str] = field(default_factory=list)
+
+
+# ---------------------------------------------------------------- data
+_cache: dict[tuple, pd.DataFrame] = {}
+
+
+def load_tables(spec: FigureSpec, base_dir: str | Path = ".") -> dict[str, pd.DataFrame]:
+    out = {}
+    for key, src in spec.data.items():
+        p = Path(src.path)
+        if not p.is_absolute():
+            p = Path(base_dir) / p
+        ck = (str(p.resolve()), p.stat().st_mtime_ns, str(src.sheet))
+        if ck not in _cache:
+            _cache[ck] = read_table(p, src.sheet)
+        out[key] = _cache[ck]
+    return out
+
+
+def row_mask(df: pd.DataFrame, conds: list[Condition]) -> np.ndarray:
+    m = np.ones(len(df), dtype=bool)
+    for c in conds:
+        v = df[c.col].to_numpy(dtype=float)
+        if c.op == "==":
+            m &= np.isclose(v, c.value, atol=c.tol, rtol=0)
+        elif c.op == "!=":
+            m &= ~np.isclose(v, c.value, atol=c.tol, rtol=0)
+        elif c.op == "<":
+            m &= v < c.value - c.tol
+        elif c.op == "<=":
+            m &= v <= c.value + c.tol
+        elif c.op == ">":
+            m &= v > c.value + c.tol
+        elif c.op == ">=":
+            m &= v >= c.value - c.tol
+    return m
+
+
+def _grow(m: np.ndarray) -> np.ndarray:
+    """R-DATA-04: extend a segment by one point on each side so pieces join."""
+    g = m.copy()
+    g[1:] |= m[:-1]
+    g[:-1] |= m[1:]
+    return g
+
+
+def series_xy(s: Series, df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    for col in (s.x, s.y):
+        if col not in df.columns:
+            raise KeyError(f"Column '{col}' not found. Available: {list(df.columns)}")
+    keep = row_mask(df, s.where)
+    x = df[s.x].to_numpy(dtype=float)[keep] * s.x_factor
+    y = df[s.y].to_numpy(dtype=float)[keep] * s.y_factor
+    if s.abs_y:
+        y = np.abs(y)
+    return x, y, keep
+
+
+# ---------------------------------------------------------------- styles
+def mpl_linestyle(style):
+    if style in (None, "solid"):
+        return "-"
+    if style == "none":
+        return "None"
+    if isinstance(style, str):
+        return (0, theme.DASHES[style])
+    return (0, tuple(style))
+
+
+def _marker_kw(color, marker, size, mew, fill):
+    kw = dict(marker=marker if marker != "none" else "None", markersize=size, markeredgewidth=mew,
+              markeredgecolor=color)
+    if marker in ("+", "x"):
+        kw["markerfacecolor"] = color
+    elif fill == "white":
+        kw["markerfacecolor"] = "white"
+    elif fill == "filled":
+        kw["markerfacecolor"] = color
+    else:
+        kw["markerfacecolor"] = "none"
+    return kw
+
+
+def _sizes(item, k):
+    lw = item.line_width if item.line_width is not None else theme.AT15["line_w"] * k
+    ms = item.marker_size if item.marker_size is not None else theme.AT15["marker_size"] * k
+    mew = item.marker_edge_width if item.marker_edge_width is not None else theme.AT15["marker_edge"] * k
+    return lw, ms, mew
+
+
+def legend_handle(item, k) -> Line2D:
+    lw, ms, mew = _sizes(item, k)
+    if item.kind == "scatter":
+        return Line2D([], [], ls="None", **_marker_kw(item.color, item.marker, ms, mew, item.marker_fill))
+    if item.kind == "line":
+        return Line2D([], [], ls=mpl_linestyle(item.line_style), lw=lw, color=item.color, marker="None")
+    return Line2D([], [], ls=mpl_linestyle(item.line_style), lw=lw, color=item.color,
+                  **_marker_kw(item.color, item.marker, ms, mew, item.marker_fill))
+
+
+def auto_entries(spec: FigureSpec) -> list[LegendEntry]:
+    """Series with a label, in order. Series sharing a label merge into one line+symbol entry."""
+    entries: dict[str, dict] = {}
+    for s in spec.series:
+        if not s.label or not s.visible:
+            continue
+        e = entries.setdefault(s.label, {"label": s.label, "color": s.color, "has_line": False, "has_mark": False})
+        if s.kind in ("line", "line+symbol"):
+            e.update(has_line=True, line_style=s.line_style if not s.segments else s.segments[0].line_style,
+                     line_width=s.line_width)
+            e.setdefault("color", s.color)
+        if s.kind in ("scatter", "line+symbol"):
+            e.update(has_mark=True, marker=s.marker, marker_size=s.marker_size,
+                     marker_edge_width=s.marker_edge_width, marker_fill=s.marker_fill, color=s.color)
+    out = []
+    for e in entries.values():
+        kind = "line+symbol" if e["has_line"] and e["has_mark"] else ("line" if e["has_line"] else "scatter")
+        kw = {k: v for k, v in e.items() if k in LegendEntry.model_fields and v is not None}
+        out.append(LegendEntry(kind=kind, **kw))
+    return out
+
+
+# ---------------------------------------------------------------- axes
+def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positive_lo: float, warns: list):
+    axis = ax.xaxis if which == "x" else ax.yaxis
+    set_scale = ax.set_xscale if which == "x" else ax.set_yscale
+    set_lim = ax.set_xlim if which == "x" else ax.set_ylim
+    if a.scale == "log":
+        set_scale("log")
+        if a.range:
+            lo, hi = a.range
+        else:
+            if not math.isfinite(positive_lo):
+                positive_lo, data_hi = 1e-3, 1.0
+                warns.append(f"{which}: no positive data for log scale")
+            lo, hi = T.log_range(positive_lo, data_hi)
+        if lo <= 0:
+            warns.append(f"{which}: log range must be > 0; using 1e-12")
+            lo = 1e-12
+        span_dec = math.log10(hi / lo)
+        every = 1 if span_dec <= 8 else 2
+        majors = T.log_majors(lo, hi, every)
+        minors = T.log_minors(lo, hi) if span_dec <= 8 else []
+        labels = [T.format_log(v) for v in majors]
+        step = None
+    else:
+        if a.range:
+            lo, hi = a.range
+            step = a.major or T.nice_step(abs(hi - lo))
+        else:
+            lo, hi, step = T.nice_range(data_lo, data_hi)
+            if a.major:
+                step = a.major
+                lo = math.floor(lo / step + T.EPS) * step
+                hi = math.ceil(hi / step - T.EPS) * step
+        majors = T.linear_majors(lo, hi, step, a.first_major)
+        n_minor = 1 if a.minor is None else a.minor
+        minors = T.linear_minors(lo, hi, step, n_minor, first=majors[0] if majors else None)
+        dec = a.decimals if a.decimals is not None else T.decimals_for(majors, step)
+        labels = [T.format_linear(v, dec) for v in majors]
+    set_lim((hi, lo) if a.reverse else (lo, hi))
+    axis.set_major_locator(FixedLocator(majors))
+    axis.set_major_formatter(FixedFormatter(labels if a.tick_labels else [""] * len(majors)))
+    axis.set_minor_locator(FixedLocator(minors))
+    axis.set_minor_formatter(NullFormatter())
+    if which == "x":
+        ax.set_xlabel(to_mathtext(a.title))
+    else:
+        ax.set_ylabel(to_mathtext(a.title))
+    return (lo, hi), list(zip(majors, labels if a.tick_labels else [""] * len(majors)))
+
+
+# ---------------------------------------------------------------- main
+def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = None) -> RenderResult:
+    base = spec.size.base_pt
+    k = theme.scale(base, spec.size.scale_lines_with_base)
+    matplotlib.rcParams.update(theme.rc_params(base, spec.size.scale_lines_with_base))
+    tables = tables if tables is not None else load_tables(spec, base_dir)
+
+    fig = Figure()
+    FigureCanvasAgg(fig)
+    ax = fig.add_axes((0.2, 0.2, 0.6, 0.6))
+    res = RenderResult(fig=fig, ax=ax, spec=spec)
+    fam, fallback = theme.font_family()
+    if fallback:
+        res.warnings.append(f"Arial Bold not installed: using {fam} Bold (R-FONT-01)")
+
+    xs, ys = [], []
+    for s in spec.series:
+        if not s.visible:
+            continue
+        x, y, _ = series_xy(s, tables[s.data])
+        lw, ms, mew = _sizes(s, k)
+        mk = _marker_kw(s.color, s.marker, ms, mew, s.marker_fill)
+        if s.kind == "scatter":
+            ax.plot(x[:: s.every], y[:: s.every], ls="None", zorder=s.z if s.z is not None else 4, **mk)
+        elif s.kind == "line":
+            z = s.z if s.z is not None else 3
+            if s.segments:
+                df = tables[s.data][row_mask(tables[s.data], s.where)]
+                for seg in s.segments:
+                    m = row_mask(df, seg.where)
+                    if seg.join:
+                        m = _grow(m)
+                    ax.plot(np.where(m, x, np.nan), np.where(m, y, np.nan), ls=mpl_linestyle(seg.line_style),
+                            lw=lw, color=s.color, zorder=z, solid_capstyle="butt", dash_capstyle="butt")
+            else:
+                ax.plot(x, y, ls=mpl_linestyle(s.line_style), lw=lw, color=s.color, zorder=z,
+                        solid_capstyle="butt", dash_capstyle="butt")
+        else:  # line+symbol: line through all points, symbols every n-th (R-DATA-02)
+            ax.plot(x, y, ls=mpl_linestyle(s.line_style), lw=lw, color=s.color, markevery=s.every,
+                    zorder=s.z if s.z is not None else 3.5, **mk)
+        xs.append(x)
+        ys.append(y)
+
+    xlo, xhi = T.finite_minmax(xs)
+    ylo, yhi = T.finite_minmax(ys)
+    xpos = T.finite_minmax([a[a > 0] for a in xs])[0]
+    ypos = T.finite_minmax([a[a > 0] for a in ys])[0]
+    res.limits["x"], res.tick_labels["x"] = _setup_axis(ax, "x", spec.x, xlo, xhi, xpos, res.warnings)
+    res.limits["y"], res.tick_labels["y"] = _setup_axis(ax, "y", spec.y, ylo, yhi, ypos, res.warnings)
+    ax.tick_params(which="both", top=False, right=False)  # R-AXIS-02
+    for sp in ax.spines.values():
+        sp.set_visible(True)                                # R-AXIS-01
+
+    # R-SHADE-01: shaded regions behind everything, filled to the axis end
+    for sh in spec.shades:
+        lim = res.limits[sh.axis]
+        a, b = sorted(sh.range)
+        lo, hi = sorted(lim)
+        span = hi - lo
+        if abs(b - hi) < 0.02 * span and b != hi:
+            res.warnings.append(f"shade end {b} snapped to axis end {hi} (R-SHADE-01)")
+            b = hi
+        if abs(a - lo) < 0.02 * span and a != lo:
+            a = lo
+        a, b = max(a, lo), min(b, hi)
+        if sh.axis == "x":
+            ax.axvspan(a, b, color=sh.color, lw=0, zorder=0)
+        else:
+            ax.axhspan(a, b, color=sh.color, lw=0, zorder=0)
+        if sh.label:
+            if sh.label_pos:
+                pos, tr = sh.label_pos, ax.transData if sh.label_coords == "data" else ax.transAxes
+            else:  # R-SHADE-02: short label inside, near the top
+                ylim = sorted(res.limits["y"])
+                pos = (a + 0.02 * span, ylim[1] - 0.02 * (ylim[1] - ylim[0])) if sh.axis == "x" else \
+                    (sorted(res.limits["x"])[0] + 0.02 * (sorted(res.limits["x"])[1] - sorted(res.limits["x"])[0]),
+                     b - 0.02 * span)
+                tr = ax.transData
+            ax.text(*pos, to_mathtext(sh.label), transform=tr, fontsize=theme.font_size("small", base),
+                    color=theme.SHADE_LABEL_COLOR, ha="left", va="top", zorder=5)
+
+    for r in spec.ref_lines:  # R-DATA-05
+        w = r.width if r.width is not None else theme.AT15["ref_w"] * k
+        f = ax.axhline if r.axis == "y" else ax.axvline
+        f(r.value, color=r.color, lw=w, ls=mpl_linestyle(r.style), zorder=1)
+
+    for t in spec.texts:
+        ax.text(*t.pos, to_mathtext(t.text), transform=ax.transAxes if t.coords == "axes" else ax.transData,
+                fontsize=theme.font_size(t.size, base), color=t.color, ha=t.ha, va=t.va,
+                linespacing=t.line_spacing if "\n" in t.text else None, zorder=5)
+
+    # first layout pass: fixes the frame size so legend placement is measured at final size
+    layout.apply_size(fig, ax, spec.size, res)
+    legends = []
+    for L in spec.legends:
+        if not L.visible:
+            continue
+        entries = auto_entries(spec) if L.entries == "auto" else L.entries
+        if not entries:
+            continue
+        handles = [legend_handle(e, k) for e in entries]
+        labels = [to_mathtext(e.label) for e in entries]
+        kw = dict(ncol=L.ncol, frameon=L.frame, fontsize=theme.font_size(L.size, base),
+                  title=to_mathtext(L.title) if L.title else None,
+                  title_fontsize=theme.font_size(L.size, base), alignment="left")
+        if L.loc == "auto" and L.anchor is None:
+            loc = layout.best_legend_loc(fig, ax, handles, labels, kw, legends, res)
+        else:
+            loc = "upper left" if L.loc == "auto" else L.loc
+        leg = MplLegend(ax, handles, labels, loc=loc, bbox_to_anchor=L.anchor, **kw)
+        leg.set_zorder(6)
+        leg.get_frame().set_edgecolor(theme.FRAME_COLOR)
+        ax.add_artist(leg)
+        legends.append(leg)
+
+    layout.apply_size(fig, ax, spec.size, res)
+    res.overlaps = layout.overlap_report(fig, ax, legends)
+    return res
