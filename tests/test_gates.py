@@ -110,3 +110,17 @@ def test_png_dpi_and_spec_metadata(tmp_path):
     meta = json.loads((tmp_path / "Fig_R7a_e_time.json").read_text())
     assert meta["rules_version"] == "0.1"
     assert "rules" in (tmp_path / "Fig_R7a_e_time.svg").read_text()
+
+
+def test_y_headroom_and_whole_edge_symbols(tmp_path):
+    """B-007: a curve reaching a nice value gets headroom; edge symbols are not cut by the frame."""
+    p = tmp_path / "peak.csv"
+    pd.DataFrame({"t": np.linspace(0, 1, 30), "y": np.linspace(0, 160, 30)}).to_csv(p, index=False)
+    spec = FigureSpec(name="peak", data={"d": DataSource(path=str(p))},
+                      series=[Series(data="d", x="t", y="y", kind="line"),
+                              Series(data="d", x="t", y="y", kind="scatter")])
+    res = render(spec, tmp_path)
+    assert res.limits["y"][1] > 160          # line does not run along the top frame
+    assert res.limits["y"][0] == 0           # zero baseline stays
+    sc = [ln for ln in res.ax.get_lines() if ln.get_linestyle() == "None"]
+    assert sc and not sc[0].get_clip_on()

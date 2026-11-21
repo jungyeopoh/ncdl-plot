@@ -158,7 +158,8 @@ def auto_entries(spec: FigureSpec) -> list[LegendEntry]:
 
 
 # ---------------------------------------------------------------- axes
-def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positive_lo: float, warns: list):
+def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positive_lo: float, warns: list,
+                headroom: bool = False):
     axis = ax.xaxis if which == "x" else ax.yaxis
     set_scale = ax.set_xscale if which == "x" else ax.set_yscale
     set_lim = ax.set_xlim if which == "x" else ax.set_ylim
@@ -186,6 +187,12 @@ def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positiv
             step = a.major or T.nice_step(abs(hi - lo))
         else:
             lo, hi, step = T.nice_range(data_lo, data_hi)
+            if headroom:  # B-007: a curve must not run along the frame line (zero baseline is fine)
+                span = hi - lo
+                tight_hi = data_hi > 0 and hi - data_hi < 0.015 * span
+                tight_lo = data_lo < 0 and data_lo - lo < 0.015 * span
+                if tight_hi or tight_lo:
+                    lo, hi, step = T.nice_range(data_lo - 0.04 * span * tight_lo, data_hi + 0.04 * span * tight_hi)
             if a.major:
                 step = a.major
                 lo = math.floor(lo / step + T.EPS) * step
@@ -223,7 +230,7 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
         res.warnings.append(f"Arial Bold not installed: using {fam} Bold (R-FONT-01)")
     res.warnings.extend(spec.notes)
 
-    xs, ys = [], []
+    xs, ys, scatter_artists = [], [], []
     for s in spec.series:
         if not s.visible:
             continue
@@ -231,7 +238,8 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
         lw, ms, mew = _sizes(s, k)
         mk = _marker_kw(s.color, s.marker, ms, mew, s.marker_fill)
         if s.kind == "scatter":
-            ax.plot(x[:: s.every], y[:: s.every], ls="None", zorder=s.z if s.z is not None else 4, **mk)
+            scatter_artists += ax.plot(x[:: s.every], y[:: s.every], ls="None",
+                                       zorder=s.z if s.z is not None else 4, **mk)
         elif s.kind == "line":
             z = s.z if s.z is not None else 3
             if s.segments:
@@ -256,7 +264,16 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
     xpos = T.finite_minmax([a[a > 0] for a in xs])[0]
     ypos = T.finite_minmax([a[a > 0] for a in ys])[0]
     res.limits["x"], res.tick_labels["x"] = _setup_axis(ax, "x", spec.x, xlo, xhi, xpos, res.warnings)
-    res.limits["y"], res.tick_labels["y"] = _setup_axis(ax, "y", spec.y, ylo, yhi, ypos, res.warnings)
+    res.limits["y"], res.tick_labels["y"] = _setup_axis(ax, "y", spec.y, ylo, yhi, ypos, res.warnings,
+                                                        headroom=True)
+    # symbols on the frame edge are drawn whole (Origin look); symbols outside the range are dropped
+    (x0, x1), (y0, y1) = (sorted(res.limits["x"]), sorted(res.limits["y"]))
+    tx, ty = (x1 - x0) * 1e-9, (y1 - y0) * 1e-9
+    for ln in scatter_artists:
+        xd, yd = np.asarray(ln.get_xdata(), float), np.asarray(ln.get_ydata(), float)
+        keep = (xd >= x0 - tx) & (xd <= x1 + tx) & (yd >= y0 - ty) & (yd <= y1 + ty)
+        ln.set_data(xd[keep], yd[keep])
+        ln.set_clip_on(False)
     ax.tick_params(which="both", top=False, right=False)  # R-AXIS-02
     for sp in ax.spines.values():
         sp.set_visible(True)                                # R-AXIS-01

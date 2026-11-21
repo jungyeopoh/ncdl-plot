@@ -6,3 +6,4 @@
 | 2026-11-22 06:40 | 2 | B-003 detection + B-002 bench | committed | 39 tests, bench 16/16 | self-review fixed: units for Keithley names, multi-Y title, tight Raman range, LTP/LTD symbols, cm^-1 glyph |
 | 2026-11-22 06:31 | - | GitHub connected | pushed main + nightly | - | jungyeopoh/ncdl-plot (private) |
 | 2026-11-22 06:55 | 3 | B-004 GUI v0 | committed | 44 tests, bench 16/16 | column panel dropdowns; 'X is current' moves old X to Y; one quantity per axis (+note); Fit/100% zoom; self-review found and fixed the empty-Y case |
+| 2026-11-22 07:00 | 4 | B-007 ranges | committed | 45 tests, bench 16/16 | pulse 0-160 -> 0-175; LTP/retention edge symbols whole; log decade ends kept (rule-conform) |
