@@ -21,8 +21,8 @@ from ..io.detect import QUANTITIES, ColumnInfo, analyze, assign_roles, auto_spec
 from ..io.formulas import apply_formulas
 from ..io.loaders import read_table
 
-ROLES = ["x", "y", "y2", "group", "none"]
-ROLE_LABELS = {"x": "X", "y": "Y", "y2": "Y (right)", "group": "Series by", "none": "—"}
+ROLES = ["x", "y", "y2", "group", "yerr", "none"]
+ROLE_LABELS = {"x": "X", "y": "Y", "y2": "Y (right)", "group": "Series by", "yerr": "Y error (±)", "none": "—"}
 QUANTITY_LABELS = {k: k.capitalize() for k in QUANTITIES} | {"category": "Category (names)"}
 AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals", "color", "absolute")
 SERIES_KEYS = ("visible", "kind", "color", "marker", "marker_size", "marker_edge_width", "marker_fill",
@@ -64,6 +64,9 @@ class Session:
         self.df = read_table(self.path, sheet)
         self.columns = assign_roles(analyze(self.df))
         self.roles = {c.name: (c.role if c.role in ROLES else "none") for c in self.columns}
+        for c in self.columns:      # B-035: std / error columns show as "Y error"; set "—" to drop the bars
+            if c.features.get("error") and self.roles[c.name] == "none":
+                self.roles[c.name] = "yerr"
         self.heatmap = is_matrix(self.df)      # B-019: confusion-matrix tables open as a heatmap
         self.stack = None
         self.quantities = {}
@@ -179,7 +182,7 @@ class Session:
     def _roles_from_preset(self, p: Preset) -> None:
         def pick(q, exclude):
             cands = [c for c in self.columns if self.quantity(c.name) == q and c.name not in exclude
-                     and c.role not in ("constant", "flag")]
+                     and c.role not in ("constant", "flag") and self.roles.get(c.name) != "yerr"]
             # sweep-like columns make the best X; step columns (few values) are series parameters
             cands.sort(key=lambda c: (c.features.get("blocks", False),
                                       not (c.features.get("sweep") or c.features.get("monotonic")
@@ -385,6 +388,15 @@ class Session:
         spec = auto_spec(self.path, self.sheet, x=x, y=ys, group=group, xlog=log_of("x"), ylog=log_of("y"),
                          quantities=self.quantities or None, size=self.size, y2=y2, y2log=log_of("y2"),
                          formulas=self.formulas or None)
+        errs = {k for k, v in self.roles.items() if v == "yerr"}
+        cols = list(self.df.columns)
+        for i, s in enumerate(spec.series):        # error bars only from columns marked "Y error"
+            e = s.yerr if s.yerr in errs else None
+            if e is None and s.y in cols:          # a column marked by hand: the one right after this Y
+                j = cols.index(s.y) + 1
+                e = cols[j] if j < len(cols) and cols[j] in errs else None
+            if e != s.yerr:
+                spec.series[i] = s.model_copy(update={"yerr": e})
         series = []
         for s in self._preset_series(spec.series):
             upd = {"kind": self.kind} if self.kind else {}

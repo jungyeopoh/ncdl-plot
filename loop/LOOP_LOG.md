@@ -32,3 +32,4 @@
 | 2026-11-22 08:32 | 23 | docs: Korean manual (new plot types, paste, batch), shortcuts help, CHANGELOG | committed | 101 tests | - |
 | 2026-11-22 08:45 | CAU-4 | B-031 Keithley settings in a File info tab | committed | 101 tests, bench 26/26 | checked on 3 real files (FET, PMU, current sweep); screenshot of the tab |
 | 2026-11-22 08:35 | 24 | B-035 error bars, B-034 loader | committed | 102 tests, bench 28/28 | self-found item: error columns were plotted as extra Y curves |
+| 2026-11-22 08:37 | 25 | B-035 GUI role 'Y error (±)' | committed | 105 tests | presets no longer take std columns as Y |

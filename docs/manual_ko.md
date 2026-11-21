@@ -19,7 +19,8 @@
 2. 데이터 파일(CSV/TXT/XLS/XLSX)을 창에 끌어다 놓습니다. 바로 그려집니다.
    엑셀에서 셀을 복사(Ctrl+C)한 뒤 창에서 **Ctrl+V** 해도 됩니다(제목 줄 + 숫자 열).
 3. 틀린 부분만 고칩니다.
-   - **Data columns**: 열마다 물리량(직접 입력 가능)과 역할(X / Y / Y (right) / Series by / —). "X ↔ Y"로 맞바꾸기.
+   - **Data columns**: 열마다 물리량(직접 입력 가능)과 역할(X / Y / Y (right) / Series by / Y error (±) / —). "X ↔ Y"로 맞바꾸기.
+     Std·error 열은 자동으로 "Y error (±)"가 되어 바로 앞 Y에 오차 막대를 그립니다(— 로 바꾸면 사라짐).
    - **Axes**: X | Y | Y right 한 표에서 제목, log, 범위, 주 눈금 간격, 보조 눈금 수, 소수 자릿수, 뒤집기, 색, |값|. 비우면 자동.
    - **Plots**: 칼럼마다 표시, 종류(Line / Scatter / Line+Sym / Bar / CDF / Histogram), 색, 심볼, 채움, 크기, 선 종류,
      두께, **Fit**. 이름을 더블클릭하면 범례 글씨 수정.

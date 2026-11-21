@@ -244,3 +244,14 @@ def test_file_info_tab_shows_keithley_settings(app):
     text = w.info_view.toPlainText()
     assert text.startswith("Keithley 4200A-SCS") and "Voltage Sweep" in text
     w.close()
+
+
+def test_error_role_switches_bars(app):
+    from ncdlplot.gui.session import Session
+    s = Session()
+    s.load(str(SYN / "epoch_accuracy.csv"))
+    assert s.roles["Std (%)"] == "yerr" and s.build().series[0].yerr == "Std (%)"
+    s.set_role("Std (%)", "none")
+    assert s.build().series[0].yerr is None
+    s.set_role("Std (%)", "yerr")
+    assert s.build().series[0].yerr == "Std (%)"
