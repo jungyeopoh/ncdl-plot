@@ -158,6 +158,17 @@ def auto_entries(spec: FigureSpec) -> list[LegendEntry]:
     return out
 
 
+def axis_absolute(spec: FigureSpec, s: Series, df, x, y):
+    """F-011: an axis-level |value| switch overrides the series' own abs_y."""
+    yaxis = spec.y2 if (s.axis == "right" and spec.y2 is not None) else spec.y
+    if yaxis.absolute is not None:
+        raw = df[s.y].to_numpy(dtype=float)[row_mask(df, s.where)] * s.y_factor
+        y = np.abs(raw) if yaxis.absolute else raw
+    if spec.x.absolute:
+        x = np.abs(x)
+    return x, y
+
+
 # ---------------------------------------------------------------- sweep arrows
 def sweep_branches(x: np.ndarray) -> list[tuple[int, int]]:
     """Index ranges [i0, i1] of monotonic runs of x (a round trip has 2 or more)."""
@@ -336,6 +347,7 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
             continue
         target = ax2 if (ax2 is not None and s.axis == "right") else ax
         x, y, _ = series_xy(s, tables[s.data])
+        x, y = axis_absolute(spec, s, tables[s.data], x, y)
         lw, ms, mew = _sizes(s, k)
         mk = _marker_kw(s.color, s.marker, ms, mew, s.marker_fill)
         if s.kind == "scatter":

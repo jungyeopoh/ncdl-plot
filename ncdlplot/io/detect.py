@@ -299,9 +299,18 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
     ordered = gc is not None or (len(ycs) >= 3 and all(param_label(c.label) for c in ycs))
     colors, markers = _colors(n_series, ordered)
     n_pts = len(df) / max(len(groups), 1)
-    # R-DATA-01: measured points as open symbols; dense sweeps as lines; pulse/cycle data keep symbols
-    kind = "scatter" if n_pts <= 40 or (xc.quantity == "count" and n_pts <= 400) else "line"
-    msize = None if n_pts <= 40 else theme.AT15["marker_size"] * 0.7 * (size or Size()).base_pt / 15
+    # F-009 (PI): measured sweeps as line + symbols, symbols thinned to about 20 per curve.
+    # Pulse/cycle data keep symbols only; spectra and long time traces stay lines.
+    base_k = (size or Size()).base_pt / 15
+    every = 1
+    if xc.quantity == "count" and n_pts <= 400:
+        kind = "scatter"
+    elif xc.quantity in ("wavenumber", "energy", "wavelength") or (xc.quantity == "time" and n_pts > 40):
+        kind = "line"
+    else:
+        kind = "line+symbol"
+        every = max(1, round(n_pts / 20))
+    msize = None if n_pts <= 40 else theme.AT15["marker_size"] * 0.75 * base_k
     series, i = [], 0
     for gv in groups:
         for c in ycs:
@@ -314,6 +323,7 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
                 where = []
             series.append(Series(data="d", x=xc.name, y=c.name, label=label if n_series > 1 else None,
                                  kind=kind, color=colors[i], marker=markers[i], where=where, marker_size=msize,
+                                 every=every,
                                  x_factor=xf, y_factor=yf, abs_y=bool(ylog),
                                  arrows="none"))  # F-006: PI adds arrows in PowerPoint; option stays
             i += 1
@@ -332,7 +342,7 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
         for j, c in enumerate(y2cs):
             col = theme.ORIGIN_COLORS[(start + j) % 10] if not ordered else theme.ORIGIN_COLORS[1 + j % 9]
             series.append(Series(data="d", x=xc.name, y=c.name, label=axis_symbol(c), kind=kind, color=col,
-                                 marker=theme.MARKER_CYCLE[(start + j) % 10], x_factor=xf, y_factor=f2,
+                                 marker=theme.MARKER_CYCLE[(start + j) % 10], x_factor=xf, y_factor=f2, every=every,
                                  abs_y=bool(y2log), axis="right", marker_size=msize))
         if n_series == 1 and n2:
             series[0] = series[0].model_copy(update={"label": axis_symbol(ycs[0])})
@@ -349,7 +359,7 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
             elif len(toks) <= 3:
                 sym = ", ".join(axis_symbol(k) for k in ycs)
             else:
-                sym = QUANTITIES[c.quantity][0] or sym
+                sym = QUANTITIES.get(c.quantity, ("",))[0] or sym
         if c.quantity in ("intensity",) and unit in ("", "a.u."):
             return f"{sym} (a.u.)"
         return f"{sym} ({unit})" if unit else sym

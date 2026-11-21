@@ -82,6 +82,7 @@ class Axis(Strict):
     tick_labels: bool = True
     title_offset_mm: Optional[float] = None
     color: Optional[str] = None            # title, tick labels and ticks of this axis (dual-Y colouring)
+    absolute: Optional[bool] = None        # F-011: |value| for every series on this axis (None = per series)
 
 
 class FrameStyle(Strict):

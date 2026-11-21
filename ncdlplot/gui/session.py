@@ -19,7 +19,7 @@ from ..io.loaders import read_table
 ROLES = ["x", "y", "y2", "group", "none"]
 ROLE_LABELS = {"x": "X", "y": "Y", "y2": "Y (right)", "group": "Series by", "none": "—"}
 QUANTITY_LABELS = {k: k.capitalize() for k in QUANTITIES}
-AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals", "color")
+AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals", "color", "absolute")
 SERIES_KEYS = ("visible", "kind", "color", "marker", "marker_size", "marker_edge_width", "marker_fill",
                "line_style", "line_width", "axis", "label")
 TEMPLATE_DIR = Path.home() / ".ncdlplot" / "templates"
@@ -80,7 +80,10 @@ class Session:
         self._drop_auto_titles()
 
     def set_quantity(self, col: str, quantity: str) -> None:
-        self.quantities[col] = quantity
+        """Known names map to the built-in quantities; anything else is a custom quantity (F-012)."""
+        q = quantity.strip()
+        known = {k: k for k in QUANTITIES} | {v.lower(): k for k, v in QUANTITY_LABELS.items()}
+        self.quantities[col] = known.get(q.lower(), q)
         self._drop_auto_titles()
 
     def swap_xy(self) -> None:

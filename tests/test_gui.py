@@ -92,3 +92,20 @@ def test_window_loads_and_reacts(app, tmp_path):
     from PySide6.QtWidgets import QApplication
     assert QApplication.clipboard().mimeData().hasFormat("image/svg+xml")
     w.close()
+
+
+def test_line_symbol_default_abs_toggle_custom_quantity():
+    from ncdlplot.io.detect import auto_spec
+    sp = auto_spec(SYN / "transfer_keithley_like.csv")
+    assert sp.series[0].kind == "line+symbol" and sp.series[0].every > 1          # F-009
+    assert auto_spec(SYN / "raman.csv").series[0].kind == "line"
+    s = Session()
+    s.load(SYN / "output_long.csv")
+    s.set_axis("y", absolute=True)                                                 # F-011
+    assert s.build().y.absolute is True
+    s.render()
+    s.set_quantity("Id (A)", "Mobility")                                           # F-012
+    assert s.quantity("Id (A)") == "Mobility"
+    s.set_quantity("Vg (V)", "voltage")
+    assert s.quantity("Vg (V)") == "voltage"
+    s.render()

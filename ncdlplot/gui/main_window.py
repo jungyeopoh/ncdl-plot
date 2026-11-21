@@ -179,7 +179,7 @@ class AxesGrid(QGroupBox):
     """One grid for all axes: rows = property, columns = X | Y | Y right."""
     changed = Signal(str, dict)
 
-    PROPS = ["Title", "Scale", "From / To", "Step / minor", "Dec. / rev. / colour"]
+    PROPS = ["Title", "Scale", "From / To", "Step / minor", "Dec. / rev. / colour", "|value|"]
 
     def __init__(self):
         super().__init__("Axes")
@@ -194,6 +194,7 @@ class AxesGrid(QGroupBox):
                 "from": QLineEdit(), "to": QLineEdit(), "major": QLineEdit(),
                 "minor": QSpinBox(), "decimals": QSpinBox(),
                 "reverse": QCheckBox(), "color": ColorButton(None),
+                "absolute": _combo([("auto", None), ("|value| on", True), ("off (signed)", False)]),
             }
             d["title"].setPlaceholderText("auto")
             for k in ("from", "to", "major"):
@@ -216,13 +217,14 @@ class AxesGrid(QGroupBox):
                     h.addWidget(x)
                 return box
             cells = [d["title"], d["scale"], pair(d["from"], d["to"]), pair(d["major"], d["minor"]),
-                     pair(d["decimals"], d["reverse"], d["color"])]
+                     pair(d["decimals"], d["reverse"], d["color"]), d["absolute"]]
             for r, cell in enumerate(cells):
                 g.addWidget(cell, r + 1, c + 1)
             d["title"].editingFinished.connect(lambda k=key: self._emit(k))
             for k2 in ("from", "to", "major"):
                 d[k2].editingFinished.connect(lambda k=key: self._emit(k))
             d["scale"].currentIndexChanged.connect(lambda _=0, k=key: self._emit(k))
+            d["absolute"].currentIndexChanged.connect(lambda _=0, k=key: self._emit(k))
             d["minor"].valueChanged.connect(lambda _=0, k=key: self._emit(k))
             d["decimals"].valueChanged.connect(lambda _=0, k=key: self._emit(k))
             d["reverse"].toggled.connect(lambda _=False, k=key: self._emit(k))
@@ -243,7 +245,8 @@ class AxesGrid(QGroupBox):
                 "minor": None if d["minor"].value() < 0 else d["minor"].value(),
                 "decimals": None if d["decimals"].value() < 0 else d["decimals"].value(),
                 "reverse": d["reverse"].isChecked() or None,
-                "color": d["color"].color}
+                "color": d["color"].color,
+                "absolute": d["absolute"].currentData()}
 
     def _emit(self, key):
         self.changed.emit(key, self.values(key))
@@ -268,7 +271,7 @@ class AxesGrid(QGroupBox):
                 d[k].blockSignals(True)
                 d[k].clear()
                 d[k].blockSignals(False)
-            for k in ("scale",):
+            for k in ("scale", "absolute"):
                 d[k].blockSignals(True)
                 d[k].setCurrentIndex(0)
                 d[k].blockSignals(False)
@@ -488,7 +491,13 @@ class MainWindow(QMainWindow):
             item.setFlags(item.flags() & ~Qt.ItemIsEditable)
             self.table.setItem(i, 0, item)
             q = _combo(list((v, k) for k, v in QUANTITY_LABELS.items()), self.session.quantity(c.name))
-            q.currentIndexChanged.connect(lambda _=0, col=c.name, w=q: self.on_quantity(col, w.currentData()))
+            q.setEditable(True)  # F-012: any quantity name, e.g. "Mobility" or "Resistance x Area"
+            cur = self.session.quantity(c.name)
+            if q.findData(cur) < 0:
+                q.setEditText(cur)
+            q.setToolTip("pick a quantity or type your own")
+            q.lineEdit().editingFinished.connect(lambda col=c.name, w=q: self.on_quantity(col, w.currentText()))
+            q.activated.connect(lambda _=0, col=c.name, w=q: self.on_quantity(col, w.currentText()))
             self.table.setCellWidget(i, 1, q)
             r = _combo([(ROLE_LABELS[k], k) for k in ROLES], self.session.roles.get(c.name, "none"))
             r.currentIndexChanged.connect(lambda _=0, col=c.name, w=r: self.on_role(col, w.currentData()))

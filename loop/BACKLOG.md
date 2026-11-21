@@ -12,10 +12,10 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | F-006 | P0 | Sweep arrows off by default (PI adds arrows in PPT); keep as option | auto_spec never adds arrows | done (cycle 6) |
 | F-007 | P1 | Dual Y: left/right axis colours and separate tick settings per side | Y-right axis box in Graph panel | todo |
 | F-008 | P1 | Optimal frame size/position from PI's Origin figures in the PPT figure sets -> default templates | needs PPT files | needs-PI (files coming) |
-| F-009 | P0 | Default plot type for measured sweeps = line + symbols (symbols thinned to ~20 per curve) | transistor examples show line+symbol | todo |
+| F-009 | P0 | Default plot type for measured sweeps = line + symbols (symbols thinned to ~20 per curve) | transistor examples show line+symbol | done: voltage sweeps line+symbol (~20 symbols), pulse/cycle symbols, spectra/time lines |
 | F-010 | P0 | Notation shown rendered in the GUI: plot names (sub/superscript, Greek), title previews, insert buttons x_ x^ and Greek | Plots table shows V<sub>G</sub>; titles preview | todo |
-| F-011 | P0 | Absolute value on/off per axis (|y|, also |x|) in the axes grid | toggle changes all series on that axis | todo |
-| F-012 | P0 | Quantity is free text (editable list + custom), not a fixed set | custom quantity accepted, one axis per quantity | todo |
+| F-011 | P0 | Absolute value on/off per axis (|y|, also |x|) in the axes grid | toggle changes all series on that axis | done: Axis.absolute (auto / on / off) in axes grid for X, Y, Y right |
+| F-012 | P0 | Quantity is free text (editable list + custom), not a fixed set | custom quantity accepted, one axis per quantity | done: editable quantity combo; unknown names kept as custom quantities |
 | F-013 | P0 | Formula columns (Origin "Set column values"): new column from an expression of other columns (V/I, abs, log10, gradient) saved in the spec | derived column plots and re-renders from json | todo |
 | F-014 | P0 | Preset library: left-most panel listing named presets (built-in + user folder); pick a preset, drop a file, figure appears; save as / update presets | Transfer preset + Keithley-like file -> finished figure in one step | todo |
 | F-015 | P1 | Presets from the PI's raw data + target figure: Claude builds them in chat from the PPT figure sets (program itself stays AI-free) | presets folder filled from figure sets | needs-PI (files) |
