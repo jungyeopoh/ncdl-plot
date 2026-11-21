@@ -182,3 +182,20 @@ def test_error_columns_become_error_bars():
     assert all(s.kind == "bar" for s in spec.series)
     assert read_table(SYN / "dataset_accuracy_err.csv")["Dataset"].tolist()[0] == "MNIST"
     assert not render(spec).overlaps
+
+
+# ---------------------------------------------------------------- B-036 Origin-style header rows
+def test_origin_name_unit_comment_rows(tmp_path):
+    import pandas as pd
+    a = tmp_path / "units_row.csv"
+    a.write_text("Vg,Id\nV,A\n-2,1e-12\n-1,1e-10\n0,1e-8\n1,1e-6\n2,1e-5\n", encoding="utf-8")
+    assert list(read_table(a).columns) == ["Vg (V)", "Id (A)"]
+    assert auto_spec(a).y.scale == "log"
+    b = tmp_path / "comments_row.csv"
+    b.write_text("Gate voltage,Drain current\nV,µA\ndevice A,after anneal\n-2,0.1\n-1,0.5\n0,2\n1,8\n",
+                 encoding="utf-8")
+    assert list(read_table(b).columns) == ["Gate voltage (V)", "Drain current (µA)"]
+    c = tmp_path / "units.xlsx"
+    pd.DataFrame([["Time", "Current"], ["s", "nA"], ["", ""], [0, 1], [1, 2], [2, 3]]).to_excel(
+        c, index=False, header=False)
+    assert list(read_table(c).columns) == ["Time (s)", "Current (nA)"]

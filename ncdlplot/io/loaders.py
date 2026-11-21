@@ -86,11 +86,21 @@ def read_text_table(path: str | Path) -> pd.DataFrame:
         header, rows, start, nrows = [c.strip() for c in rows[0]], rows[1:], start + 1, nrows - 1
     if not labelled and ncol >= 2 and all(r and r[0].strip() and not _is_num(r[0]) for r in rows):
         labelled = True       # mostly numbers, but the first column is names (MNIST, Fashion-MNIST ...)
+    n_head = 1
     if header is None and start > 0:
         h = _split(lines[start - 1], delim)
         if len(h) == ncol and not all(_is_num(c) for c in h):
             header = [c.strip() for c in h]
-    preamble = lines[: start - (1 if header else 0)]
+            above = []                         # Origin-style rows: Long Name / Units / Comments
+            for back in (2, 3):
+                if start - back < 0 or not lines[start - back].strip():
+                    break
+                r = _split(lines[start - back], delim)
+                if len(r) != ncol or all(_is_num(c) for c in r if c.strip()):
+                    break
+                above.append([c.strip() for c in r])
+            header, n_head = merge_header_rows([header] + above)
+    preamble = lines[: start - (n_head if header else 0)]
     if header is None:
         header = [f"col{i + 1}" for i in range(ncol)]
     data = [[(c.strip() if labelled and i == 0 else
@@ -101,6 +111,29 @@ def read_text_table(path: str | Path) -> pd.DataFrame:
     df.attrs["preamble"] = preamble
     df.attrs["source"] = str(path)
     return df
+
+
+def _is_unit_cell(c: str) -> bool:
+    from .units import normalize_unit, unit_base
+    c = c.strip().strip("()[]")
+    if not c:
+        return True
+    u = normalize_unit(c)
+    return len(c) <= 7 and (unit_base(u)[1] != u or u in ("V", "A", "s", "Hz", "Ω", "F", "S", "W", "%", "a.u.",
+                                                          "cm^{-1}", "eV", "nm", "°C", "K", "C", "m"))
+
+
+def merge_header_rows(rows: list[list[str]]) -> tuple[list[str], int]:
+    """rows[0] = line right above the numbers, rows[1] the one above it, ... Finds a units row and the
+    names row above it: 'Vg' over 'V' -> 'Vg (V)'. Returns the header and how many lines it used."""
+    def is_units(r):
+        return any(c.strip() for c in r) and all(_is_unit_cell(c) for c in r)
+    for i, r in enumerate(rows[:2]):           # units directly above the numbers, or above a comments row
+        if is_units(r) and i + 1 < len(rows):
+            names = rows[i + 1]
+            out = [f"{n} ({u.strip().strip('()[]')})" if u.strip() and n else (n or u) for n, u in zip(names, r)]
+            return out, i + 2
+    return rows[0], 1
 
 
 def _is_labelled_row(r: list[str]) -> bool:
@@ -168,12 +201,18 @@ def read_excel_table(path: str | Path, sheet=None) -> pd.DataFrame:
         if len(filled) >= 2 and data[filled[0]].dropna().map(lambda v: isinstance(v, str)).all():
             label_col = filled[0]
     header = [str(c) for c in raw.iloc[start - 1]] if start > 0 else [f"col{i + 1}" for i in range(raw.shape[1])]
+    n_head = 1
+    if start > 1:                              # Origin-style Long Name / Units / Comments rows
+        def cells(i):
+            return ["" if pd.isna(v) else str(v).strip() for v in raw.iloc[i]]
+        rows = [cells(start - 1)] + [cells(start - b) for b in (2, 3) if start - b >= 0]
+        header, n_head = merge_header_rows(rows)
     df = raw.iloc[start:].apply(pd.to_numeric, errors="coerce")
     if label_col is not None:
         df[label_col] = raw.iloc[start:][label_col].map(lambda v: str(v).strip() if pd.notna(v) else np.nan)
     df.columns = _dedupe(header)
     df = df.loc[:, df.notna().any()].reset_index(drop=True)
-    df.attrs["preamble"] = [" ".join(str(v) for v in raw.iloc[i] if pd.notna(v)) for i in range(max(start - 1, 0))]
+    df.attrs["preamble"] = [" ".join(str(v) for v in raw.iloc[i] if pd.notna(v)) for i in range(max(start - n_head, 0))]
     df.attrs["source"] = f"{path}#{sheet}"
     df.attrs["sheet"] = sheet
     df.attrs["sheets"] = list(xl.sheet_names)
