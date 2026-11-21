@@ -28,7 +28,7 @@ its budget is used, then schedules the next wake-up. Talk to the PI in Korean; c
 - Keep the plan doc (https://claude.ai/artifact/KvHi2HpmMXguwE4CPRWSBf) in step when scope or decisions change.
 - First wake-up after 07:00 KST: `reports/YYYY-MM-DD.md` (changes, before/after gallery, scores,
   blocked items, up to 5 PI questions, pending proposals) + push notification.
-- Schedule the next wake-up with `send_later` (about 60 min) unless the PI said stop.
+- Schedule the next wake-up with `send_later` (about 10 min; longer if usage limits interrupt) unless the PI said stop.
 
 ## Never
 - Change STYLE_RULES defaults or other default style values -> `loop/PROPOSALS.md` with before/after figures.
