@@ -148,6 +148,10 @@ def test_heatmap_in_gui_and_back_to_lines(app):
     w = MainWindow()
     w.load_file(str(SYN / "confusion_matrix.csv"))
     assert w.session.spec.heatmap is not None and w.plots.rowCount() == 0
+    assert w.norm_box.isVisibleTo(w) and not w.stack_box.isVisibleTo(w)
+    w.norm_box.setCurrentIndex(w.norm_box.findData("row"))
+    w.refresh()
+    assert w.session.spec.heatmap.normalize == "row" and "." in w.session.result.ax.texts[0].get_text()
     w.session.set_role("0", "y")
     w.session.render()
     assert w.session.spec.heatmap is None

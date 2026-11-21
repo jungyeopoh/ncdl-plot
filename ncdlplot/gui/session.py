@@ -48,6 +48,7 @@ class Session:
         self.series_style: dict[str, dict] = {}
         self.heatmap = False
         self.stack: bool | None = None       # B-013: None = automatic (spectra stacked), True / False forced
+        self.heatmap_norm = "none"           # B-019: none | row | all
         self.legend: dict = {}               # visible, loc, frame
         self.kind: str | None = None          # None = automatic (applies to all series)
         self.size = Size()
@@ -69,6 +70,7 @@ class Session:
                 self.roles[c.name] = "yerr"
         self.heatmap = is_matrix(self.df)      # B-019: confusion-matrix tables open as a heatmap
         self.stack = None
+        self.heatmap_norm = "none"
         self.quantities = {}
         self.axis = {"x": {}, "y": {}, "y2": {}}
         self.series_style = {}
@@ -150,7 +152,7 @@ class Session:
 
     # ------------------------------------------------------------ undo / redo (B-025)
     STATE = ("roles", "quantities", "axis", "series_style", "legend", "kind", "size", "frame", "preset", "fixed",
-             "heatmap", "stack")
+             "heatmap", "stack", "heatmap_norm")
 
     def snapshot(self) -> dict:
         return {k: copy.deepcopy(getattr(self, k)) for k in self.STATE} | {"formulas": dict(self.formulas)}
@@ -366,6 +368,8 @@ class Session:
             return self.spec
         if getattr(self, "heatmap", False):
             spec = auto_spec(self.path, self.sheet, size=self.size)
+            if spec.heatmap is not None and self.heatmap_norm != "none":
+                spec.heatmap = spec.heatmap.model_copy(update={"normalize": self.heatmap_norm})
             for which in ("x", "y"):
                 upd = {k: v for k, v in self.axis[which].items() if k == "title"}
                 if upd:

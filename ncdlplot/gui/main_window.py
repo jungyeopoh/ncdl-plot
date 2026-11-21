@@ -586,10 +586,14 @@ class MainWindow(QMainWindow):
         self.leg_loc = _combo([(x, x) for x in LEGEND_LOCS])
         self.leg_frame = QCheckBox("frame")
         self.leg_frame.setChecked(True)
+        self.norm_box = _combo([("cells: counts", "none"), ("cells: row %", "row"), ("cells: % of all", "all")])
+        self.norm_box.setToolTip("heatmap numbers: as in the file, % of each row (true class), or % of the total")
+        self.norm_box.currentIndexChanged.connect(self.on_norm)
+        self.norm_box.setVisible(False)
         self.stack_box = QCheckBox("stack curves")
         self.stack_box.setToolTip("offset each curve above the previous one (spectra); y numbers hidden")
         self.stack_box.toggled.connect(self.on_stack)
-        for w in (self.leg_show, self.leg_loc, self.leg_frame, self.stack_box):
+        for w in (self.leg_show, self.leg_loc, self.leg_frame, self.stack_box, self.norm_box):
             leg.addWidget(w)
         leg.addStretch()
         pb.addLayout(leg)
@@ -943,6 +947,13 @@ class MainWindow(QMainWindow):
             (self.session.spec.y.scale if self.session.spec else "linear")
         sc.setCurrentIndex(sc.findData("linear" if cur == "log" else "log"))
 
+    def on_norm(self, *_):
+        if self._building:
+            return
+        self.push_undo()
+        self.session.heatmap_norm = self.norm_box.currentData()
+        self.timer.start()
+
     def on_stack(self, on):
         if self._building:
             return
@@ -1003,6 +1014,12 @@ class MainWindow(QMainWindow):
             self.populate_plots()
         self._building = True
         self.stack_box.setChecked(any(s.y_offset for s in spec.series))
+        hm = spec.heatmap is not None
+        self.norm_box.setVisible(hm)
+        for w in (self.leg_show, self.leg_loc, self.leg_frame, self.stack_box):
+            w.setVisible(not hm)
+        if hm:
+            self.norm_box.setCurrentIndex(self.norm_box.findData(spec.heatmap.normalize))
         self._building = False
         problems = [w for w in res.warnings if "Arial" not in w] + [f"overlap: {o}" for o in res.overlaps]
         for p in problems:
