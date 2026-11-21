@@ -103,3 +103,11 @@ def test_latest_run_choice():
     assert df.attrs["sheets"][:2] == ["All runs", "Latest run"]
     full = read_table(SYN / "keithley_transfer_like.xls", "All runs")
     assert "Run" in full.columns
+
+
+def test_settings_lines_for_file_info():
+    lines = read_table(SYN / "keithley_transfer_like.xls").attrs["info"]
+    assert lines[0].startswith("Test Tranfer#1@1") and lines[1] == "2 run(s): Data, Append1"
+    assert any(x.startswith("Gate (SMU2, GateV): Voltage Sweep") for x in lines)
+    pmu = read_table(SYN / "keithley_pulse_read_like.xls").attrs["info"]
+    assert any("amplitude 0.1 V" in x for x in pmu)

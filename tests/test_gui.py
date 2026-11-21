@@ -235,3 +235,12 @@ def test_keithley_run_picker(app):
     assert len(w.session.spec.series) == 1 and w.session.spec.data["d"].sheet == "Latest run"
     assert w.sheet_combo.currentText() == "Latest run"
     w.close()
+
+
+def test_file_info_tab_shows_keithley_settings(app):
+    from ncdlplot.gui.main_window import MainWindow
+    w = MainWindow()
+    w.load_file(str(SYN / "keithley_transfer_like.xls"))
+    text = w.info_view.toPlainText()
+    assert text.startswith("Keithley 4200A-SCS") and "Voltage Sweep" in text
+    w.close()

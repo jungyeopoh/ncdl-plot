@@ -28,6 +28,8 @@
 - Benchmark gallery uses synthetic files only (samples/private is skipped). Dependency: xlrd (.xls).
 - Keithley run picker (B-029): the sheet box shows All runs / Latest run / Data / Append1 ... instead of the raw
   sheets (Calc and Settings hold no data); the choice is saved in the figure .json.
+- File info tab (B-031): instrument settings / header lines of the loaded file; for Keithley the test name, runs,
+  pulse timing and one line per terminal (forcing, start -> stop, step, compliance, dual sweep).
 - F-008 part 1: `tools/origin_figs.py` measures the PI's Origin graphs inside PPT figure sets from their EMF/WMF
   previews (page, frame position/size, tick label/title/legend pt, tick length/direction). Survey of 573 graphs in
   docs/F008_origin_survey.md. New presets: "Origin PI standard" (page 108.91 x 83.36 mm, frame 74.11 x 59.65 mm at

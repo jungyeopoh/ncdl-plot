@@ -30,3 +30,4 @@
 | 2026-11-22 08:29 | 21 | B-010 names at the curves | committed | 98 tests, bench 26/26 | free-spot search above/below each curve; B-024 dropped per PI |
 | 2026-11-22 08:31 | 22 | B-021 instrument names confidence | committed | 101 tests | GateV/DrainI/Vg/Id 40-60 % -> 90-100 % |
 | 2026-11-22 08:32 | 23 | docs: Korean manual (new plot types, paste, batch), shortcuts help, CHANGELOG | committed | 101 tests | - |
+| 2026-11-22 08:45 | CAU-4 | B-031 Keithley settings in a File info tab | committed | 101 tests, bench 26/26 | checked on 3 real files (FET, PMU, current sweep); screenshot of the tab |

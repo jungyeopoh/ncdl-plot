@@ -19,7 +19,7 @@ from PySide6.QtGui import QAction, QColor, QDesktopServices, QImage, QKeySequenc
 from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
                                QMenu, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton,
                                QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
-                               QListWidget, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSpinBox, QSplitter,
+                               QListWidget, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QSplitter,
                                QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
 from .. import __version__
@@ -637,6 +637,9 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.messages, "Checks")
         self.data_view = QTableWidget()
         self.tabs.addTab(self.data_view, "Data")
+        self.info_view = QPlainTextEdit()          # B-031: instrument settings / file header lines
+        self.info_view.setReadOnly(True)
+        self.tabs.addTab(self.info_view, "File info")
         rv.addWidget(self.tabs, 2)
 
         self.preset_panel = PresetPanel()
@@ -799,6 +802,9 @@ class MainWindow(QMainWindow):
 
     def populate_data(self):
         df = self.session.df
+        info = [f"{df.attrs.get('instrument')}"] if df.attrs.get("instrument") else []
+        info += list(df.attrs.get("info") or df.attrs.get("preamble") or [])
+        self.info_view.setPlainText("\n".join(str(x) for x in info) or "(no header lines in this file)")
         n = min(len(df), 200)
         self.data_view.setColumnCount(len(df.columns))
         self.data_view.setRowCount(n)

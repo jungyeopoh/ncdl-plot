@@ -49,6 +49,6 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-028 | P2 | Left panel fits 1080p without scrolling (legend row now just below the fold) | screenshot at 1920x1080 | done (home): no scrolling at 1920x1010; long preset names elided with tooltip; Role column wider |
 | B-029 | P1 | GUI: run picker for Keithley files (all runs / one Append or Cycle sheet; first/last N) | pick Run 3 only, preview updates | done (CAU-3): sheet box lists All runs / Latest run / each run; choice saved in the spec |
 | B-030 | P1 | Recipes from Keithley tests: endurance (HRS/LRS vs cycle from alternating reads), pulse read (I vs pulse number, sign) | gallery figure from synthetic look-alike | todo |
-| B-031 | P2 | Keithley Settings in the figure notes (compliance, sweep step, drain bias) for the Data tab | shown in Data tab | todo |
+| B-031 | P2 | Keithley Settings in the figure notes (compliance, sweep step, drain bias) for the Data tab | shown in Data tab | done (CAU-4): File info tab: test, runs, pulse timing, one line per terminal (sweep, step, compliance) |
 | B-032 | P1 | Generic Excel: data sheet chosen automatically (Settings/Calc skipped), sheet selector in the GUI (Keithley files keep going through the Keithley adapter) | multisheet_like.xlsx -> Run1 | done (home cycle 11) |
 | B-033 | P2 | Units: a prefixed header unit (ms, µA, kΩ) is kept as written unless the values are extreme; SI base units still get the best prefix | ppf.csv -> "Pulse Interval (ms)" | done (home) |

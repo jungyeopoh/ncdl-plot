@@ -274,6 +274,45 @@ def _classify(kf: KeithleyFile) -> None:
     kf.default_y = ys
 
 
+def settings_lines(kf: KeithleyFile) -> list[str]:
+    """Readable test setup for the GUI's File info tab (B-031): test, then one line per active terminal."""
+    s = kf.settings
+    head = f"Test {kf.test_name}"
+    extra = [s[k] for k in ("Mode", "Pulse Mode") if s.get(k)]
+    if extra:
+        head += f" ({', '.join(extra)})"
+    if s.get("Last Executed"):
+        head += f", last run {s['Last Executed']}"
+    lines = [head, f"{len(kf.runs)} run(s): " + ", ".join(n for n, _ in kf.runs[:12]) + (" ..." if len(kf.runs) > 12 else "")]
+    timing = [f"{k.lower()} {s[k]} s" for k in ("Period", "Pulse Width", "Rise Time", "Fall Time") if s.get(k)]
+    if timing:
+        lines.append("Pulse timing: " + ", ".join(timing))
+
+    def val(t, k, unit=""):
+        v = t.get(k, "")
+        return "" if v in ("", "N/A") else f"{v}{unit}"
+
+    for t in kf.terminals:
+        f = t.get("Forcing Function", "")
+        if not f or f == "Common":
+            continue
+        who = t.get("terminal", "")
+        ids = [x for x in (t.get("Instrument"), t.get("Name")) if x and x != "N/A"]
+        unit = " A" if f.lower().startswith("current") else " V"
+        parts = [f]
+        if "Amplitude" in t:
+            parts.append(f"base {val(t, 'Base', ' V')}, amplitude {val(t, 'Amplitude', ' V')}")
+        else:
+            a, b, st = val(t, "Start/Level", unit), val(t, "Stop", unit), val(t, "Step", unit)
+            parts.append(f"{a} -> {b}, step {st}" if b else a)
+        if val(t, "Compliance"):
+            parts.append(f"compliance {t['Compliance']}{' V' if unit == ' A' else ' A'}")
+        if t.get("Dual Sweep Mode") == "Enabled":
+            parts.append("dual sweep")
+        lines.append(f"{who} ({', '.join(ids)}): " + ", ".join(p for p in parts if p.strip(", ")))
+    return lines
+
+
 def to_frame(kf: KeithleyFile, sheet: str | None = None) -> pd.DataFrame:
     """One table for the detector/renderer. `sheet` picks one run ("Data", "Append2", "Latest run");
     None or "All runs" = all runs.
@@ -310,6 +349,7 @@ def to_frame(kf: KeithleyFile, sheet: str | None = None) -> pd.DataFrame:
         "default_x": kf.default_x,
         "default_y": [c for c in kf.default_y if c in df.columns],
         "instrument": "Keithley 4200A-SCS",
+        "info": settings_lines(kf),
         "runs": [n for n, _ in kf.runs],
         # B-029: the GUI sheet box lists run choices, not the raw sheets (Calc / Settings hold no data)
         "sheets": [ALL_RUNS, LATEST_RUN] + [n for n, _ in kf.runs] if len(kf.runs) > 1 else [],
