@@ -36,7 +36,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-015 | P1 | CDF / histogram for device-to-device variation | cdf_variation gallery | done (home): plot type CDF or Histogram per curve; X takes the Y quantity, Y = cumulative probability (0-100 %) or count; log bins on log X |
 | B-016 | P0 | Instrument adapters: Keithley 4200A-SCS, lab SMU script output, Keysight B1500 | real sample files load with no column editing | done (cycle 8): Keithley 4200 xls/xlsx, 280/280 PI files; SMU script / B1500 wait for samples |
 | B-017 | P1 | Windows executable (PyInstaller) + user manual (PPT 100% check) | runs on a PC without Python | in progress: GitHub Actions Windows build + run_ncdlplot.bat + docs/manual_ko.md |
-| B-018 | P2 | Batch export: one template, many data files | 3 files -> 3 figures same frame | todo |
+| B-018 | P2 | Batch export: one template, many data files | 3 files -> 3 figures same frame | done (home): File > Batch export with current settings (Ctrl+B), `ncdlplot batch files --preset`; bad files reported, rest written |
 | B-019 | P2 | Heatmap (confusion matrix) | gallery figure | todo |
 | B-020 | P1 | Figure-by-figure audit of the 5 first-author papers -> recipe list | audit table in plan doc | needs-PI (PDFs) |
 | B-021 | P2 | Higher detection confidence for known instrument column names (GateV, DrainI: shown as 40-60%) | Keithley names >= 90% | todo |

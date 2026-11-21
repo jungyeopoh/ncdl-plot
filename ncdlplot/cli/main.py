@@ -64,6 +64,17 @@ def cmd_inspect(a) -> int:
     return 0
 
 
+def cmd_batch(a) -> int:
+    """B-018: ncdlplot batch *.xls --preset "Transfer (log)" -o figs"""
+    from ..batch import batch_export, find_preset, summary
+    recipe = find_preset(a.preset) if a.preset else None
+    files = [f for pat in a.data for f in (sorted(Path().glob(pat)) if any(c in pat for c in "*?[") else [pat])]
+    items = batch_export(files, recipe, a.out or "out", formats=a.formats.split(",") if a.formats else ("svg", "png"),
+                         sheet=a.sheet)
+    print(summary(items))
+    return 0 if all(not i.error for i in items) else 1
+
+
 def cmd_gui(a) -> int:
     from ..gui.main_window import main as gui_main
     return gui_main(["ncdlplot"] + ([a.data] if a.data else []))
@@ -103,6 +114,13 @@ def main(argv=None) -> int:
     i.add_argument("data")
     i.add_argument("--sheet")
     i.set_defaults(fn=cmd_inspect)
+    b = sub.add_parser("batch", help="many data files, one preset -> figures with the same frame")
+    b.add_argument("data", nargs="+", help="files or patterns, e.g. data/*.xls")
+    b.add_argument("--preset", help="preset name or .json (default: automatic)")
+    b.add_argument("-o", "--out")
+    b.add_argument("--formats", help="e.g. svg,png (default svg,png)")
+    b.add_argument("--sheet")
+    b.set_defaults(fn=cmd_batch)
     g = sub.add_parser("gui", help="open the window (optionally with a data file)")
     g.add_argument("data", nargs="?")
     g.set_defaults(fn=cmd_gui)

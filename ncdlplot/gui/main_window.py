@@ -481,6 +481,12 @@ class MainWindow(QMainWindow):
             a.triggered.connect(fn)
             f.addAction(a)
             self.addAction(a)
+        b = QAction("Batch export with current settings...", self)
+        b.setShortcut(QKeySequence("Ctrl+B"))
+        b.setToolTip("many data files -> same frame, fonts, axes and plot styles (columns matched by quantity)")
+        b.triggered.connect(self.batch_dialog)
+        f.addAction(b)
+        self.addAction(b)
         f.addSeparator()
         q = QAction("Quit", self)
         q.setShortcut(QKeySequence.Quit)
@@ -998,6 +1004,33 @@ class MainWindow(QMainWindow):
         if p:
             self.save_base = Path(p).with_suffix("")
             self.save_figure()
+
+    def batch_dialog(self):
+        """B-018: pick files and a folder; each file is drawn with the current settings."""
+        start = str(self.session.path.parent) if self.session.path else ""
+        files, _ = QFileDialog.getOpenFileNames(self, "Data files for batch export", start,
+                                                "Data (*.csv *.txt *.dat *.tsv *.xls *.xlsx *.xlsm);;All (*)")
+        if not files:
+            return
+        out = QFileDialog.getExistingDirectory(self, "Folder for the figures", str(Path(files[0]).parent))
+        if out:
+            self.run_batch(files, out)
+
+    def run_batch(self, files, out_dir, formats=("svg", "pdf", "png")):
+        from ..batch import batch_export, summary
+        recipe = self.session.preset_from_current("current settings") if self.session.path else self.session.preset
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            items = batch_export(files, recipe, out_dir, formats)
+        finally:
+            QApplication.restoreOverrideCursor()
+        text = summary(items)
+        self.messages.clear()
+        for line in text.splitlines():
+            self.messages.addItem(line)
+        self.tabs.setCurrentIndex(0)
+        self.statusBar().showMessage(f"batch: {text.splitlines()[0]} -> {out_dir}", 8000)
+        return items
 
     # ------------------------------------------------------------ undo / redo / re-open
     def push_undo(self):

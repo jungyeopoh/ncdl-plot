@@ -21,3 +21,4 @@
 | 2026-11-22 08:15 | CAU-2 | F-008 part 1: Origin survey + template presets | committed | 70 tests, bench 19/19 | 502/573 graphs measured; standard page 108.9x83.4, frame 74.1x59.65 @19.4/9.6, 11/14 pt; replica vs preset checked side by side; P-6/P-7 for PI |
 | 2026-11-22 08:15 | 14 | B-014 fits | committed | 83 tests, bench 23/23 | PPF double-exp recovers τ within 5% on noisy synthetic data; GUI Fit column; table columns sized to their widgets |
 | 2026-11-22 08:18 | 15 | B-015 CDF / histogram | committed | 88 tests, bench 24/24 | V_{SET}/V_{RESET} distributions from a cycle table; V_{RESET} symbol fixed (5-letter subscripts) |
+| 2026-11-22 08:19 | 16 | B-018 batch export | committed | 91 tests, bench 24/24 | GUI Ctrl+B uses the window's current settings as the recipe; CLI 'batch'; same frame checked from the SVGs |
