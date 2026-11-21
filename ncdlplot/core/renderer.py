@@ -14,6 +14,7 @@ from matplotlib.legend import Legend as MplLegend
 from matplotlib.lines import Line2D
 from matplotlib.ticker import FixedFormatter, FixedLocator, NullFormatter
 
+from ..io.formulas import apply_formulas
 from ..io.loaders import read_table
 from . import layout, theme
 from . import ticks as T
@@ -48,9 +49,9 @@ def load_tables(spec: FigureSpec, base_dir: str | Path = ".") -> dict[str, pd.Da
         p = Path(src.path)
         if not p.is_absolute():
             p = Path(base_dir) / p
-        ck = (str(p.resolve()), p.stat().st_mtime_ns, str(src.sheet))
+        ck = (str(p.resolve()), p.stat().st_mtime_ns, str(src.sheet), tuple(src.formulas.items()))
         if ck not in _cache:
-            _cache[ck] = read_table(p, src.sheet)
+            _cache[ck] = apply_formulas(read_table(p, src.sheet), src.formulas)
         out[key] = _cache[ck]
     return out
 

@@ -14,6 +14,7 @@ from ..core.renderer import RenderResult, render
 from ..core.spec import Axis, FigureSpec, FrameStyle, Legend, Series, Size
 from ..export.save import save
 from ..io.detect import QUANTITIES, ColumnInfo, analyze, assign_roles, auto_spec
+from ..io.formulas import apply_formulas
 from ..io.loaders import read_table
 
 ROLES = ["x", "y", "y2", "group", "none"]
@@ -36,6 +37,7 @@ class Session:
         self.sheet = None
         self.df = None
         self.columns: list[ColumnInfo] = []
+        self.formulas: dict[str, str] = {}
         self.roles: dict[str, str] = {}
         self.quantities: dict[str, str] = {}
         self.axis: dict[str, dict] = {"x": {}, "y": {}, "y2": {}}
@@ -50,6 +52,7 @@ class Session:
     # ------------------------------------------------------------ data
     def load(self, path, sheet=None) -> None:
         self.path, self.sheet = Path(path), sheet
+        self.formulas = {}
         self.df = read_table(self.path, sheet)
         self.columns = assign_roles(analyze(self.df))
         self.roles = {c.name: (c.role if c.role in ROLES else "none") for c in self.columns}
@@ -59,6 +62,18 @@ class Session:
         self.legend = {}
         self.kind = None
         self.spec = None
+
+    def set_formulas(self, formulas: dict[str, str]) -> None:
+        """F-013: replace the formula columns; new ones start unused, removed ones lose their role."""
+        raw = read_table(self.path, self.sheet)
+        df = apply_formulas(raw, formulas)          # raises ValueError with a readable message
+        self.formulas, self.df = dict(formulas), df
+        old_roles = dict(self.roles)
+        self.columns = analyze(df)
+        self.roles = {c.name: old_roles.get(c.name, "none") for c in self.columns}
+        for c in self.columns:
+            if c.name in formulas:
+                c.role = "formula"
 
     def quantity(self, col: str) -> str:
         return self.quantities.get(col) or next(c.quantity for c in self.columns if c.name == col)
@@ -162,7 +177,8 @@ class Session:
             return None if sc is None else sc == "log"
 
         spec = auto_spec(self.path, self.sheet, x=x, y=ys, group=group, xlog=log_of("x"), ylog=log_of("y"),
-                         quantities=self.quantities or None, size=self.size, y2=y2, y2log=log_of("y2"))
+                         quantities=self.quantities or None, size=self.size, y2=y2, y2log=log_of("y2"),
+                         formulas=self.formulas or None)
         series = []
         for s in spec.series:
             upd = {"kind": self.kind} if self.kind else {}

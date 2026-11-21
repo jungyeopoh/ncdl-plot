@@ -16,7 +16,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | F-010 | P0 | Notation shown rendered in the GUI: plot names (sub/superscript, Greek), title previews, insert buttons x_ x^ and Greek | Plots table shows V<sub>G</sub>; titles preview | todo |
 | F-011 | P0 | Absolute value on/off per axis (|y|, also |x|) in the axes grid | toggle changes all series on that axis | done: Axis.absolute (auto / on / off) in axes grid for X, Y, Y right |
 | F-012 | P0 | Quantity is free text (editable list + custom), not a fixed set | custom quantity accepted, one axis per quantity | done: editable quantity combo; unknown names kept as custom quantities |
-| F-013 | P0 | Formula columns (Origin "Set column values"): new column from an expression of other columns (V/I, abs, log10, gradient) saved in the spec | derived column plots and re-renders from json | todo |
+| F-013 | P0 | Formula columns (Origin "Set column values"): new column from an expression of other columns (V/I, abs, log10, gradient) saved in the spec | derived column plots and re-renders from json | done: io/formulas.py; DataSource.formulas; GUI 'f(x) Formula columns...' (name = expr per line) |
 | F-014 | P0 | Preset library: left-most panel listing named presets (built-in + user folder); pick a preset, drop a file, figure appears; save as / update presets | Transfer preset + Keithley-like file -> finished figure in one step | todo |
 | F-015 | P1 | Presets from the PI's raw data + target figure: Claude builds them in chat from the PPT figure sets (program itself stays AI-free) | presets folder filled from figure sets | needs-PI (files) |
 | B-001 | P0 | Spec, theme (rules v0.1), renderer, layout, export, CLI | R7a c-f reproduced from specs only | done |

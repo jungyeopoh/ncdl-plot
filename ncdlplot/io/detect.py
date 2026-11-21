@@ -16,6 +16,7 @@ import pandas as pd
 
 from ..core import theme
 from ..core.spec import Axis, Condition, DataSource, FigureSpec, Legend, Series, Size
+from .formulas import apply_formulas
 from .loaders import read_table, sha256
 from .units import best_prefix, split_header, unit_base
 
@@ -251,9 +252,10 @@ def _colors(n: int, ordered: bool) -> tuple[list[str], list[str]]:
 def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] | None = None,
               group: str | None = None, xlog: bool | None = None, ylog: bool | None = None,
               quantities: dict[str, str] | None = None, size: Size | None = None,
-              y2: list[str] | None = None, y2log: bool | None = None) -> FigureSpec:
+              y2: list[str] | None = None, y2log: bool | None = None,
+              formulas: dict[str, str] | None = None) -> FigureSpec:
     path = Path(path)
-    df = read_table(path, sheet)
+    df = apply_formulas(read_table(path, sheet), formulas)
     cols = analyze(df)
     for c in cols:  # user corrections from the column panel
         if quantities and c.name in quantities:
@@ -368,7 +370,8 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
               reverse=xc.quantity == "energy")
     ya = Axis(title=title(ycs[0], yunit, multi=len(ycs) > 1 and gc is None), scale="log" if ylog else "linear",
               tick_labels=not (yq == "intensity" and ycs[0].unit in ("", "a.u.")))
-    spec = FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path))},
+    spec = FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path),
+                                                          formulas=dict(formulas or {}))},
                       series=series, x=xa, y=ya, y2=y2a, legends=[Legend()] if legend_needed else [],
                       size=size or Size(), notes=notes)
     return spec

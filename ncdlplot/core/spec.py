@@ -28,6 +28,7 @@ class DataSource(Strict):
     path: str
     sheet: Optional[Union[str, int]] = None
     sha256: Optional[str] = None
+    formulas: dict[str, str] = {}   # F-013: computed columns, applied in order after loading
 
 
 class Condition(Strict):

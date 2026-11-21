@@ -351,10 +351,14 @@ class MainWindow(QMainWindow):
         cols_box = QGroupBox("Data columns")
         cb = QVBoxLayout(cols_box)
         top = QHBoxLayout()
+        self.formula_btn = QPushButton("ƒ(x) Formula columns...")
+        self.formula_btn.setToolTip("New columns from other columns, e.g.  gm = grad(Id, Vg)   R = Vd/Id")
+        self.formula_btn.clicked.connect(self.edit_formulas)
         self.swap_btn = QPushButton("X ↔ Y")
         self.swap_btn.clicked.connect(self.swap_xy)
         top.addWidget(QLabel("What each column is and how it is used"))
         top.addStretch()
+        top.addWidget(self.formula_btn)
         top.addWidget(self.swap_btn)
         cb.addLayout(top)
         self.table = QTableWidget(0, 4)
@@ -502,8 +506,9 @@ class MainWindow(QMainWindow):
             r = _combo([(ROLE_LABELS[k], k) for k in ROLES], self.session.roles.get(c.name, "none"))
             r.currentIndexChanged.connect(lambda _=0, col=c.name, w=r: self.on_role(col, w.currentData()))
             self.table.setCellWidget(i, 2, r)
-            why = "constant" if c.role == "constant" else ("0/1 flag" if c.role == "flag" else
-                                                          f"{c.confidence * 100:.0f}%")
+            why = ("ƒ formula" if c.name in self.session.formulas else
+                   "constant" if c.role == "constant" else "0/1 flag" if c.role == "flag" else
+                   f"{c.confidence * 100:.0f}%")
             g = QTableWidgetItem(why)
             g.setFlags(g.flags() & ~Qt.ItemIsEditable)
             self.table.setItem(i, 3, g)
@@ -536,6 +541,31 @@ class MainWindow(QMainWindow):
         self.session.swap_xy()
         self.sync_roles()
         self.axes.clear()
+        self.refresh(structure=True)
+
+    def edit_formulas(self):
+        from ..io.formulas import identifiers
+        if self.session.path is None:
+            return
+        names = ", ".join(sorted({i for c in self.session.columns if c.name not in self.session.formulas
+                                  for i in identifiers(c.name)[:1]}))
+        text = "\n".join(f"{k} = {v}" for k, v in self.session.formulas.items())
+        help_ = ("One per line:  name = expression\n"
+                 f"Columns: {names}\n"
+                 "Functions: abs sqrt log log10 exp grad(y, x) diff mean min max where\n"
+                 "e.g.  gm = grad(Id, Vg)     Id_uA = Id*1e6     R = Vd/Id")
+        while True:
+            text, ok = QInputDialog.getMultiLineText(self, "Formula columns", help_, text)
+            if not ok:
+                return
+            try:
+                from ..io.formulas import parse_lines
+                self.session.set_formulas(parse_lines(text))
+                break
+            except Exception as e:  # show the error and let the user fix the text
+                QMessageBox.warning(self, "Formula error", str(e))
+        self.populate_columns()
+        self.populate_data()
         self.refresh(structure=True)
 
     def populate_data(self):
