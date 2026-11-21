@@ -72,3 +72,19 @@ def test_constant_and_flag_columns_ignored():
     assert roles["DrainV"] == "constant"
     cols = assign_roles(analyze(read_table(R7A / "R7a_c_IV_model.csv")))
     assert {c.name: c.role for c in cols}["VDS_extrapolated"] == "flag"
+
+
+def _arrows(res):
+    return [t for t in res.ax.texts if t.arrow_patch is not None] if res else []
+
+
+def test_sweep_arrows_on_round_trips():
+    from ncdlplot.core.renderer import sweep_branches
+    import numpy as np
+    assert len(sweep_branches(np.array([0, 1, 2, 3, 2, 1, 0, -1, -2, -3, -2, -1, 0.0]))) == 4
+    t = render(auto_spec(SYN / "transfer_keithley_like.csv"), ROOT)
+    assert len([a for a in t.ax.texts if getattr(a, "arrow_patch", None) is not None]) == 2   # I_D only
+    m = render(auto_spec(SYN / "memristor_iv.txt"), ROOT)
+    assert len([a for a in m.ax.texts if getattr(a, "arrow_patch", None) is not None]) == 4
+    o = render(auto_spec(SYN / "output_long.csv"), ROOT)
+    assert not [a for a in o.ax.texts if getattr(a, "arrow_patch", None) is not None]

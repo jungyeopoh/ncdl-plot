@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0.dev3 (2026-11-22, nightly)
+- Sweep-direction arrowheads on round-trip sweeps (transfer hysteresis, memristor I-V legs 0->+V->0->-V->0).
+- Auto y range leaves headroom when a curve reaches the range end (zero baseline kept); edge symbols drawn whole.
+
 ## 0.1.0.dev2 (2026-11-22, nightly)
 - GUI v0 (`ncdlplot gui [file]`): drag-drop file, column panel (quantity and role dropdowns, X<->Y swap), axis boxes
   (title, range, step, log, reverse; empty = automatic), size (frame mm, base pt), Fit/100% zoom, export svg+pdf+png+json.

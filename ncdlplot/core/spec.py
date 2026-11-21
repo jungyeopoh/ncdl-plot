@@ -66,6 +66,7 @@ class Series(Strict):
     abs_y: bool = False
     z: Optional[float] = None
     visible: bool = True
+    arrows: Literal["none", "auto"] = "none"   # sweep-direction arrowheads on round-trip sweeps (B-006)
 
 
 class Axis(Strict):

@@ -298,7 +298,9 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
                 where = []
             series.append(Series(data="d", x=xc.name, y=c.name, label=label if n_series > 1 else None,
                                  kind=kind, color=colors[i], marker=markers[i], where=where, marker_size=msize,
-                                 x_factor=xf, y_factor=yf, abs_y=bool(ylog)))
+                                 x_factor=xf, y_factor=yf, abs_y=bool(ylog),
+                                 arrows="auto" if (xc.features.get("round_trip") and kind == "line"
+                                                   and c is ycs[0]) else "none"))
             i += 1
 
     def title(c, unit, multi=False):

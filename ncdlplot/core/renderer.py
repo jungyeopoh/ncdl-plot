@@ -157,6 +157,77 @@ def auto_entries(spec: FigureSpec) -> list[LegendEntry]:
     return out
 
 
+# ---------------------------------------------------------------- sweep arrows
+def sweep_branches(x: np.ndarray) -> list[tuple[int, int]]:
+    """Index ranges [i0, i1] of monotonic runs of x (a round trip has 2 or more)."""
+    d = np.diff(x)
+    sgn = np.sign(d)
+    for i in range(1, len(sgn)):          # flat steps belong to the run before them
+        if sgn[i] == 0:
+            sgn[i] = sgn[i - 1]
+    out, start = [], 0
+    for i in range(1, len(sgn)):
+        if sgn[i] != 0 and sgn[i - 1] != 0 and sgn[i] != sgn[i - 1]:
+            out.append((start, i))
+            start = i
+    out.append((start, len(x) - 1))
+    # memristor-style sweeps start at 0 V: each leg 0 -> +V -> 0 -> -V -> 0 gets its own arrow
+    span = np.nanmax(np.abs(x)) if len(x) else 0
+    if span and abs(x[0]) <= 1e-6 * span:
+        legs = []
+        for a, b in out:
+            # cut where the leg passes through 0 V (on a point, or between two points)
+            cut = [i for i in range(a + 1, b) if abs(x[i]) <= 1e-6 * span or x[i] * x[i + 1] < 0]
+            prev = a
+            for i in cut:
+                legs.append((prev, i))
+                prev = i
+            legs.append((prev, b))
+        out = legs
+    return [(a, b) for a, b in out if b - a >= 3]
+
+
+def draw_sweep_arrows(ax, x, y, color, lw, k) -> int:
+    """Arrowheads on the line, 45 % of the way along each branch's x span (forward and backward
+    branches therefore never get their heads on top of each other)."""
+    branches = sweep_branches(x)
+    if len(branches) < 2:
+        return 0
+    n = 0
+    for a, b in branches:
+        xs, ys = x[a:b + 1], y[a:b + 1]
+        ok = np.isfinite(xs) & np.isfinite(ys)
+        if ax.get_yscale() == "log":
+            ok &= ys > 0
+        if ok.sum() < 4:
+            continue
+        xs, ys = xs[ok], ys[ok]
+        target = xs[0] + 0.45 * (xs[-1] - xs[0])
+        i = int(np.argmin(np.abs(xs - target)))
+        P = ax.transData.transform(np.column_stack([xs, ys]))
+        # direction = median of the small steps around the point: noise or a switching jump
+        # next to it cannot flip the arrow
+        step = max(4, len(P) // 12)
+        i0, i1 = max(i - step // 2, 0), min(i + step // 2 + 1, len(P) - 1)
+        seg = np.diff(P[i0:i1 + 1], axis=0)
+        seg = seg[np.hypot(seg[:, 0], seg[:, 1]) > 0]
+        if not len(seg):
+            continue
+        d = np.median(seg / np.hypot(seg[:, 0], seg[:, 1])[:, None], axis=0)
+        norm = np.hypot(*d)
+        if norm == 0:
+            continue
+        d /= norm
+        half = 5.5 * k * ax.figure.dpi / 72.0          # half arrow length, display px
+        inv = ax.transData.inverted()
+        p0, p1 = inv.transform(P[i] - d * half), inv.transform(P[i] + d * half)
+        ax.annotate("", xy=p1, xytext=p0, xycoords="data", zorder=4.5,
+                    arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.3", color=color, lw=lw,
+                                    shrinkA=0, shrinkB=0, mutation_scale=11 * k))
+        n += 1
+    return n
+
+
 # ---------------------------------------------------------------- axes
 def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positive_lo: float, warns: list,
                 headroom: bool = False):
@@ -318,6 +389,10 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
 
     # first layout pass: fixes the frame size so legend placement is measured at final size
     layout.apply_size(fig, ax, spec.size, res)
+    for s in spec.series:  # arrows need the final frame size (lengths are physical)
+        if s.visible and s.arrows == "auto" and s.kind != "scatter":
+            x, y, _ = series_xy(s, tables[s.data])
+            draw_sweep_arrows(ax, x, y, s.color, _sizes(s, k)[0], k)
     legends = []
     for L in spec.legends:
         if not L.visible:

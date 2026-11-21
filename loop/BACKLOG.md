@@ -9,7 +9,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-003 | P0 | Column detection v1 + `ncdlplot quick` | synthetic + R7a files get right X/Y/scale/titles | done |
 | B-004 | P0 | GUI v0 (PySide6): drag-drop file, column panel (quantity/role dropdowns, X<->Y swap), live preview, quick bar (log x/y, abs y, ranges), save figure + json | headless screenshot test; preview == export | todo |
 | B-005 | P1 | Right y-axis for a second quantity (pulse V vs t, Vth + on/off) | pulse_response shows V on right axis | todo |
-| B-006 | P1 | Sweep-direction arrows for round-trip sweeps (transfer, memristor I-V) | arrows auto on round_trip X | todo |
+| B-006 | P1 | Sweep-direction arrows for round-trip sweeps (transfer, memristor I-V) | arrows auto on round_trip X | done (cycle 5): arrowheads per leg (0 V-start sweeps split at 0 V), median direction so noise/jumps cannot flip them |
 | B-007 | P1 | Auto range: tight log decades (retention 1e2-1e7 now); data running along the frame line (pulse peaks, V_G = 3 V in transfer swap) | retention 1e2-1e7 -> 1e2/1e3..1e6/1e7 per data; pulse peaks clear | done (cycle 4): y headroom when a curve hits a nice end (not at 0); edge symbols drawn whole, outside ones dropped. Log ends stay at decades per R-AXIS-04/05 |
 | B-008 | P1 | Recipes as templates + recipe picker (transfer_dual_sweep, output_family, memristor_iv_cycles, pulse_response_family, ltp_ltd, retention_endurance, accuracy_epoch) | each recipe has a gallery figure | todo |
 | B-009 | P1 | R-AXIS-09: frame-to-title distance constant across figures of one template | two figures, title offset equal +-0.1 mm | todo |
@@ -27,3 +27,4 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-021 | P2 | Higher detection confidence for known instrument column names (GateV, DrainI: shown as 40-60%) | Keithley names >= 90% | todo |
 | B-022 | P1 | GUI: per-series style editing (colour, symbol, line) and legend position drag | edit one series, preview updates | todo |
 | B-023 | P1 | GUI: save/load figure .json (template reuse on new data) | template applied to second file, same frame | todo |
+| B-024 | P2 | Optional leg numbers (1-4) next to memristor arrows; arrow on/off in GUI | toggle in series panel | todo |

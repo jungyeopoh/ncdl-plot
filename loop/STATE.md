@@ -4,10 +4,10 @@
 - Storage: GitHub `jungyeopoh/ncdl-plot` (private, connected 2026-11-22 06:30 KST; Claude app on all repos).
   Loop works on `nightly`; `main` = last PI-approved state. Local clone `/home/claude/ncdl-plot`,
   backup bundle `/mnt/user-data/outputs/ncdl-plot.bundle`.
-- Gates: 44 tests pass (incl. headless GUI); bench 16/16 clean; GUI screenshots in benchmarks/out/gui_*.png.
+- Gates: 46 tests pass (incl. headless GUI); bench 16/16 clean; GUI screenshots in benchmarks/out/gui_*.png.
 - Fonts here: Liberation Sans Bold (Arial not installed in the workspace; Windows PCs have Arial).
 
 ## Next 3
-1. B-007 ranges: data on the frame line, tight log decades.
-2. B-006 sweep arrows + B-005 right axis (unplotted mixed-quantity columns go there).
-3. B-022/B-023 GUI series styling + template save/load.
+1. B-005 right y-axis (mixed-quantity Y columns, e.g. pulse voltage vs time).
+2. B-022/B-023 GUI series styling + template save/load.
+3. B-008 recipe picker (transfer, output, memristor, pulse, LTP/LTD, retention, accuracy).

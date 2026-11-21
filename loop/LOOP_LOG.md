@@ -7,3 +7,4 @@
 | 2026-11-22 06:31 | - | GitHub connected | pushed main + nightly | - | jungyeopoh/ncdl-plot (private) |
 | 2026-11-22 06:55 | 3 | B-004 GUI v0 | committed | 44 tests, bench 16/16 | column panel dropdowns; 'X is current' moves old X to Y; one quantity per axis (+note); Fit/100% zoom; self-review found and fixed the empty-Y case |
 | 2026-11-22 07:00 | 4 | B-007 ranges | committed | 45 tests, bench 16/16 | pulse 0-160 -> 0-175; LTP/retention edge symbols whole; log decade ends kept (rule-conform) |
+| 2026-11-22 07:10 | 5 | B-006 sweep arrows | committed | 46 tests, bench 16/16 | self-review caught 2 wrong-direction arrows (noise, reset jump) -> median step direction |
