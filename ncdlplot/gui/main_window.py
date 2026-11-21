@@ -38,7 +38,7 @@ FITS = [("—", ""), ("Linear", "linear"), ("Exp", "exp"), ("2-Exp", "double_exp
         ("Satur.", "saturation"), ("Power", "power")]
 LINES = [("Solid", "solid"), ("Dash", "dash"), ("Dot", "dot"), ("Dash-dot", "dashdot"), ("None", "none")]
 LEGEND_LOCS = ["auto", "upper left", "upper center", "upper right", "center left", "center", "center right",
-               "lower left", "lower center", "lower right"]
+               "lower left", "lower center", "lower right", "curves"]
 
 
 def _num(text: str):

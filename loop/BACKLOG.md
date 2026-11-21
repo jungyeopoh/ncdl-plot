@@ -28,7 +28,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-007 | P1 | Auto range: tight log decades (retention 1e2-1e7 now); data running along the frame line (pulse peaks, V_G = 3 V in transfer swap) | retention 1e2-1e7 -> 1e2/1e3..1e6/1e7 per data; pulse peaks clear | done (cycle 4): y headroom when a curve hits a nice end (not at 0); edge symbols drawn whole, outside ones dropped. Log ends stay at decades per R-AXIS-04/05 |
 | B-008 | P1 | Recipes as templates + recipe picker (transfer_dual_sweep, output_family, memristor_iv_cycles, pulse_response_family, ltp_ltd, retention_endurance, accuracy_epoch) | each recipe has a gallery figure | superseded by F-014 presets |
 | B-009 | P1 | R-AXIS-09: frame-to-title distance constant across figures of one template | two figures, title offset equal +-0.1 mm | todo |
-| B-010 | P1 | Curve-name labels (R-TEXT-03) placed at line ends in free space | no overlap warnings | todo |
+| B-010 | P1 | Curve-name labels (R-TEXT-03) placed at line ends in free space | no overlap warnings | done (home): legend location "curves" writes each name above (else below) its curve, rightmost free spot; stacked spectra use the same idea |
 | B-011 | P1 | Paste from Excel, per-column multipliers (A -> uA) in GUI | paste test | done (home): Ctrl+V or dragging cells plots them, pasted table kept in ~/.ncdlplot/pasted; multipliers: automatic prefix + formula columns cover it |
 | B-012 | P1 | Categorical x + bars (4-bit states, accuracy comparison) | reservoir_states_4bit gallery | done (home): text X column -> category axis, grouped bars, wrap/tilt long names; 4-bit "0101" names still read as numbers |
 | B-013 | P1 | Offset stacking for spectra/traces; hide y ticks (a.u.) | spectra_stack gallery | done (home): several intensity spectra stack automatically, names beside the curves, no y ticks, tight range; "stack curves" checkbox for any figure |
@@ -42,7 +42,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-021 | P2 | Higher detection confidence for known instrument column names (GateV, DrainI: shown as 40-60%) | Keithley names >= 90% | todo |
 | B-022 | P1 | GUI: per-series style editing (colour, symbol, line) and legend position drag | edit one series, preview updates | done (cycle 7, = F-004) |
 | B-023 | P1 | GUI: save/load figure .json (template reuse on new data) | template applied to second file, same frame | done (cycle 7): Templates tab (size, frame, legend, axis style) |
-| B-024 | P2 | Optional leg numbers (1-4) next to memristor arrows; arrow on/off in GUI | toggle in series panel | todo |
+| B-024 | P2 | Optional leg numbers (1-4) next to memristor arrows; arrow on/off in GUI | toggle in series panel | dropped: PI adds arrows in PowerPoint (07:07); the spec option stays |
 | B-025 | P1 | GUI: undo/redo of spec edits; remember last folder and window layout | Ctrl+Z works | done (cycle 9): Ctrl+Z / Ctrl+Y, 50 steps, spin-box bursts merged |
 | B-026 | P1 | GUI: open/save figure .json (re-edit a saved figure) from File menu | round trip | done (cycle 9): File > Open figure (.json) / drop a .json; texts, shades kept until roles change |
 | B-027 | P2 | Clipboard: EMF/vector paste for PowerPoint on Windows if PNG paste size is wrong | PI check | todo |

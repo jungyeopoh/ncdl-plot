@@ -179,3 +179,16 @@ def test_gui_stack_toggle(app):
     w.refresh()
     assert len({s.y_offset for s in w.session.spec.series}) == len(w.session.spec.series)
     w.close()
+
+
+# ---------------------------------------------------------------- B-010 names at the curves
+@pytest.mark.parametrize("name", ["output_long.csv", "keithley_transfer_like.xls"])
+def test_curve_names_instead_of_legend(name):
+    from ncdlplot.core.spec import Legend
+    spec = auto_spec(SYN / name)
+    spec.legends = [Legend(loc="curves")]
+    res = render(spec)
+    labels = [s.label for s in spec.series if s.label and s.axis == "left"]
+    assert sorted(t.get_text() for t in res.ax.texts) == sorted(labels) or \
+        len(res.ax.texts) == len(labels)
+    assert not res.ax.artists and not res.overlaps, res.overlaps

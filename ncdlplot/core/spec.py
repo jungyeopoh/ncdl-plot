@@ -17,7 +17,8 @@ LineStyle = Union[Literal["solid", "dash", "dot", "dashdot", "none"], list[float
 Marker = Literal["o", "s", "^", "v", "D", "+", "x", "none"]
 FontSize = Union[Literal["tick", "title", "label", "legend", "note", "small", "letter"], float]
 LegendLoc = Literal["upper left", "upper center", "upper right", "center left", "center",
-                    "center right", "lower left", "lower center", "lower right", "auto"]
+                    "center right", "lower left", "lower center", "lower right", "auto",
+                    "curves"]   # curves: each name written at the end of its own curve (R-TEXT-03, B-010)
 
 
 class Strict(BaseModel):

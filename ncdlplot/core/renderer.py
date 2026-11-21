@@ -613,6 +613,9 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
     for L in spec.legends:
         if not L.visible or (stacked and L.entries == "auto"):
             continue
+        if L.loc == "curves":
+            _label_curve_ends(fig, ax, spec, tables, base, res)
+            continue
         entries = auto_entries(spec) if L.entries == "auto" else L.entries
         if not entries:
             continue
@@ -750,6 +753,58 @@ def _label_stacked(ax, spec: FigureSpec, tables, base: float, res: RenderResult)
         ha = "left" if use_left != reverse else "right"
         ax.text(xa, top + 0.02 * (y1 - y0), to_mathtext(s.label), ha=ha, va="bottom", color=s.color,
                 fontsize=theme.font_size("legend", base), zorder=5)
+
+
+def _label_curve_ends(fig, ax, spec: FigureSpec, tables, base: float, res: RenderResult) -> None:
+    """B-010 / R-TEXT-03: each name sits just above its own curve, as far right as possible, where it
+    covers no data and no other name (searched from the right end towards the middle)."""
+    r = fig.canvas.get_renderer()
+    tr = ax.transData
+    fb = ax.get_window_extent(r)                       # frame box in display pixels
+    pts = layout.data_points_display(ax)
+    size = theme.font_size("legend", base)
+    gap = 0.18 * size * fig.dpi / 72
+    placed = []
+    for s in spec.series:
+        if not (s.visible and s.label) or s.stat != "none" or s.axis == "right":
+            continue
+        x, y, _ = series_xy(s, tables[s.data])
+        x, y = axis_absolute(spec, s, tables[s.data], x, y)
+        y = y + s.y_offset
+        ok = np.isfinite(x) & np.isfinite(y) & ((y > 0) if ax.get_yscale() == "log" else True)
+        if not ok.any():
+            continue
+        d = tr.transform(np.column_stack([x[ok], y[ok]]))
+        t = ax.text(0, 0, to_mathtext(s.label), ha="left", va="bottom", color=s.color, fontsize=size, zorder=5)
+        bb0 = t.get_window_extent(r)
+        w, h = bb0.width, bb0.height
+        best = None
+        for frac in np.linspace(0.985, 0.35, 40):      # right edge of the name, right to left
+            xr = fb.x0 + frac * fb.width
+            under = d[(d[:, 0] >= xr - w) & (d[:, 0] <= xr)]
+            if not under.size:
+                continue
+            for yb in (under[:, 1].max() + gap, under[:, 1].min() - gap - h):   # above, else below the curve
+                box = (xr - w, yb, xr, yb + h)
+                if box[1] < fb.y0 + 1 or box[3] > fb.y1 - 1:
+                    continue
+                inside = int(np.sum((pts[:, 0] > box[0]) & (pts[:, 0] < box[2]) &
+                                    (pts[:, 1] > box[1]) & (pts[:, 1] < box[3]))) if pts.size else 0
+                clash = any(not (box[2] < b[0] or box[0] > b[2] or box[3] < b[1] or box[1] > b[3]) for b in placed)
+                cost = inside * 10 + clash * 1000
+                if best is None or cost < best[0]:
+                    best = (cost, box)
+                if cost == 0:
+                    break
+            if best is not None and best[0] == 0:
+                break
+        if best is None:
+            t.remove()
+            res.warnings.append(f"no room for the name '{s.label}' next to its curve")
+            continue
+        box = best[1]
+        t.set_position(tr.inverted().transform((box[0], box[1])))
+        placed.append(box)
 
 
 def _unit_of(title: str) -> str:
