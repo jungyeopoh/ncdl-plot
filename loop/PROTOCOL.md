@@ -4,6 +4,11 @@ The PI wants hands-off progress until they give feedback. Each wake-up runs cycl
 its budget is used, then schedules the next wake-up. Talk to the PI in Korean; code in English.
 
 ## Before the first cycle of a wake-up
+- **Read `loop/CONTROL.md` first** (after `git pull --rebase origin nightly`):
+  - `state: pause` -> do no cycles; schedule one check in 60 min. `state: stop` -> do no cycles, schedule nothing.
+  - `runner` is another computer/session -> do no cycles and schedule nothing (answer the PI only).
+  - `focus` set -> that item goes first.
+  - When the PI asks in chat to pause/resume/change focus or interval, edit CONTROL.md, commit and push.
 - Only ONE session runs the loop. A session taking over first disables the other session's pending
   wake-up (`list_triggers`, name "NCDL Plot loop wake-up" -> `update_trigger enabled=false`).
 - `git pull --rebase origin nightly` before each cycle (another session may have pushed).
