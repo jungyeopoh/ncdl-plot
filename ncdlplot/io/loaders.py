@@ -10,6 +10,7 @@ import csv
 import hashlib
 import io
 import re
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -189,6 +190,7 @@ def read_excel_table(path: str | Path, sheet=None) -> pd.DataFrame:
     xl = pd.ExcelFile(path)
     sheet = best_sheet(xl) if sheet is None else sheet
     raw = pd.read_excel(xl, sheet_name=sheet, header=None)
+    raw, clock_cols = _excel_clock_cells(raw)
     # same rule as text: header = row above the first mostly numeric row
     numeric = raw.apply(lambda r: pd.to_numeric(r, errors="coerce").notna().sum(), axis=1)
     width = raw.notna().sum(axis=1)
@@ -220,13 +222,67 @@ def read_excel_table(path: str | Path, sheet=None) -> pd.DataFrame:
     df.columns = _dedupe(header)
     df = df.loc[:, df.notna().any()].reset_index(drop=True)
     df.attrs["preamble"] = [" ".join(str(v) for v in raw.iloc[i] if pd.notna(v)) for i in range(max(start - n_head, 0))]
+    df = df.rename(   # B-039: date/time cells were turned into elapsed seconds
+        columns={n: f"{n} (s)" for n in df.columns
+                            if n in _clock_names(raw, clock_cols, start, header) and not str(n).endswith("(s)")})
     df.attrs["source"] = f"{path}#{sheet}"
     df.attrs["sheet"] = sheet
     df.attrs["sheets"] = list(xl.sheet_names)
     return df
 
 
+def _excel_clock_cells(raw: pd.DataFrame):
+    """Date/time cells -> seconds (datetimes from the first one, times of day as h*3600+m*60+s)."""
+    import datetime as dt
+    cols = []
+    for c in raw.columns:
+        v = raw[c]
+        is_dt = v.map(lambda x: isinstance(x, (pd.Timestamp, dt.datetime)))
+        is_t = v.map(lambda x: isinstance(x, dt.time))
+        if is_dt.sum() >= 3:
+            t0 = v[is_dt].iloc[0]
+            raw.loc[is_dt, c] = v[is_dt].map(lambda x: (pd.Timestamp(x) - pd.Timestamp(t0)).total_seconds())
+            cols.append(c)
+        elif is_t.sum() >= 3:
+            raw.loc[is_t, c] = v[is_t].map(lambda x: x.hour * 3600 + x.minute * 60 + x.second + x.microsecond / 1e6)
+            cols.append(c)
+    return raw, cols
+
+
+def _clock_names(raw, clock_cols, start, header) -> set:
+    idx = list(raw.columns)
+    return {header[idx.index(c)] for c in clock_cols if idx.index(c) < len(header)}
+
+
 _KEITHLEY_CACHE: dict[tuple, object] = {}
+
+
+def clock_to_seconds(df: pd.DataFrame) -> pd.DataFrame:
+    """B-039: date/time text ('2026-11-22 10:00:05', '00:01:23') -> elapsed seconds from the first row."""
+    for c in list(df.columns):
+        v = df[c]
+        if pd.api.types.is_numeric_dtype(v) or v.dropna().empty:
+            continue
+        txt = v.dropna().astype(str).str.strip()
+        if not txt.str.contains(r"\d[:\-/.]\d", regex=True).all():
+            continue
+        sec = None
+        if txt.str.fullmatch(r"\d{1,3}:\d{2}(:\d{2}(\.\d+)?)?").all():
+            t = pd.to_timedelta(txt.where(txt.str.count(":") == 2, "00:" + txt), errors="coerce")
+            sec = t.dt.total_seconds()
+        else:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                t = pd.to_datetime(txt, errors="coerce")
+            if t.notna().mean() > 0.9:
+                sec = (t - t.dropna().iloc[0]).dt.total_seconds()
+        if sec is not None and sec.notna().mean() > 0.9:
+            out = pd.Series(np.nan, index=df.index)
+            out[sec.index] = sec
+            name = str(c) if re.search(r"\(s\)\s*$", str(c)) else f"{c} (s)"
+            df[c] = out
+            df = df.rename(columns={c: name})
+    return df
 
 
 def read_table(path: str | Path, sheet=None) -> pd.DataFrame:
@@ -239,8 +295,8 @@ def read_table(path: str | Path, sheet=None) -> pd.DataFrame:
                 _KEITHLEY_CACHE.clear()
                 _KEITHLEY_CACHE[key] = keithley.read_keithley(path)
             return keithley.to_frame(_KEITHLEY_CACHE[key], sheet if isinstance(sheet, str) else None)
-        return read_excel_table(path, sheet)
-    return read_text_table(path)
+        return clock_to_seconds(read_excel_table(path, sheet))
+    return clock_to_seconds(read_text_table(path))
 
 
 PASTE_DIR = Path.home() / ".ncdlplot" / "pasted"

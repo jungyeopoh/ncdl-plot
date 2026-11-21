@@ -226,3 +226,21 @@ def test_side_by_side_xy_pairs(tmp_path):
     assert [s.label for s in spec.series] == ["I_{D} #1", "I_{D} #2"]
     res = render(spec)
     assert res.limits["x"] == (-3.0, 3.0) and not res.overlaps
+
+
+# ---------------------------------------------------------------- B-039 clock times
+def test_clock_time_columns(tmp_path):
+    import datetime as dt
+    import pandas as pd
+    p = tmp_path / "clock.csv"
+    p.write_text("Timestamp,Resistance (Ohm)\n" + "".join(
+        f"2026-11-22 10:{m:02d}:{s:02d},{1000 + m}\n" for m in range(30) for s in (0, 30)), encoding="utf-8")
+    df = read_table(p)
+    assert list(df.columns) == ["Timestamp (s)", "Resistance (Ohm)"] and df.iloc[2, 0] == 60.0
+    assert auto_spec(p).x.title.startswith("Timestamp")
+    q = tmp_path / "clock.xlsx"
+    t0 = dt.datetime(2026, 11, 22, 10, 0, 0)
+    pd.DataFrame({"Time": [t0 + dt.timedelta(seconds=30 * i) for i in range(10)],
+                  "R (Ohm)": [1000 + i for i in range(10)]}).to_excel(q, index=False)
+    df = read_table(q)
+    assert list(df.columns) == ["Time (s)", "R (Ohm)"] and df.iloc[3, 0] == 90.0

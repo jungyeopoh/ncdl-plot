@@ -18,6 +18,7 @@
 - Origin-style header rows (B-036): names over units (over comments) become "Vg (V)" in CSV and Excel.
 - Text files in UTF-16 or CP949; Korean headers (게이트 전압 -> V_{G}) (B-037).
 - Side-by-side data sets (B-038): "Vg, Id, Vg, Id" -> each Id against the Vg on its left (was: against the first Vg).
+- Clock-time columns (B-039) become elapsed seconds (text and Excel date/time cells).
 - Error bars (B-035): a "<Y> std" / "Std" / "error" column next to a Y column draws ± bars (black over filled bars).
 - CI: Windows build green (Qt teardown crash after passing tests fixed); artifact NCDLPlot-windows-nightly.
 

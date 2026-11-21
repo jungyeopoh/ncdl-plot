@@ -94,6 +94,8 @@ def is_categorical(df: pd.DataFrame, col: str) -> bool:
     v = df[col]
     if pd.api.types.is_numeric_dtype(v):
         return False
+    if v.dropna().nunique() > 40:          # hundreds of different texts are not categories
+        return False
     return bool(pd.to_numeric(v.dropna(), errors="coerce").isna().any())
 
 
