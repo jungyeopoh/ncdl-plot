@@ -39,7 +39,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-018 | P2 | Batch export: one template, many data files | 3 files -> 3 figures same frame | done (home): File > Batch export with current settings (Ctrl+B), `ncdlplot batch files --preset`; bad files reported, rest written |
 | B-019 | P2 | Heatmap (confusion matrix) | gallery figure | done (home): matrix tables (row names = column names) open as a heatmap with numbers and colour bar; spec option normalize row/all; header rows of number-like names read as headers |
 | B-020 | P1 | Figure-by-figure audit of the 5 first-author papers -> recipe list | audit table in plan doc | needs-PI (PDFs) |
-| B-021 | P2 | Higher detection confidence for known instrument column names (GateV, DrainI: shown as 40-60%) | Keithley names >= 90% | todo |
+| B-021 | P2 | Higher detection confidence for known instrument column names (GateV, DrainI: shown as 40-60%) | Keithley names >= 90% | done (home): terminal names (GateV, DrainI, Vg, Id, VDS) score 90-100 % |
 | B-022 | P1 | GUI: per-series style editing (colour, symbol, line) and legend position drag | edit one series, preview updates | done (cycle 7, = F-004) |
 | B-023 | P1 | GUI: save/load figure .json (template reuse on new data) | template applied to second file, same frame | done (cycle 7): Templates tab (size, frame, legend, axis style) |
 | B-024 | P2 | Optional leg numbers (1-4) next to memristor arrows; arrow on/off in GUI | toggle in series panel | dropped: PI adds arrows in PowerPoint (07:07); the spec option stays |

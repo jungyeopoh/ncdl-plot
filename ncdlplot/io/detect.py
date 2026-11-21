@@ -127,6 +127,9 @@ def guess(name: str, values: np.ndarray) -> ColumnInfo:
         q_word = "time"
     if q_word:
         scores[q_word] = scores.get(q_word, 0) + 2
+        # B-021: terminal names written by instruments (GateV, DrainI, Vg, Id, VDS ...) leave no doubt
+        if tok.lower() in KEITHLEY_SYMBOL or re.match(r"^[VI](?:[dgsb]|[DGSB]{1,2}|ds|gs|bs)$", tok):
+            scores[q_word] += 2.5
     # value shape
     if f.get("decades", 0) >= 3 and not f.get("monotonic"):
         scores["current"] = scores.get("current", 0) + 1

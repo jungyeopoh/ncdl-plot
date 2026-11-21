@@ -163,3 +163,9 @@ def test_numeric_tables_unchanged_by_label_rule():
 def pd_is_numeric(s):
     import pandas as pd
     return pd.api.types.is_numeric_dtype(s)
+
+
+def test_instrument_names_confident():
+    cols = {c.name: c for c in analyze(read_table(SYN / "transfer_keithley_like.csv"))}
+    assert all(cols[n].confidence >= 0.9 for n in ("GateV", "DrainI", "GateI"))
+    assert cols["GateV"].quantity == "voltage" and cols["DrainI"].quantity == "current"
