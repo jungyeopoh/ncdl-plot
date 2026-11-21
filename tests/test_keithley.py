@@ -95,3 +95,11 @@ def test_all_private_keithley_files_load():
         assert spec.series, f
         assert spec.series[0].x in meta, f                     # X chosen from the test setup, not guessed
         assert all(s.y in meta for s in spec.series), f
+
+
+def test_latest_run_choice():
+    df = read_table(SYN / "keithley_transfer_like.xls", "Latest run")
+    assert "Run" not in df.columns and df.attrs["sheet"] == "Latest run"
+    assert df.attrs["sheets"][:2] == ["All runs", "Latest run"]
+    full = read_table(SYN / "keithley_transfer_like.xls", "All runs")
+    assert "Run" in full.columns

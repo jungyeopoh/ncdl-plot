@@ -9,6 +9,8 @@
   breaks between runs. Checked on all 280 PI files (samples/private, not committed).
 - Right axis with runs: one right series per run (no line jumping between runs); its colour is never a run colour.
 - Benchmark gallery uses synthetic files only (samples/private is skipped). Dependency: xlrd (.xls).
+- Keithley run picker (B-029): the sheet box shows All runs / Latest run / Data / Append1 ... instead of the raw
+  sheets (Calc and Settings hold no data); the choice is saved in the figure .json.
 - F-008 part 1: `tools/origin_figs.py` measures the PI's Origin graphs inside PPT figure sets from their EMF/WMF
   previews (page, frame position/size, tick label/title/legend pt, tick length/direction). Survey of 573 graphs in
   docs/F008_origin_survey.md. New presets: "Origin PI standard" (page 108.91 x 83.36 mm, frame 74.11 x 59.65 mm at

@@ -26,6 +26,7 @@ RUN_SHEET = re.compile(r"^(Append|Cycle)(\d+)$")
 FET_TERMINALS = {"gate": "G", "drain": "D", "source": "S", "sub": "B", "bulk": "B", "substrate": "B"}
 MAX_GROUP_RUNS = 12   # up to this many runs become separate series; more are drawn as one broken line
 INDEX_COL = "Pulse"   # added for PMU spot-mean tables that have no index column
+ALL_RUNS, LATEST_RUN = "All runs", "Latest run"   # run choices offered in the GUI sheet box (B-029)
 
 
 @dataclass
@@ -274,13 +275,16 @@ def _classify(kf: KeithleyFile) -> None:
 
 
 def to_frame(kf: KeithleyFile, sheet: str | None = None) -> pd.DataFrame:
-    """One table for the detector/renderer. `sheet` picks one run; None = all runs.
+    """One table for the detector/renderer. `sheet` picks one run ("Data", "Append2", "Latest run");
+    None or "All runs" = all runs.
 
     2..12 runs -> long format with a `Run` / `Cycle` column (one series per run).
     More runs  -> runs stacked with an empty row between them (one line that breaks between runs).
     """
     runs = kf.runs
-    if sheet is not None:
+    if sheet == LATEST_RUN:
+        runs = kf.runs[-1:]
+    elif sheet not in (None, ALL_RUNS):
         runs = [r for r in kf.runs if r[0] == sheet] or kf.runs[:1]
     if kf.add_index:
         runs = [(n, d.assign(**{INDEX_COL: np.arange(1.0, len(d) + 1)})) for n, d in runs]
@@ -307,5 +311,8 @@ def to_frame(kf: KeithleyFile, sheet: str | None = None) -> pd.DataFrame:
         "default_y": [c for c in kf.default_y if c in df.columns],
         "instrument": "Keithley 4200A-SCS",
         "runs": [n for n, _ in kf.runs],
+        # B-029: the GUI sheet box lists run choices, not the raw sheets (Calc / Settings hold no data)
+        "sheets": [ALL_RUNS, LATEST_RUN] + [n for n, _ in kf.runs] if len(kf.runs) > 1 else [],
+        "sheet": sheet if sheet else ALL_RUNS,
     })
     return df

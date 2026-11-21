@@ -26,3 +26,4 @@
 | 2026-11-22 08:24 | 18 | B-019 heatmap | committed | 93 tests, bench 25/25 | confusion matrix from CSV; loader fix: header '<text>, 0, 1, 2...' was read as data and crashed |
 | 2026-11-22 08:25 | 19 | B-011 paste from Excel | committed | 94 tests | Ctrl+V / dropped cells -> plot; B-004 and B-017 status rows corrected (CI green) |
 | 2026-11-22 08:27 | 20 | B-013 stacked spectra | committed | 96 tests, bench 26/26 | names beside the curves (R-TEXT-03 for stacks), multi-sample spectra titled Intensity (a.u.) |
+| 2026-11-22 08:35 | CAU-3 | B-029 Keithley run picker | committed | 97 tests, bench 25/25 | GUI screenshot checked (combo next to file name); 280/280 PI files still load |

@@ -220,3 +220,18 @@ def test_category_file_in_gui(app):
     assert [s.kind for s in w.session.spec.series] == ["bar", "bar"]
     assert w.session.png()[:4] == b"\x89PNG"
     w.close()
+
+
+def test_keithley_run_picker(app):
+    # B-029: Keithley files list run choices (all / latest / each run) instead of Data, Calc, Settings
+    from ncdlplot.gui.main_window import MainWindow
+    w = MainWindow()
+    w.load_file(str(SYN / "keithley_transfer_like.xls"))
+    items = [w.sheet_combo.itemText(i) for i in range(w.sheet_combo.count())]
+    assert items == ["All runs", "Latest run", "Data", "Append1"]
+    assert w.sheet_combo.currentText() == "All runs" and len(w.session.spec.series) == 2
+    w.sheet_combo.setCurrentText("Latest run")
+    w.on_sheet()
+    assert len(w.session.spec.series) == 1 and w.session.spec.data["d"].sheet == "Latest run"
+    assert w.sheet_combo.currentText() == "Latest run"
+    w.close()
