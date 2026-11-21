@@ -264,7 +264,9 @@ def clock_to_seconds(df: pd.DataFrame) -> pd.DataFrame:
         if pd.api.types.is_numeric_dtype(v) or v.dropna().empty:
             continue
         txt = v.dropna().astype(str).str.strip()
-        if not txt.str.contains(r"\d[:\-/.]\d", regex=True).all():
+        # only real clock text: a time of day (10:00:05) or a date with a 4-digit year; device names such as
+        # "1-2" or "3-1" would otherwise parse as dates
+        if not txt.str.contains(r"\d:\d{2}|\d{4}[-/.]\d{1,2}[-/.]\d{1,2}", regex=True).all():
             continue
         sec = None
         if txt.str.fullmatch(r"\d{1,3}:\d{2}(:\d{2}(\.\d+)?)?").all():

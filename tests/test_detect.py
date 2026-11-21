@@ -269,3 +269,11 @@ def test_device_names_in_gui(app=None):
     s.load(str(SYN / "accuracy_compare.csv"))          # unique names stay a category axis (bars)
     assert s.build().series[0].kind == "bar"
     assert series_key(s.spec.series[0]) == "Accuracy (%)"
+
+
+def test_device_ids_are_not_dates(tmp_path):
+    p = tmp_path / "ids.csv"
+    p.write_text("Device,Ion/Ioff\n1-1,1e5\n1-2,3e5\n2-1,2e6\n2-2,8e5\n", encoding="utf-8")
+    df = read_table(p)
+    assert df["Device"].tolist() == ["1-1", "1-2", "2-1", "2-2"]
+    assert auto_spec(p).series[0].kind == "bar"
