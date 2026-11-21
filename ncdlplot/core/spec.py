@@ -36,7 +36,7 @@ class Condition(Strict):
     """Row filter `col op value`. Several conditions are combined with AND."""
     col: str
     op: Literal["==", "!=", "<", "<=", ">", ">="]
-    value: float
+    value: Union[float, str]      # str: device / sample name in a text column (== and != only)
     tol: float = 1e-9
 
 

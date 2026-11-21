@@ -157,8 +157,11 @@ def analyze(df: pd.DataFrame) -> list[ColumnInfo]:
         if is_categorical(df, c):   # B-012: sample / method / state names -> category axis
             label, unit = split_header(c)
             n = int(df[c].notna().sum())
+            u = int(df[c].nunique())
+            rep = u < n                          # names repeat (long format: Device A rows, Device B rows)
             out.append(ColumnInfo(c, label, unit, "category", 0.9,
-                                  features={"n": n, "unique": int(df[c].nunique()), "categorical": True}))
+                                  features={"n": n, "unique": u, "categorical": True, "repeats": rep,
+                                            "blocks": rep and u <= 12}))
             continue
         info = guess(c, df[c].to_numpy(dtype=float))
         if ERROR_RE.search(info.label):          # B-035: "Std (%)", "Accuracy SD", "error", "±"
@@ -189,10 +192,11 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
             pref = X_PREFERENCE.index(c.quantity) if c.quantity in X_PREFERENCE else len(X_PREFERENCE)
             shape = c.features.get("sweep") or c.features.get("monotonic") or c.features.get("repeating")
             step_var = c.features.get("blocks", False)  # a few repeated values = series parameter, not X
-            hint = 0 if (c.features.get("x_hint") or c.features.get("categorical")) else 1   # adapter: swept terminal
+            hint = 0 if (c.features.get("x_hint") or (c.features.get("categorical") and
+                                                      not c.features.get("repeats"))) else 1   # adapter: swept terminal
             return (hint, 1 if c.features.get("group_hint") else 0, 0 if shape else 1, 1 if step_var else 0,
                     pref, cols.index(c))
-        cand = sorted(free, key=xkey)
+        cand = sorted([c for c in free if not c.features.get("repeats")] or free, key=xkey)
         x = cand[0].name if cand else cols[0].name
     for c in cols:
         if c.name == x:
@@ -367,7 +371,9 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
     yf, yunit = _scale_for(ycs[0], yv, ylog)
 
     groups = [None]
-    if gc is not None:
+    if gc is not None and gc.features.get("categorical"):    # names: in the order they appear
+        groups = list(dict.fromkeys(df[gc.name].dropna().astype(str).str.strip()))
+    elif gc is not None:
         groups = sorted(np.unique(df[gc.name].dropna().to_numpy(dtype=float)))
     n_series = len(groups) * len(ycs)
     ordered = gc is not None or (len(ycs) >= 3 and all(param_label(c.label) for c in ycs))
@@ -389,11 +395,14 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
     for gv in groups:
         for c in ycs:
             if gc is not None:
-                glab = f"{axis_symbol(gc)} = {gv:g} {gc.unit}".strip()
-                if gc.features.get("group_hint"):      # Keithley runs: "Run 2", "Cycle 3"
-                    glab = f"{axis_symbol(gc)} {gv:g}"
+                if isinstance(gv, str):                # device / sample names
+                    glab = gv
+                else:
+                    glab = f"{axis_symbol(gc)} = {gv:g} {gc.unit}".strip()
+                    if gc.features.get("group_hint"):      # Keithley runs: "Run 2", "Cycle 3"
+                        glab = f"{axis_symbol(gc)} {gv:g}"
                 label = glab if len(ycs) == 1 else f"{axis_symbol(c)}, {glab}"
-                where = [Condition(col=gc.name, op="==", value=float(gv), tol=1e-9)]
+                where = [Condition(col=gc.name, op="==", value=gv if isinstance(gv, str) else float(gv), tol=1e-9)]
             else:
                 label = param_label(c.label) or axis_symbol(c)
                 where = []
@@ -440,7 +449,7 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
             # right-axis colour differs from every left series (Run 2 red vs a red V axis was ambiguous)
             col = theme.ORIGIN_COLORS[(start + j) % 10] if not ordered and gc is None else free[j % len(free)]
             for gv in groups:   # one right series per group: no line jumping from one run to the next
-                where = [Condition(col=gc.name, op="==", value=float(gv), tol=1e-9)] if gc is not None else []
+                where = [Condition(col=gc.name, op="==", value=gv if isinstance(gv, str) else float(gv), tol=1e-9)] if gc is not None else []
                 series.append(Series(data="d", x=xc.name, y=c.name, label=axis_symbol(c), kind=kind, color=col,
                                      marker=theme.MARKER_CYCLE[(start + j) % 10], x_factor=xf, y_factor=f2, every=every,
                                      abs_y=bool(y2log), axis="right", marker_size=msize, where=where))

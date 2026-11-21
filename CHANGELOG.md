@@ -20,6 +20,7 @@
 - Side-by-side data sets (B-038): "Vg, Id, Vg, Id" -> each Id against the Vg on its left (was: against the first Vg).
 - Clock-time columns (B-039) become elapsed seconds (text and Excel date/time cells).
 - Transfer curves (B-041): on/off ratio and subthreshold swing (mV/dec) in the Checks tab.
+- Long-format files with a device-name column (B-042): one series per device (names in the legend).
 - Error bars (B-035): a "<Y> std" / "Std" / "error" column next to a Y column draws ± bars (black over filled bars).
 - CI: Windows build green (Qt teardown crash after passing tests fixed); artifact NCDLPlot-windows-nightly.
 

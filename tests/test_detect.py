@@ -244,3 +244,28 @@ def test_clock_time_columns(tmp_path):
                   "R (Ohm)": [1000 + i for i in range(10)]}).to_excel(q, index=False)
     df = read_table(q)
     assert list(df.columns) == ["Time (s)", "R (Ohm)"] and df.iloc[3, 0] == 90.0
+
+
+# ---------------------------------------------------------------- B-042 device names in long format
+def test_device_names_become_series(tmp_path):
+    import numpy as np
+    p = tmp_path / "long_dev.csv"
+    rows = ["Device,Vg (V),Id (A)"]
+    for dev, sh in (("A1", 0.0), ("A2", 0.5), ("B1", -0.4)):
+        rows += [f"{dev},{v:g},{1e-12 + 1e-9 * 10 ** (v + sh):.4g}" for v in np.linspace(-2, 2, 21)]
+    p.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    spec = auto_spec(p)
+    assert [s.label for s in spec.series] == ["A1", "A2", "B1"] and spec.series[0].kind != "bar"
+    assert spec.x.title == "V_{G} (V)" and spec.y.scale == "log"
+    res = render(spec)
+    assert len(res.ax.get_lines()) >= 3 and not res.overlaps
+
+
+def test_device_names_in_gui(app=None):
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from ncdlplot.gui.session import Session, series_key
+    s = Session()
+    s.load(str(SYN / "accuracy_compare.csv"))          # unique names stay a category axis (bars)
+    assert s.build().series[0].kind == "bar"
+    assert series_key(s.spec.series[0]) == "Accuracy (%)"

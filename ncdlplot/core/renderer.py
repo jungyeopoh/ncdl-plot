@@ -63,6 +63,10 @@ def load_tables(spec: FigureSpec, base_dir: str | Path = ".") -> dict[str, pd.Da
 def row_mask(df: pd.DataFrame, conds: list[Condition]) -> np.ndarray:
     m = np.ones(len(df), dtype=bool)
     for c in conds:
+        if isinstance(c.value, str):            # text column: device / sample names
+            eq = (df[c.col].astype(str).str.strip() == c.value.strip()).to_numpy()
+            m &= eq if c.op == "==" else ~eq
+            continue
         v = df[c.col].to_numpy(dtype=float)
         if c.op == "==":
             m &= np.isclose(v, c.value, atol=c.tol, rtol=0)

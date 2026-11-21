@@ -8,7 +8,7 @@
 - PI files (never committed): `samples/private/FigureSet/*.pptx` (8 figure sets, 573 Origin graph objects) and
   `samples/private/RawData/**.xls` (280 Keithley 4200 exports). If the container was reset, stage them again from
   the connected folder `_General/ncdl_plot_Example` (device_stage_files) and copy into samples/private/.
-- Gates: 112 tests pass (incl. headless GUI, private Keithley check when samples/private exists); bench 28/28 clean;
+- Gates: 117 tests pass (incl. headless GUI, private Keithley check when samples/private exists); bench 28/28 clean;
   Windows build green on GitHub Actions (artifact NCDLPlot-windows-nightly).
 - Fonts here: Liberation Sans Bold (Arial not installed in the workspace; Windows PCs have Arial).
 
@@ -16,7 +16,7 @@
 Bars + category axis (B-012), fits incl. PPF double exp (B-014), CDF/histogram (B-015), heatmap (B-019), stacked
 spectra (B-013), names at the curves (B-010), paste from Excel (B-011), batch export (B-018), Excel sheet pick
 (B-032), error bars + "Y error" role (B-035), Origin header rows (B-036), UTF-16/CP949 + Korean headers (B-037),
-side-by-side XY pairs fix (B-038), clock times (B-039), unit and confidence fixes (B-021, B-033, B-034), 1080p (B-028),
+side-by-side XY pairs fix (B-038), clock times (B-039), transfer on/off + SS (B-041), device-name series (B-042), unit and confidence fixes (B-021, B-033, B-034), 1080p (B-028),
 CI fix, Korean manual. B-024 dropped (PI adds arrows in PPT). Default style values unchanged.
 
 ## Next 3

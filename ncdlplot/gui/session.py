@@ -34,7 +34,10 @@ TEMPLATE_DIR = Path.home() / ".ncdlplot" / "templates"
 
 def series_key(s: Series) -> str:
     """Stable id of a plotted series across rebuilds: Y column (+ group value)."""
-    return s.y + (f"|{s.where[0].value:g}" if s.where else "")
+    if not s.where:
+        return s.y
+    v = s.where[0].value
+    return s.y + (f"|{v}" if isinstance(v, str) else f"|{v:g}")
 
 
 class Session:

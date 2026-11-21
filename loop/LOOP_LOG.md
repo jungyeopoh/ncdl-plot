@@ -42,3 +42,4 @@
 | 2026-11-22 08:49 | 32 | GUI smoke test of all 20 synthetic files (load, log toggle, undo) | committed | 112 tests | heatmap info note no longer shown as a warning; loads 0.3-1.2 s incl. 3 renders |
 | 2026-11-22 09:05 | CAU-5 | B-009 fixed title distance + F-008 title baselines, 100x80 preset | committed | 114 tests, bench 28/28 | Origin x/y title baselines 9.7/9.6 mm reproduced to 0.1 mm; log y labels push the y title out (warning); side-by-side with the Origin replica checked |
 | 2026-11-22 08:51 | 33 | B-041 on/off and SS in Checks | committed | 113 tests, bench 28/28 | memristor I-V excluded (not a gate sweep) |
+| 2026-11-22 08:54 | 34 | B-042 device names as series | committed | 117 tests, bench 28/28 | repeated names = Series by; unique names = category axis |
