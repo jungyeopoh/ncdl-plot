@@ -4,6 +4,9 @@ The PI wants hands-off progress until they give feedback. Each wake-up runs cycl
 its budget is used, then schedules the next wake-up. Talk to the PI in Korean; code in English.
 
 ## Before the first cycle of a wake-up
+- Only ONE session runs the loop. A session taking over first disables the other session's pending
+  wake-up (`list_triggers`, name "NCDL Plot loop wake-up" -> `update_trigger enabled=false`).
+- `git pull --rebase origin nightly` before each cycle (another session may have pushed).
 - Repo at `/home/claude/ncdl-plot`. If it is missing (container reset), restore:
   `git clone /mnt/user-data/outputs/ncdl-plot.bundle /home/claude/ncdl-plot && pip install -e /home/claude/ncdl-plot --break-system-packages`
   (and from GitHub `ncdl-plot` once connected).
