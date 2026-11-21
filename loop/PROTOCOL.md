@@ -8,7 +8,9 @@ its budget is used, then schedules the next wake-up. Talk to the PI in Korean; c
   `git clone /mnt/user-data/outputs/ncdl-plot.bundle /home/claude/ncdl-plot && pip install -e /home/claude/ncdl-plot --break-system-packages`
   (and from GitHub `ncdl-plot` once connected).
 - New PI feedback (chat or `loop/FEEDBACK.md`) -> one backlog item per line (`F-###`, top priority).
-- If GitHub got connected (`list_repos` works and `ncdl-plot` exists): add it as remote, push `main` + `nightly`.
+- GitHub: `jungyeopoh/ncdl-plot` (connected). If the local repo is missing: `add_repo` (push access), clone into
+  `/home/claude/ncdl-plot`, checkout `nightly`. Push `nightly` after every committed cycle
+  (`git -c push.negotiate=true push origin nightly`).
 
 ## One cycle
 1. **Load:** `loop/STATE.md`, top unblocked item in `loop/BACKLOG.md`, last lines of `loop/LOOP_LOG.md`.
