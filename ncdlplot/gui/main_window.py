@@ -28,7 +28,9 @@ from ..core.markup import plain, to_html
 from .session import QUANTITY_LABELS, ROLE_LABELS, ROLES, Session, series_key
 
 DATA_FILTER = "Data (*.csv *.txt *.tsv *.dat *.xlsx *.xls);;All files (*)"
-KINDS = [("Line", "line"), ("Scatter", "scatter"), ("Line+Sym", "line+symbol"), ("Bar", "bar")]
+KINDS = [("Line", "line"), ("Scatter", "scatter"), ("Line+Sym", "line+symbol"), ("Bar", "bar"),
+         ("CDF", "cdf"), ("Histogram", "hist")]
+STAT_KINDS = {"cdf": ("line+symbol", "cdf"), "hist": ("bar", "hist")}   # B-015: type = kind + statistic
 MARKERS = [("○", "o"), ("□", "s"), ("△", "^"), ("▽", "v"),
            ("◇", "D"), ("+", "+"), ("×", "x"), ("none", "none")]
 FILLS = [("Hollow", "white"), ("Filled", "filled")]
@@ -793,8 +795,8 @@ class MainWindow(QMainWindow):
             item.setToolTip(f"{key}{'  (right axis)' if s.axis == 'right' else ''}\n"
                             "double-click to edit the legend text, e.g. V_{G} = 1 V")
             self.plots.setItem(i, 1, item)
-            kind = _combo(KINDS, s.kind)
-            kind.currentIndexChanged.connect(lambda _=0, k=key, w=kind: self.on_series(k, kind=w.currentData()))
+            kind = _combo(KINDS, s.stat if s.stat != "none" else s.kind)
+            kind.currentIndexChanged.connect(lambda _=0, k=key, w=kind: self.on_kind(k, w.currentData()))
             self.plots.setCellWidget(i, 2, kind)
             col = ColorButton(s.color, allow_auto=False)
             col.changed.connect(lambda c, k=key: self.on_series(k, color=c))
@@ -841,6 +843,13 @@ class MainWindow(QMainWindow):
         self.push_undo()
         self.session.set_series(item.data(Qt.UserRole), label=item.text().strip() or None)
         self.timer.start()
+
+    def on_kind(self, key, value):
+        kind, stat = STAT_KINDS.get(value, (value, None))
+        was_stat = any(s.stat != "none" for s in self.session.spec.series) if self.session.spec else False
+        self.on_series(key, kind=kind, stat=stat)
+        if stat or was_stat:     # axes swap meaning: rebuild titles and the plots table
+            self.refresh(structure=True)
 
     def on_fit(self, key, model, row):
         """B-014: a fitted line+symbol series shows its symbols only, so the fit line is not hidden."""

@@ -93,3 +93,35 @@ def test_gui_fit_column_and_preset(app):
     w.session.render()
     assert w.session.spec.series[0].fit == "double_exp"
     w.close()
+
+
+# ---------------------------------------------------------------- B-015 distributions
+def test_cdf_and_histogram_session():
+    from ncdlplot.gui.session import Session, series_key
+    s = Session()
+    s.load(str(SYN / "switching_variation.csv"))
+    s.build()
+    for se in s.spec.series:
+        s.set_series(series_key(se), kind="line+symbol", stat="cdf")
+    res = s.render()
+    assert s.spec.y.title == "Cumulative probability (%)" and res.limits["y"] == (0, 100)
+    assert s.spec.x.title == "V_{SET}, V_{RESET} (V)"
+    ln = res.ax.get_lines()[0]
+    yd = ln.get_ydata()
+    assert np.all(np.diff(ln.get_xdata()) >= 0) and yd[0] == pytest.approx(0.5) and yd[-1] == pytest.approx(99.5)
+    for se in s.spec.series:
+        s.set_series(series_key(se), kind="bar", stat="hist", bins=10)
+    res = s.render()
+    bars = [p for p in res.ax.patches if p.get_gid() == "ncdl-bar"]
+    assert len(bars) == 20 and sum(b.get_height() for b in bars) == 200
+    assert s.spec.y.title == "Count" and not res.overlaps
+
+
+def test_gui_type_cdf(app):
+    from ncdlplot.gui.main_window import MainWindow
+    w = MainWindow()
+    w.load_file(str(SYN / "switching_variation.csv"))
+    box = w.plots.cellWidget(0, 2)
+    box.setCurrentIndex(box.findData("cdf"))
+    assert w.session.spec.series[0].stat == "cdf" and w.plots.cellWidget(0, 2).currentData() == "cdf"
+    w.close()

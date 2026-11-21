@@ -113,6 +113,12 @@ def main():
     dt = np.array([10, 20, 30, 50, 70, 100, 150, 200, 300, 500, 700, 1000, 1500, 2000], float)
     ppf = 100 + 85 * np.exp(-dt / 40) + 35 * np.exp(-dt / 450) + 1.2 * rng_ppf.standard_normal(dt.size)
     write("ppf.csv", pd.DataFrame({"Pulse interval (ms)": dt, "PPF index (%)": np.round(ppf, 2)}))
+    # 13. cycle-to-cycle switching voltages (B-015 CDF / histogram)
+    rng_sw = np.random.default_rng(13)
+    n = 100
+    write("switching_variation.csv", pd.DataFrame({"Cycle": np.arange(1, n + 1),
+                                                   "Vset (V)": np.round(1.2 + 0.12 * rng_sw.standard_normal(n), 4),
+                                                   "Vreset (V)": np.round(-0.9 + 0.08 * rng_sw.standard_normal(n), 4)}))
     print("wrote", sorted(q.name for q in OUT.iterdir()))
 
 

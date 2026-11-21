@@ -230,10 +230,10 @@ def axis_symbol(c: ColumnInfo) -> str:
     tok = _first_token(label)
     if tok.lower() in KEITHLEY_SYMBOL:
         return KEITHLEY_SYMBOL[tok.lower()]
-    m = re.match(r"^([VIRCGP])([A-Za-z]{1,4})$", tok)
+    m = re.match(r"^([VIRCGP])([A-Za-z]{1,5})$", tok)
     if m and c.quantity in ("voltage", "current", "resistance", "capacitance", "conductance", "power"):
         sub = m.group(2)
-        sub = sub.upper() if len(sub) <= 3 else sub.lower()
+        sub = sub.upper() if (len(sub) <= 3 or sub.lower() == "reset") else sub.lower()   # V_{SET}, V_{RESET}
         return f"{m.group(1)}_{{{sub}}}"
     m = re.match(r"^(t|f)([a-z]{1,4})$", tok)
     if m and c.quantity in ("time", "frequency"):

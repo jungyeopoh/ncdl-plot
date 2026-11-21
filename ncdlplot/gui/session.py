@@ -26,7 +26,7 @@ ROLE_LABELS = {"x": "X", "y": "Y", "y2": "Y (right)", "group": "Series by", "non
 QUANTITY_LABELS = {k: k.capitalize() for k in QUANTITIES} | {"category": "Category (names)"}
 AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals", "color", "absolute")
 SERIES_KEYS = ("visible", "kind", "color", "marker", "marker_size", "marker_edge_width", "marker_fill",
-               "line_style", "line_width", "axis", "label", "fit", "fit_range", "fit_text")
+               "line_style", "line_width", "axis", "label", "fit", "fit_range", "fit_text", "stat", "bins")
 TEMPLATE_DIR = Path.home() / ".ncdlplot" / "templates"
 
 
@@ -375,6 +375,16 @@ class Session:
             upd.update({k: v for k, v in self.series_style.get(series_key(s), {}).items() if k in SERIES_KEYS})
             series.append(s.model_copy(update=upd) if upd else s)
         spec.series = series
+        shown = [s for s in series if s.visible]
+        if shown and all(s.stat != "none" for s in shown):
+            # B-015: a distribution plots the Y values along X; Y becomes probability or count
+            cdf = all(s.stat == "cdf" for s in shown)
+            xs = self.axis["x"].get("scale") or spec.y.scale
+            spec.x = Axis(title=spec.y.title, scale=xs)
+            spec.y = Axis(title="Cumulative probability (%)", range=(0, 100), major=20) if cdf else \
+                Axis(title="Count")
+            if not cdf:
+                spec.legends = spec.legends if len(shown) > 1 else []
         if any(s.axis == "right" for s in series) and spec.y2 is None:
             spec.y2 = Axis()
         for which in ("x", "y", "y2"):

@@ -434,10 +434,10 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
     ax2 = ax.twinx() if any(s.visible and s.axis == "right" for s in spec.series) else None
     res.ax2 = ax2
     xs, ys, ys2, scatter_artists = [], [], [], []
-    bars = [i for i, s in enumerate(spec.series) if s.visible and s.kind == "bar"]
+    bars = [i for i, s in enumerate(spec.series) if s.visible and s.kind == "bar" and s.stat != "hist"]
     cats: list[str] = []
     for s in spec.series:   # B-012: one category axis shared by every series with a text X column
-        if s.visible and is_categorical(tables[s.data], s.x):
+        if s.visible and s.stat == "none" and is_categorical(tables[s.data], s.x):
             cats += [c for c in categories(tables[s.data], s.x) if c not in cats]
     for si, s in enumerate(spec.series):
         if not s.visible:
@@ -447,7 +447,24 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
         x, y = axis_absolute(spec, s, tables[s.data], x, y)
         lw, ms, mew = _sizes(s, k)
         mk = _marker_kw(s.color, s.marker, ms, mew, s.marker_fill)
-        if cats and is_categorical(tables[s.data], s.x):   # positions on the shared category axis
+        if s.stat == "cdf":    # B-015: sorted values vs cumulative probability (%), Hazen positions
+            v = np.sort(y[np.isfinite(y)])
+            x, y = v, (np.arange(1, v.size + 1) - 0.5) / max(v.size, 1) * 100
+        elif s.stat == "hist":
+            v = y[np.isfinite(y)]
+            if spec.x.scale == "log":
+                v = v[v > 0]
+                edges = np.geomspace(v.min(), v.max(), (s.bins or 20) + 1) if v.size else np.array([1.0, 10.0])
+            else:
+                edges = np.histogram_bin_edges(v, bins=s.bins or "auto") if v.size else np.array([0.0, 1.0])
+            counts, edges = np.histogram(v, bins=edges)
+            for r in target.bar(edges[:-1], counts, width=np.diff(edges), align="edge",
+                                zorder=s.z if s.z is not None else 2.5, **_bar_kw(s, k)):
+                r.set_gid("ncdl-bar")
+            xs.append(edges)
+            (ys2 if target is ax2 else ys).append(np.append(counts.astype(float), 0.0))
+            continue
+        if cats and is_categorical(tables[s.data], s.x) and s.stat == "none":   # shared category axis
             own = categories(tables[s.data], s.x)
             x = np.array([cats.index(own[int(v)]) if np.isfinite(v) else np.nan for v in x])
         if s.kind == "bar":   # grouped side by side when several bar series share the x positions

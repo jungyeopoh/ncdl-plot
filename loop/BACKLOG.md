@@ -33,7 +33,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-012 | P1 | Categorical x + bars (4-bit states, accuracy comparison) | reservoir_states_4bit gallery | done (home): text X column -> category axis, grouped bars, wrap/tilt long names; 4-bit "0101" names still read as numbers |
 | B-013 | P1 | Offset stacking for spectra/traces; hide y ticks (a.u.) | spectra_stack gallery | todo |
 | B-014 | P1 | Fits: linear, exp, double exp (PPF), saturation; parameter table | ppf_fit gallery | done (home): numpy-only fits (linear, exp, 2-exp, saturation, power), dashed line, parameter box placed like a legend, Fit column + Checks table, PPF preset |
-| B-015 | P1 | CDF / histogram for device-to-device variation | cdf_variation gallery | todo |
+| B-015 | P1 | CDF / histogram for device-to-device variation | cdf_variation gallery | done (home): plot type CDF or Histogram per curve; X takes the Y quantity, Y = cumulative probability (0-100 %) or count; log bins on log X |
 | B-016 | P0 | Instrument adapters: Keithley 4200A-SCS, lab SMU script output, Keysight B1500 | real sample files load with no column editing | done (cycle 8): Keithley 4200 xls/xlsx, 280/280 PI files; SMU script / B1500 wait for samples |
 | B-017 | P1 | Windows executable (PyInstaller) + user manual (PPT 100% check) | runs on a PC without Python | in progress: GitHub Actions Windows build + run_ncdlplot.bat + docs/manual_ko.md |
 | B-018 | P2 | Batch export: one template, many data files | 3 files -> 3 figures same frame | todo |
