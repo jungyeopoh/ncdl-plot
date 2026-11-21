@@ -39,6 +39,13 @@ def _split(line: str, delim: str | None) -> list[str]:
 
 def _read_text(path: Path) -> str:
     raw = path.read_bytes()
+    # Excel "Unicode text" (유니코드 텍스트) and some instruments write UTF-16
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff") or (len(raw) > 64 and raw[:400].count(b"\x00") > len(raw[:400]) // 4):
+        for enc in ("utf-16", "utf-16-le", "utf-16-be"):
+            try:
+                return raw.decode(enc)
+            except UnicodeDecodeError:
+                continue
     for enc in ("utf-8-sig", "cp949", "latin-1"):
         try:
             return raw.decode(enc)

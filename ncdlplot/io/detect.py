@@ -32,6 +32,10 @@ UNIT_TO_Q = {"V": "voltage", "A": "current", "s": "time", "Hz": "frequency", "F"
              "S": "conductance", "Ω": "resistance", "K": "temperature", "cm^{-1}": "wavenumber",
              "eV": "energy", "nm": "wavelength", "a.u.": "intensity", "counts": "intensity", "cps": "intensity",
              "%": "percent", "W": "power", "°C": "temperature", "C": "charge"}
+WORDS_KO = {"전압": "voltage", "전류": "current", "시간": "time", "저항": "resistance", "컨덕턴스": "conductance",
+            "전도도": "conductance", "주파수": "frequency", "펄스": "count", "펄스수": "count", "사이클": "count",
+            "횟수": "count", "정확도": "percent", "인식률": "percent", "세기": "intensity", "강도": "intensity",
+            "온도": "temperature", "정전용량": "capacitance", "파수": "wavenumber", "파장": "wavelength"}
 WORDS = {
     "time": "time", "t": "time", "sec": "time", "elapsed": "time", "tpw": "time", "duration": "time",
     "freq": "frequency", "frequency": "frequency", "f": "frequency",
@@ -117,7 +121,8 @@ def guess(name: str, values: np.ndarray) -> ColumnInfo:
     q_unit = UNIT_TO_Q.get(base) or UNIT_TO_Q.get(unit)
     if q_unit:
         scores[q_unit] = scores.get(q_unit, 0) + 3
-    q_word = WORDS.get(low) or WORDS.get(tok.lower())
+    q_word = WORDS.get(low) or WORDS.get(tok.lower()) or WORDS_KO.get(low.replace(" ", "")) or \
+        next((q for w, q in sorted(WORDS_KO.items(), key=lambda t: -len(t[0])) if w in low), None)  # 게이트 전압
     if not q_word and " " in low:
         q_word = next((WORDS[w] for w in low.split() if w in WORDS), None)
     if not q_word and re.match(r"^V[A-Za-z]{0,5}$", tok):
@@ -233,6 +238,10 @@ def axis_symbol(c: ColumnInfo) -> str:
     if c.symbol:
         return c.symbol
     label = c.label.strip()
+    if re.search(r"[\uac00-\ud7a3]", label) and c.quantity in QUANTITIES:
+        sym = QUANTITIES[c.quantity][0]        # Korean header -> English axis word (Arial has no Hangul)
+        term = next((t for w, t in (("게이트", "G"), ("드레인", "D"), ("소스", "S")) if w in label), None)
+        return f"{sym}_{{{term}}}" if term and c.quantity in ("voltage", "current") else sym
     tok = _first_token(label)
     if tok.lower() in KEITHLEY_SYMBOL:
         return KEITHLEY_SYMBOL[tok.lower()]

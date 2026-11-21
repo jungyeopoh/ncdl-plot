@@ -199,3 +199,13 @@ def test_origin_name_unit_comment_rows(tmp_path):
     pd.DataFrame([["Time", "Current"], ["s", "nA"], ["", ""], [0, 1], [1, 2], [2, 3]]).to_excel(
         c, index=False, header=False)
     assert list(read_table(c).columns) == ["Time (s)", "Current (nA)"]
+
+
+# ---------------------------------------------------------------- B-037 encodings, Korean headers
+@pytest.mark.parametrize("enc", ["utf-16", "cp949", "utf-8"])
+def test_korean_headers_any_encoding(tmp_path, enc):
+    p = tmp_path / f"k_{enc}.txt"
+    p.write_text("게이트 전압 (V)\t드레인 전류 (A)\n" +
+                 "".join(f"{v / 10:g}\t{1e-9 * 10 ** (v / 10):g}\n" for v in range(-20, 21)), encoding=enc)
+    spec = auto_spec(p)
+    assert (spec.x.title, spec.y.title, spec.y.scale) == ("V_{G} (V)", "I_{D} (A)", "log")

@@ -34,3 +34,4 @@
 | 2026-11-22 08:35 | 24 | B-035 error bars, B-034 loader | committed | 102 tests, bench 28/28 | self-found item: error columns were plotted as extra Y curves |
 | 2026-11-22 08:37 | 25 | B-035 GUI role 'Y error (±)' | committed | 105 tests | presets no longer take std columns as Y |
 | 2026-11-22 08:38 | 26 | B-036 Origin header rows | committed | 106 tests, bench 28/28 | before: the units row became the column names |
+| 2026-11-22 08:39 | 27 | B-037 encodings + Korean headers | committed | 109 tests, bench 28/28 | UTF-16 files used to fail with 'no numeric table' |

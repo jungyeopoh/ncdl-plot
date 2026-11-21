@@ -16,6 +16,7 @@
   header rows whose names are numbers (0, 1, 2 ...) are read as headers; V_{RESET}-style subscripts.
 - GUI: fits 1920x1080 without scrolling (B-028); table columns sized to their widgets.
 - Origin-style header rows (B-036): names over units (over comments) become "Vg (V)" in CSV and Excel.
+- Text files in UTF-16 or CP949; Korean headers (게이트 전압 -> V_{G}) (B-037).
 - Error bars (B-035): a "<Y> std" / "Std" / "error" column next to a Y column draws ± bars (black over filled bars).
 - CI: Windows build green (Qt teardown crash after passing tests fixed); artifact NCDLPlot-windows-nightly.
 
