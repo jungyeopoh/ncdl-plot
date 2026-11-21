@@ -1,0 +1,37 @@
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [nightly, main]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install -e ".[gui,dev]" pyinstaller
+      - name: Tests (image-diff tests are tuned for Liberation Sans, skipped here)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q -k "not reproduced"
+      - name: Build NCDLPlot.exe (one folder)
+        run: >
+          pyinstaller --noconfirm --windowed --name NCDLPlot
+          --add-data "ncdlplot/presets;ncdlplot/presets"
+          --collect-submodules ncdlplot
+          packaging/launch.py
+      - name: Add examples
+        shell: pwsh
+        run: |
+          Copy-Item -Recurse samples/synthetic dist/NCDLPlot/examples_synthetic
+          Copy-Item docs/manual_ko.md dist/NCDLPlot/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NCDLPlot-windows-${{ github.ref_name }}
+          path: dist/NCDLPlot
+          retention-days: 14
