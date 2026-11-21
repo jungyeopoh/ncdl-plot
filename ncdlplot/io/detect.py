@@ -197,6 +197,16 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
     for c in cols:
         if c.name == x:
             c.role = "x"
+    # B-038: side-by-side data sets ("Vg, Id, Vg, Id" for two devices): later copies of the X column are
+    # the X of the Y columns to their right, never Y or right-axis data themselves
+    xc0 = next((c for c in cols if c.role == "x"), None)
+    if xc0 is not None:
+        base = split_header(str(xc0.name).strip())[0].lower()
+        for c in cols:
+            if c is not xc0 and c.role == "unused" and c.quantity == xc0.quantity and \
+                    re.sub(r"\.\d+$", "", split_header(str(c.name).strip())[0].lower().strip()) == base:
+                c.features["x_pair"] = True
+                c.role = "xpair"
     if group is None and y is None:
         g = [c for c in cols if c.role == "unused" and c.features.get("blocks") and not c.features.get("skip")]
         g.sort(key=lambda c: 0 if c.features.get("group_hint") else 1)
@@ -335,7 +345,16 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
 
     if xc.features.get("categorical"):
         return _category_spec(path, sheet, df, xc, ycs + y2cs, size, formulas, notes)
-    xv = df[xc.name].to_numpy(dtype=float)
+    names = list(df.columns)
+    xs_all = [c.name for c in cols if c.role in ("x", "xpair")]
+
+    def pair_x(yname: str) -> str:
+        """the X column nearest to the left of this Y column (side-by-side data sets)"""
+        left = [n for n in xs_all if names.index(n) < names.index(yname)]
+        return max(left, key=names.index) if left and len(xs_all) > 1 else xc.name
+
+    xv = np.concatenate([df[n].to_numpy(dtype=float) for n in xs_all]) if len(xs_all) > 1 else \
+        df[xc.name].to_numpy(dtype=float)
     yv = np.concatenate([df[c.name].to_numpy(dtype=float) for c in ycs])
     yq = ycs[0].quantity
     if ylog is None:
@@ -378,13 +397,27 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
             else:
                 label = param_label(c.label) or axis_symbol(c)
                 where = []
-            series.append(Series(data="d", x=xc.name, y=c.name, label=label if n_series > 1 else None,
+            series.append(Series(data="d", x=pair_x(c.name), y=c.name, label=label if n_series > 1 else None,
                                  kind=kind, color=colors[i], marker=markers[i], where=where, marker_size=msize,
                                  every=every,
                                  x_factor=xf, y_factor=yf, abs_y=bool(ylog),
                                  arrows="none"))  # F-006: PI adds arrows in PowerPoint; option stays
             i += 1
 
+    labs = [s.label for s in series]
+    if len(series) > 1 and len(set(labs)) < len(labs):     # same names (two devices): number them
+        seen: dict = {}
+        upd = []
+        for s in series:
+            seen[s.label] = seen.get(s.label, 0) + 1
+            upd.append(s)
+        count: dict = {}
+        series = []
+        for s in upd:
+            if seen[s.label] > 1:
+                count[s.label] = count.get(s.label, 0) + 1
+                s = s.model_copy(update={"label": f"{s.label or ''} #{count[s.label]}".strip()})
+            series.append(s)
     if kind == "line" and yq == "intensity" and len(series) >= 2 and not ylog:
         series = stack_offsets(series, df)        # B-013: spectra are stacked, y numbers hidden (a.u.)
 

@@ -35,3 +35,4 @@
 | 2026-11-22 08:37 | 25 | B-035 GUI role 'Y error (±)' | committed | 105 tests | presets no longer take std columns as Y |
 | 2026-11-22 08:38 | 26 | B-036 Origin header rows | committed | 106 tests, bench 28/28 | before: the units row became the column names |
 | 2026-11-22 08:39 | 27 | B-037 encodings + Korean headers | committed | 109 tests, bench 28/28 | UTF-16 files used to fail with 'no numeric table' |
+| 2026-11-22 08:41 | 28 | B-038 side-by-side XY pairs | committed | 110 tests, bench 28/28 | correctness fix: no Y is drawn against another data set's X; duplicate names numbered #1, #2 |

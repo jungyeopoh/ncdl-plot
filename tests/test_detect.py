@@ -209,3 +209,20 @@ def test_korean_headers_any_encoding(tmp_path, enc):
                  "".join(f"{v / 10:g}\t{1e-9 * 10 ** (v / 10):g}\n" for v in range(-20, 21)), encoding=enc)
     spec = auto_spec(p)
     assert (spec.x.title, spec.y.title, spec.y.scale) == ("V_{G} (V)", "I_{D} (A)", "log")
+
+
+# ---------------------------------------------------------------- B-038 side-by-side data sets
+def test_side_by_side_xy_pairs(tmp_path):
+    import numpy as np
+    import pandas as pd
+    v1, v2 = np.linspace(-2, 2, 41), np.linspace(-3, 3, 31)
+    df = pd.DataFrame({"Vg (V)": pd.Series(v1), "Id (A)": pd.Series(1e-9 * 10 ** v1), "": pd.Series(dtype=float),
+                       "Vg (V) ": pd.Series(v2), "Id (A) ": pd.Series(1e-10 * 10 ** (v2 / 1.5))})
+    p = tmp_path / "pairs.xlsx"
+    df.to_excel(p, index=False)
+    spec = auto_spec(p)
+    assert [(s.x.strip(), s.y.strip()) for s in spec.series] == [("Vg (V)", "Id (A)")] * 2
+    assert spec.series[0].x != spec.series[1].x and spec.y2 is None
+    assert [s.label for s in spec.series] == ["I_{D} #1", "I_{D} #2"]
+    res = render(spec)
+    assert res.limits["x"] == (-3.0, 3.0) and not res.overlaps
