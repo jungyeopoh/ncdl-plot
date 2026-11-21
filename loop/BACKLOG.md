@@ -31,7 +31,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-010 | P1 | Curve-name labels (R-TEXT-03) placed at line ends in free space | no overlap warnings | todo |
 | B-011 | P1 | Paste from Excel, per-column multipliers (A -> uA) in GUI | paste test | done (home): Ctrl+V or dragging cells plots them, pasted table kept in ~/.ncdlplot/pasted; multipliers: automatic prefix + formula columns cover it |
 | B-012 | P1 | Categorical x + bars (4-bit states, accuracy comparison) | reservoir_states_4bit gallery | done (home): text X column -> category axis, grouped bars, wrap/tilt long names; 4-bit "0101" names still read as numbers |
-| B-013 | P1 | Offset stacking for spectra/traces; hide y ticks (a.u.) | spectra_stack gallery | todo |
+| B-013 | P1 | Offset stacking for spectra/traces; hide y ticks (a.u.) | spectra_stack gallery | done (home): several intensity spectra stack automatically, names beside the curves, no y ticks, tight range; "stack curves" checkbox for any figure |
 | B-014 | P1 | Fits: linear, exp, double exp (PPF), saturation; parameter table | ppf_fit gallery | done (home): numpy-only fits (linear, exp, 2-exp, saturation, power), dashed line, parameter box placed like a legend, Fit column + Checks table, PPF preset |
 | B-015 | P1 | CDF / histogram for device-to-device variation | cdf_variation gallery | done (home): plot type CDF or Histogram per curve; X takes the Y quantity, Y = cumulative probability (0-100 %) or count; log bins on log X |
 | B-016 | P0 | Instrument adapters: Keithley 4200A-SCS, lab SMU script output, Keysight B1500 | real sample files load with no column editing | done (cycle 8): Keithley 4200 xls/xlsx, 280/280 PI files; SMU script / B1500 wait for samples |

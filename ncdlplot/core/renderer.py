@@ -448,6 +448,8 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
         target = ax2 if (ax2 is not None and s.axis == "right") else ax
         x, y, _ = series_xy(s, tables[s.data])
         x, y = axis_absolute(spec, s, tables[s.data], x, y)
+        if s.y_offset and s.stat == "none":
+            y = y + s.y_offset
         lw, ms, mew = _sizes(s, k)
         mk = _marker_kw(s.color, s.marker, ms, mew, s.marker_fill)
         if s.stat == "cdf":    # B-015: sorted values vs cumulative probability (%), Hazen positions
@@ -519,7 +521,12 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
         res.limits["x"], res.tick_labels["x"] = _setup_category_axis(ax, spec.x, cats)
     else:
         res.limits["x"], res.tick_labels["x"] = _setup_axis(ax, "x", spec.x, xlo, xhi, xpos, res.warnings)
-    res.limits["y"], res.tick_labels["y"] = _setup_axis(ax, "y", spec.y, ylo, yhi, ypos, res.warnings,
+    stacked = any(s.visible and s.y_offset for s in spec.series)
+    yax = spec.y
+    if stacked and yax.range is None and yax.scale == "linear" and math.isfinite(ylo) and yhi > ylo:
+        span = yhi - ylo          # B-013: stacked curves fill the frame; the numbers mean nothing here
+        yax = yax.model_copy(update={"range": (ylo - 0.03 * span, yhi + 0.06 * span), "tick_labels": False})
+    res.limits["y"], res.tick_labels["y"] = _setup_axis(ax, "y", yax, ylo, yhi, ypos, res.warnings,
                                                         headroom=True)
     if ax2 is not None:
         y2lo, y2hi = T.finite_minmax(ys2)
@@ -550,6 +557,8 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
     apply_frame_style(ax, ax2, spec, k)
     if cats:
         ax.tick_params(axis="x", which="major", length=0)   # names sit under the bars, no tick marks
+    if stacked:
+        ax.tick_params(axis="y", which="both", length=0)    # offset curves: y ticks hidden (B-013)
 
     # R-SHADE-01: shaded regions behind everything, filled to the axis end
     for sh in spec.shades:
@@ -599,8 +608,10 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
             x, y, _ = series_xy(s, tables[s.data])
             draw_sweep_arrows(ax, x, y, s.color, _sizes(s, k)[0], k)
     legends = []
+    if stacked:   # B-013 / R-TEXT-03: each stacked curve is named next to itself instead of in a legend
+        _label_stacked(ax, spec, tables, base, res)
     for L in spec.legends:
-        if not L.visible:
+        if not L.visible or (stacked and L.entries == "auto"):
             continue
         entries = auto_entries(spec) if L.entries == "auto" else L.entries
         if not entries:
@@ -712,6 +723,33 @@ def _render_heatmap(spec: FigureSpec, tables, fig, ax, res: RenderResult, base: 
     layout.apply_size(fig, ax, spec.size, res)
     res.overlaps = layout.overlap_report(fig, ax, [])
     return res
+
+
+def _label_stacked(ax, spec: FigureSpec, tables, base: float, res: RenderResult) -> None:
+    """Name above the flatter end of each offset curve, in the curve colour."""
+    (x0, x1), (y0, y1) = sorted(ax.get_xlim()), sorted(ax.get_ylim())
+    reverse = ax.get_xlim()[0] > ax.get_xlim()[1]
+    for s in spec.series:
+        if not (s.visible and s.label):
+            continue
+        x, y, _ = series_xy(s, tables[s.data])
+        x, y = axis_absolute(spec, s, tables[s.data], x, y)
+        y = y + s.y_offset
+        ok = np.isfinite(x) & np.isfinite(y)
+        x, y = x[ok], y[ok]
+        if x.size < 2:
+            continue
+        w = 0.22 * (x1 - x0)
+        left = (x >= x0) & (x <= x0 + w)
+        right = (x <= x1) & (x >= x1 - w)
+        peak_l = y[left].max() if left.any() else np.inf
+        peak_r = y[right].max() if right.any() else np.inf
+        use_left = peak_l <= peak_r
+        top = min(peak_l, peak_r)
+        xa = x0 + 0.02 * (x1 - x0) if use_left else x1 - 0.02 * (x1 - x0)
+        ha = "left" if use_left != reverse else "right"
+        ax.text(xa, top + 0.02 * (y1 - y0), to_mathtext(s.label), ha=ha, va="bottom", color=s.color,
+                fontsize=theme.font_size("legend", base), zorder=5)
 
 
 def _unit_of(title: str) -> str:

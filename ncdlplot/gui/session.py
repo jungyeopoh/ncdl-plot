@@ -17,7 +17,7 @@ from ..core.preset import Preset
 from ..core.renderer import RenderResult, render
 from ..core.spec import Axis, FigureSpec, FrameStyle, Legend, Series, Size
 from ..export.save import save
-from ..io.detect import QUANTITIES, ColumnInfo, analyze, assign_roles, auto_spec, is_matrix
+from ..io.detect import QUANTITIES, ColumnInfo, analyze, assign_roles, auto_spec, is_matrix, stack_offsets
 from ..io.formulas import apply_formulas
 from ..io.loaders import read_table
 
@@ -47,6 +47,7 @@ class Session:
         self.axis: dict[str, dict] = {"x": {}, "y": {}, "y2": {}}
         self.series_style: dict[str, dict] = {}
         self.heatmap = False
+        self.stack: bool | None = None       # B-013: None = automatic (spectra stacked), True / False forced
         self.legend: dict = {}               # visible, loc, frame
         self.kind: str | None = None          # None = automatic (applies to all series)
         self.size = Size()
@@ -64,6 +65,7 @@ class Session:
         self.columns = assign_roles(analyze(self.df))
         self.roles = {c.name: (c.role if c.role in ROLES else "none") for c in self.columns}
         self.heatmap = is_matrix(self.df)      # B-019: confusion-matrix tables open as a heatmap
+        self.stack = None
         self.quantities = {}
         self.axis = {"x": {}, "y": {}, "y2": {}}
         self.series_style = {}
@@ -145,7 +147,7 @@ class Session:
 
     # ------------------------------------------------------------ undo / redo (B-025)
     STATE = ("roles", "quantities", "axis", "series_style", "legend", "kind", "size", "frame", "preset", "fixed",
-             "heatmap")
+             "heatmap", "stack")
 
     def snapshot(self) -> dict:
         return {k: copy.deepcopy(getattr(self, k)) for k in self.STATE} | {"formulas": dict(self.formulas)}
@@ -388,6 +390,11 @@ class Session:
             upd = {"kind": self.kind} if self.kind else {}
             upd.update({k: v for k, v in self.series_style.get(series_key(s), {}).items() if k in SERIES_KEYS})
             series.append(s.model_copy(update=upd) if upd else s)
+        if self.stack is True and len(series) > 1:
+            series = stack_offsets([s.model_copy(update={"y_offset": 0.0}) for s in series], self.df)
+            spec.y = spec.y.model_copy(update={"tick_labels": False})
+        elif self.stack is False:
+            series = [s.model_copy(update={"y_offset": 0.0}) for s in series]
         spec.series = series
         shown = [s for s in series if s.visible]
         if shown and all(s.stat != "none" for s in shown):

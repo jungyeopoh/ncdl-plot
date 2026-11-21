@@ -152,3 +152,30 @@ def test_heatmap_in_gui_and_back_to_lines(app):
     w.session.render()
     assert w.session.spec.heatmap is None
     w.close()
+
+
+# ---------------------------------------------------------------- B-013 stacked spectra
+def test_spectra_stacked_with_names():
+    spec = auto_spec(SYN / "raman_series.csv")
+    offs = [s.y_offset for s in spec.series]
+    assert offs == sorted(offs) and len(set(offs)) == 4 and spec.y.title == "Intensity (a.u.)"
+    res = render(spec)
+    names = [t.get_text() for t in res.ax.texts]
+    assert names == ["As-grown", "200 C", "300 C", "400 C"] and not res.ax.artists   # no legend box
+    assert not res.overlaps and all(not t for _, t in res.tick_labels["y"])
+
+
+def test_gui_stack_toggle(app):
+    from ncdlplot.gui.main_window import MainWindow
+    w = MainWindow()
+    w.load_file(str(SYN / "raman_series.csv"))
+    assert w.stack_box.isChecked()
+    w.stack_box.setChecked(False)
+    w.refresh()
+    assert not any(s.y_offset for s in w.session.spec.series)
+    w.load_file(str(SYN / "output_long.csv"))
+    assert not w.stack_box.isChecked()
+    w.stack_box.setChecked(True)
+    w.refresh()
+    assert len({s.y_offset for s in w.session.spec.series}) == len(w.session.spec.series)
+    w.close()

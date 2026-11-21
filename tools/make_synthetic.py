@@ -131,6 +131,14 @@ def main():
         f.write(TAG + "\nTrue \\ Predicted," + ",".join(str(j) for j in range(10)) + "\n")
         for i in range(10):
             f.write(f"{i}," + ",".join(str(v) for v in cm[i]) + "\n")
+    # 15. Raman spectra of four samples (B-013 stacking); same peaks, growing D-like band
+    rng_rs = np.random.default_rng(15)
+    k = np.linspace(1100, 1800, 701)
+    cols = {"Raman shift (cm-1)": k}
+    for i, name in enumerate(("As-grown", "200 C", "300 C", "400 C")):
+        cols[f"{name} (a.u.)"] = np.round(200 + (300 + 120 * i) / (1 + ((k - 1350) / 30) ** 2)
+                                          + 900 / (1 + ((k - 1590) / 18) ** 2) + 6 * rng_rs.standard_normal(k.size), 2)
+    write("raman_series.csv", pd.DataFrame(cols))
     print("wrote", sorted(q.name for q in OUT.iterdir()))
 
 

@@ -70,6 +70,7 @@ class Series(Strict):
     visible: bool = True
     arrows: Literal["none", "auto"] = "none"   # sweep-direction arrowheads on round-trip sweeps (B-006)
     axis: Literal["left", "right"] = "left"    # right = second y axis (B-005)
+    y_offset: float = 0.0                             # B-013: stacked spectra (added after factor and |y|)
     stat: Literal["none", "cdf", "hist"] = "none"     # B-015: distribution of the y values (x column unused)
     bins: Optional[int] = None                        # histogram bins (None = numpy 'auto')
     fit: Optional[Literal["linear", "exp", "double_exp", "saturation", "power"]] = None   # B-014

@@ -370,6 +370,9 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
                                  arrows="none"))  # F-006: PI adds arrows in PowerPoint; option stays
             i += 1
 
+    if kind == "line" and yq == "intensity" and len(series) >= 2 and not ylog:
+        series = stack_offsets(series, df)        # B-013: spectra are stacked, y numbers hidden (a.u.)
+
     y2a = None
     legend_needed = True
     if y2cs:
@@ -405,7 +408,7 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
             toks = sorted({_first_token(k.label) for k in ycs}, key=[_first_token(k.label) for k in ycs].index)
             if len(toks) == 1:
                 sym = axis_symbol(ColumnInfo(c.name, toks[0], c.unit, c.quantity, 1))
-            elif len(toks) <= 3:
+            elif len(toks) <= 3 and c.quantity != "intensity":   # sample names are not symbols (spectra)
                 sym = ", ".join(axis_symbol(k) for k in ycs)
             else:
                 sym = QUANTITIES.get(c.quantity, ("",))[0] or sym
@@ -422,6 +425,24 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
                       series=series, x=xa, y=ya, y2=y2a, legends=[Legend()] if legend_needed else [],
                       size=size or Size(), notes=notes)
     return spec
+
+
+def stack_offsets(series: list[Series], df: pd.DataFrame, gap: float = 0.1) -> list[Series]:
+    """B-013: first curve at the bottom; each next one lifted by the largest curve height (+10 %)."""
+    from ..core.renderer import row_mask
+    vals = []
+    for s in series:
+        v = df[s.y].to_numpy(dtype=float)[row_mask(df, s.where)] * s.y_factor
+        v = np.abs(v) if s.abs_y else v
+        vals.append(v[np.isfinite(v)])
+    heights = [float(v.max() - v.min()) if v.size else 0.0 for v in vals]
+    step = max(heights or [0.0]) * (1 + gap)
+    out, base = [], 0.0
+    for s, v in zip(series, vals):
+        lo = float(v.min()) if v.size else 0.0
+        out.append(s.model_copy(update={"y_offset": base - lo}))
+        base += step
+    return out
 
 
 def _norm_label(v) -> str:

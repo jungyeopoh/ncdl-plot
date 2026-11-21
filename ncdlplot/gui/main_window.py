@@ -585,7 +585,10 @@ class MainWindow(QMainWindow):
         self.leg_loc = _combo([(x, x) for x in LEGEND_LOCS])
         self.leg_frame = QCheckBox("frame")
         self.leg_frame.setChecked(True)
-        for w in (self.leg_show, self.leg_loc, self.leg_frame):
+        self.stack_box = QCheckBox("stack curves")
+        self.stack_box.setToolTip("offset each curve above the previous one (spectra); y numbers hidden")
+        self.stack_box.toggled.connect(self.on_stack)
+        for w in (self.leg_show, self.leg_loc, self.leg_frame, self.stack_box):
             leg.addWidget(w)
         leg.addStretch()
         pb.addLayout(leg)
@@ -933,6 +936,13 @@ class MainWindow(QMainWindow):
             (self.session.spec.y.scale if self.session.spec else "linear")
         sc.setCurrentIndex(sc.findData("linear" if cur == "log" else "log"))
 
+    def on_stack(self, on):
+        if self._building:
+            return
+        self.push_undo()
+        self.session.stack = bool(on)
+        self.timer.start()
+
     def on_legend(self, *_):
         self.push_undo()
         vis = self.leg_show.currentData()
@@ -984,6 +994,9 @@ class MainWindow(QMainWindow):
         self.figure_panel.show_auto_canvas(res.canvas_mm, res.frame_mm)
         if structure or self.plots.rowCount() != len(spec.series):
             self.populate_plots()
+        self._building = True
+        self.stack_box.setChecked(any(s.y_offset for s in spec.series))
+        self._building = False
         problems = [w for w in res.warnings if "Arial" not in w] + [f"overlap: {o}" for o in res.overlaps]
         for p in problems:
             self.messages.addItem(f"⚠ {p}")
