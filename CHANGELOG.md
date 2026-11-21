@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0.dev7 (2026-11-22, nightly, CAU work PC)
+- Keithley 4200A-SCS adapter (B-016): .xls/.xlsx exports with Data / Append<n> / Cycle<n> / Settings sheets load
+  with no column editing. The test setup decides X (the swept terminal; time for a list of pulse levels; pulse
+  number for PMU spot means) and Y (what the setup measures, not what it forces; formula columns G / R stay
+  available). Axis symbols from the terminals: FET V_{G}, I_{D}; one 2-terminal channel V, I; several channels
+  V_{A}, I_{B}. 2-12 runs become one series per run ("Run 2", "Cycle 3"); more runs are drawn as one line that
+  breaks between runs. Checked on all 280 PI files (samples/private, not committed).
+- Right axis with runs: one right series per run (no line jumping between runs); its colour is never a run colour.
+- Benchmark gallery uses synthetic files only (samples/private is skipped). Dependency: xlrd (.xls).
+
 ## 0.1.0.dev6 (2026-11-22, nightly)
 - Presets (F-014): left-most panel; pick a preset, drop a file; 8 built-in presets (transfer log/linear, output,
   memristor I-V, pulse response, LTP/LTD, retention/endurance, Raman/PL); save current as / update / delete; user

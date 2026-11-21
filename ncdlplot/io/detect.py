@@ -69,6 +69,7 @@ class ColumnInfo:
     role: str = "unused"          # x | y | group | constant | flag | unused
     features: dict = field(default_factory=dict)
     scores: dict = field(default_factory=dict)
+    symbol: str | None = None     # axis symbol from an instrument adapter (Keithley AI -> I)
 
 
 # ---------------------------------------------------------------- features
@@ -138,7 +139,20 @@ def guess(name: str, values: np.ndarray) -> ColumnInfo:
 
 
 def analyze(df: pd.DataFrame) -> list[ColumnInfo]:
-    return [guess(c, df[c].to_numpy(dtype=float)) for c in df.columns]
+    """Guess every column; instrument adapters (df.attrs["column_meta"]) override the guess."""
+    meta = df.attrs.get("column_meta", {}) or {}
+    dx, dy = df.attrs.get("default_x"), set(df.attrs.get("default_y", []) or [])
+    out = []
+    for c in df.columns:
+        info = guess(c, df[c].to_numpy(dtype=float))
+        m = meta.get(c)
+        if m:
+            info.quantity, info.unit, info.symbol = m["quantity"], m.get("unit", ""), m.get("symbol")
+            info.confidence = 0.95
+            info.features.update(x_hint=c == dx, y_hint=c in dy, group_hint=bool(m.get("group")),
+                                 skip=bool(m.get("skip")))
+        out.append(info)
+    return out
 
 
 # ---------------------------------------------------------------- roles
@@ -151,26 +165,31 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
             c.role = "constant"
         elif c.features.get("flag"):
             c.role = "flag"
-    free = [c for c in cols if c.role == "unused"]
+    free = [c for c in cols if c.role == "unused" and not c.features.get("skip")]
     if x is None:
         def xkey(c):
             pref = X_PREFERENCE.index(c.quantity) if c.quantity in X_PREFERENCE else len(X_PREFERENCE)
             shape = c.features.get("sweep") or c.features.get("monotonic") or c.features.get("repeating")
             step_var = c.features.get("blocks", False)  # a few repeated values = series parameter, not X
-            return (0 if shape else 1, 1 if step_var else 0, pref, cols.index(c))
+            hint = 0 if c.features.get("x_hint") else 1   # adapter: the swept terminal / time column
+            return (hint, 1 if c.features.get("group_hint") else 0, 0 if shape else 1, 1 if step_var else 0,
+                    pref, cols.index(c))
         cand = sorted(free, key=xkey)
         x = cand[0].name if cand else cols[0].name
     for c in cols:
         if c.name == x:
             c.role = "x"
     if group is None and y is None:
-        g = [c for c in cols if c.role == "unused" and c.features.get("blocks")]
+        g = [c for c in cols if c.role == "unused" and c.features.get("blocks") and not c.features.get("skip")]
+        g.sort(key=lambda c: 0 if c.features.get("group_hint") else 1)
         group = g[0].name if g else None
     for c in cols:
         if c.name == group:
             c.role = "group"
     if y is None:
-        rest = [c for c in cols if c.role == "unused"]
+        rest = [c for c in cols if c.role == "unused" and not c.features.get("skip")]
+        hinted = [c for c in rest if c.features.get("y_hint")]
+        rest = hinted or rest            # adapter: what the test measures (not formulas, not forced values)
         if rest:
             primary = min(rest, key=lambda c: (Y_PREFERENCE.index(c.quantity) if c.quantity in Y_PREFERENCE
                                                else 99, cols.index(c)))
@@ -183,7 +202,10 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
     if y2 is None and auto_y and y:
         # B-005: one other measured quantity (e.g. applied pulse voltage next to current) -> right axis
         primary_q = next(c.quantity for c in cols if c.name == y[0])
-        rest = [c for c in cols if c.role == "unused" and c.quantity not in ("unknown", "count", primary_q)]
+        rest = [c for c in cols if c.role == "unused" and c.quantity not in ("unknown", "count", primary_q)
+                and not c.features.get("skip")]
+        if any(c.features.get("y_hint") for c in cols):
+            rest = [c for c in rest if c.features.get("y_hint")]
         y2 = [c.name for c in rest] if rest and len({c.quantity for c in rest}) == 1 else []
     for c in cols:
         if c.name in (y2 or []):
@@ -194,6 +216,8 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
 # ---------------------------------------------------------------- labels
 def axis_symbol(c: ColumnInfo) -> str:
     """`VGS` -> V_{GS}; `Id` -> I_{D}; `GateV` -> V_{G}; `tpw` -> t_{pw}; `Time` -> Time."""
+    if c.symbol:
+        return c.symbol
     label = c.label.strip()
     tok = _first_token(label)
     if tok.lower() in KEITHLEY_SYMBOL:
@@ -318,6 +342,8 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
         for c in ycs:
             if gc is not None:
                 glab = f"{axis_symbol(gc)} = {gv:g} {gc.unit}".strip()
+                if gc.features.get("group_hint"):      # Keithley runs: "Run 2", "Cycle 3"
+                    glab = f"{axis_symbol(gc)} {gv:g}"
                 label = glab if len(ycs) == 1 else f"{axis_symbol(c)}, {glab}"
                 where = [Condition(col=gc.name, op="==", value=float(gv), tol=1e-9)]
             else:
@@ -341,11 +367,18 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
         f2, unit2 = _scale_for(y2cs[0], y2v, y2log)
         start = len(series)
         n2 = len(groups) * len(y2cs)
+        used = {s.color.upper() for s in series} | ({c.upper() for c in theme.LAB_GRADIENT} if ordered else set())
+        # next to a green->red run gradient, reds and magenta read as one more run: use blue first
+        pool = ["#0000FF", "#008080", "#8000FF", "#000080"] if ordered else theme.ORIGIN_COLORS[1:]
+        free = [c for c in pool if c.upper() not in used] or pool
         for j, c in enumerate(y2cs):
-            col = theme.ORIGIN_COLORS[(start + j) % 10] if not ordered else theme.ORIGIN_COLORS[1 + j % 9]
-            series.append(Series(data="d", x=xc.name, y=c.name, label=axis_symbol(c), kind=kind, color=col,
-                                 marker=theme.MARKER_CYCLE[(start + j) % 10], x_factor=xf, y_factor=f2, every=every,
-                                 abs_y=bool(y2log), axis="right", marker_size=msize))
+            # right-axis colour differs from every left series (Run 2 red vs a red V axis was ambiguous)
+            col = theme.ORIGIN_COLORS[(start + j) % 10] if not ordered and gc is None else free[j % len(free)]
+            for gv in groups:   # one right series per group: no line jumping from one run to the next
+                where = [Condition(col=gc.name, op="==", value=float(gv), tol=1e-9)] if gc is not None else []
+                series.append(Series(data="d", x=xc.name, y=c.name, label=axis_symbol(c), kind=kind, color=col,
+                                     marker=theme.MARKER_CYCLE[(start + j) % 10], x_factor=xf, y_factor=f2, every=every,
+                                     abs_y=bool(y2log), axis="right", marker_size=msize, where=where))
         if n_series == 1 and n2:
             series[0] = series[0].model_copy(update={"label": axis_symbol(ycs[0])})
         legend_needed = not (n_series == 1 and n2 == 1)  # one line per side: coloured axes say which is which

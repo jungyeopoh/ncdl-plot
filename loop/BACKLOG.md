@@ -11,7 +11,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | F-005 | P0 | Clipboard copy (Ctrl+C) and Save (Ctrl+S) buttons on the preview; check how PowerPoint sizes pasted images | paste into PPT keeps physical size (document the method) | done (cycle 7): Copy (PNG 600 dpi + SVG) / Save / Export; PI to check PowerPoint paste size |
 | F-006 | P0 | Sweep arrows off by default (PI adds arrows in PPT); keep as option | auto_spec never adds arrows | done (cycle 6) |
 | F-007 | P1 | Dual Y: left/right axis colours and separate tick settings per side | Y-right axis box in Graph panel | done (cycle 9): Y right has its own range, step, minor, colour, scale, |value| (test) |
-| F-008 | P1 | Optimal frame size/position from PI's Origin figures in the PPT figure sets -> default templates | needs PPT files | needs-PI (files coming) |
+| F-008 | P0 | Optimal frame size/position from PI's Origin figures in the PPT figure sets -> default templates (canvas, frame size + position, font sizes) | template set + PROPOSALS entry with before/after | doing: 8 PPTs, 573 Origin graph objects in samples/private |
 | F-009 | P0 | Default plot type for measured sweeps = line + symbols (symbols thinned to ~20 per curve) | transistor examples show line+symbol | done: voltage sweeps line+symbol (~20 symbols), pulse/cycle symbols, spectra/time lines |
 | F-010 | P0 | Notation shown rendered in the GUI: plot names (sub/superscript, Greek), title previews, insert buttons x_ x^ and Greek | Plots table shows V<sub>G</sub>; titles preview | done: Plots names rendered (editable legend text), 'Shown as' row, x_ x^ Greek buttons |
 | F-011 | P0 | Absolute value on/off per axis (|y|, also |x|) in the axes grid | toggle changes all series on that axis | done: Axis.absolute (auto / on / off) in axes grid for X, Y, Y right |
@@ -34,7 +34,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-013 | P1 | Offset stacking for spectra/traces; hide y ticks (a.u.) | spectra_stack gallery | todo |
 | B-014 | P1 | Fits: linear, exp, double exp (PPF), saturation; parameter table | ppf_fit gallery | todo |
 | B-015 | P1 | CDF / histogram for device-to-device variation | cdf_variation gallery | todo |
-| B-016 | P1 | Instrument adapters: Keithley 4200A-SCS, lab SMU script output, Keysight B1500 | real sample files load with no column editing | needs-PI (samples) |
+| B-016 | P0 | Instrument adapters: Keithley 4200A-SCS, lab SMU script output, Keysight B1500 | real sample files load with no column editing | done (cycle 8): Keithley 4200 xls/xlsx, 280/280 PI files; SMU script / B1500 wait for samples |
 | B-017 | P1 | Windows executable (PyInstaller) + user manual (PPT 100% check) | runs on a PC without Python | todo |
 | B-018 | P2 | Batch export: one template, many data files | 3 files -> 3 figures same frame | todo |
 | B-019 | P2 | Heatmap (confusion matrix) | gallery figure | todo |
@@ -47,3 +47,6 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-026 | P1 | GUI: open/save figure .json (re-edit a saved figure) from File menu | round trip | done (cycle 9): File > Open figure (.json) / drop a .json; texts, shades kept until roles change |
 | B-027 | P2 | Clipboard: EMF/vector paste for PowerPoint on Windows if PNG paste size is wrong | PI check | todo |
 | B-028 | P2 | Left panel fits 1080p without scrolling (legend row now just below the fold) | screenshot at 1920x1080 | todo |
+| B-029 | P1 | GUI: run picker for Keithley files (all runs / one Append or Cycle sheet; first/last N) | pick Run 3 only, preview updates | todo |
+| B-030 | P1 | Recipes from Keithley tests: endurance (HRS/LRS vs cycle from alternating reads), pulse read (I vs pulse number, sign) | gallery figure from synthetic look-alike | todo |
+| B-031 | P2 | Keithley Settings in the figure notes (compliance, sweep step, drain bias) for the Data tab | shown in Data tab | todo |

@@ -88,7 +88,104 @@ def main():
         f.write("DataName, Vg, Id, Ig\n")
         for x, y in zip(vg2, transfer(vg2, np.full(vg2.size, 0.0))):
             f.write(f"DataValue, {x:.4g}, {y:.6g}, {1e-12:.3g}\n")
+    keithley_files()
     print("wrote", sorted(q.name for q in OUT.iterdir()))
+
+
+# ---------------------------------------------------------------- Keithley 4200 look-alikes (B-016)
+def _kite_settings(blocks):
+    """Settings sheet rows: one block per run, newest first, like KITE exports."""
+    rows = []
+    for title, scalars, table in blocks:
+        rows += [["=" * 34], list(title), ["=" * 34]]
+        rows += [[k, v] for k, v in scalars]
+        rows.append([])
+        rows += [list(r) for r in table]
+        rows.append([])
+    return rows
+
+
+def _write_kite(name, runs, settings_rows):
+    """runs: list of (sheet, DataFrame). Writes .xls with xlwt (dev tool) or .xlsx with openpyxl."""
+    p = OUT / name
+    sheets = [(runs[0][0], runs[0][1]), ("Calc", None), ("Settings", settings_rows)] + runs[1:]
+    if p.suffix == ".xls":
+        import xlwt
+        wb = xlwt.Workbook()
+        for sname, obj in sheets:
+            ws = wb.add_sheet(sname)
+            if sname == "Calc":
+                ws.write(0, 0, TAG)
+            elif isinstance(obj, pd.DataFrame):
+                for j, c in enumerate(obj.columns):
+                    ws.write(0, j, c)
+                for i, row in enumerate(obj.itertuples(index=False), start=1):
+                    for j, v in enumerate(row):
+                        ws.write(i, j, float(v))
+            else:
+                for i, r in enumerate(obj):
+                    for j, v in enumerate(r):
+                        ws.write(i, j, v)
+        wb.save(str(p))
+    else:
+        from openpyxl import Workbook
+        wb = Workbook()
+        wb.remove(wb.active)
+        for sname, obj in sheets:
+            ws = wb.create_sheet(sname)
+            if sname == "Calc":
+                ws.append([TAG])
+            elif isinstance(obj, pd.DataFrame):
+                ws.append(list(obj.columns))
+                for row in obj.itertuples(index=False):
+                    ws.append([float(v) for v in row])
+            else:
+                for r in obj:
+                    ws.append(list(r) or [None])
+        wb.save(str(p))
+
+
+def keithley_files():
+    fet_table = [("Device Terminal", "Source", "Gate", "Drain"), ("Instrument", "GNDU", "SMU2", "SMU3"),
+                 ("Name", "N/A", "GateV", "DrainV"), ("Forcing Function", "Common", "Voltage Sweep", "Voltage Bias"),
+                 ("Master/Slave", "N/A", "Master", "N/A"), ("Start/Level", "0", "-20", "1"),
+                 ("Measure I", "N/A", "Measured", "Measured"), ("Measure V", "N/A", "Programmed", "Programmed")]
+    up = np.linspace(-20, 20, 81)
+    vg = np.concatenate([up, up[::-1]])
+    runs = []
+    for k, vth in enumerate((0.0, 2.0)):
+        th = np.where(np.arange(vg.size) < up.size, vth - 3, vth + 3)
+        runs.append(("Data" if k == 0 else f"Append{k}", pd.DataFrame({
+            "GateI": 1e-11 * (1 + 0.3 * rng.standard_normal(vg.size)), "GateV": vg,
+            "DrainI": transfer(vg / 6.0, th / 6.0), "DrainV": np.full(vg.size, 1.0)})))
+    blocks = [(("Append 1", "Latest Run"), [("Test Name", "Tranfer#1@1"), ("Mode", "Sweeping")], fet_table),
+              (("Initial Run",), [("Test Name", "Tranfer#1@1"), ("Mode", "Sweeping")], fet_table)]
+    _write_kite("keithley_transfer_like.xls", runs, _kite_settings(blocks))
+
+    # current-driven sweep (threshold switch), cycles 1..3, formula columns G and R
+    i_up = np.linspace(0, 5e-6, 51)
+    i = np.concatenate([i_up, i_up[::-1][1:]])
+    two = [("Device Terminal", "A", "B"), ("Instrument", "SMU2", "SMU3"), ("Name", "AI", "BV"),
+           ("Forcing Function", "Current Sweep", "Common"), ("Master/Slave", "Master", "N/A"),
+           ("Measure I", "Programmed", "N/A"), ("Measure V", "Measured", "N/A")]
+    runs = []
+    for k in range(3):
+        v = 0.2 + 0.6 * np.tanh(i / 1e-6) + 0.03 * k + 0.01 * rng.standard_normal(i.size)
+        runs.append(("Data" if k == 0 else f"Cycle{k + 1}",
+                     pd.DataFrame({"AI": i, "AV": v, "G": i / np.maximum(v, 1e-3), "R": v / np.maximum(i, 1e-9)})))
+    blocks = [((f"Cycle {k}", "Latest Run" if k == 3 else ""), [("Test Name", "CurrSW#1@1")], two)
+              for k in (3, 2, 1)]
+    _write_kite("keithley_currsweep_like.xlsx", runs, _kite_settings(blocks))
+
+    # PMU pulse read: spot means per pulse, channel A drives 0.1 V, channel B senses; no index column
+    n = 200
+    pmu = [("Terminal", "A", "B"), ("Name", "PMU1-1", "PMU1-2"), ("Forcing Function", "Pulse Train", "Pulse Train"),
+           ("Base", "0", "0"), ("Amplitude", "0.1", "0")]
+    ia = 2e-7 * (1 + 0.1 * np.sin(np.arange(n) / 15)) * (1 + 0.02 * rng.standard_normal(n))
+    df = pd.DataFrame({"ASMVHI": 0.087 + 0.0005 * rng.standard_normal(n), "ASMIHI": ia,
+                       "BSMVHI": 0.024 + 0.0002 * rng.standard_normal(n), "BSMIHI": -ia * 0.999})
+    blocks = [(("Latest Run",), [("Test Name", "pulse_read#1@1"), ("Pulse Mode", "PIV Discrete Pts")], pmu)]
+    _write_kite("keithley_pulse_read_like.xls", [("Data", df)], _kite_settings(blocks))
 
 
 if __name__ == "__main__":

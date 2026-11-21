@@ -106,9 +106,19 @@ def read_excel_table(path: str | Path, sheet=None) -> pd.DataFrame:
     return df
 
 
+_KEITHLEY_CACHE: dict[tuple, object] = {}
+
+
 def read_table(path: str | Path, sheet=None) -> pd.DataFrame:
     path = Path(path)
     if path.suffix.lower() in (".xlsx", ".xlsm", ".xls"):
+        from . import keithley
+        if keithley.is_keithley(path):   # B-016: runs, settings and column meaning from the test setup
+            key = (str(path.resolve()), path.stat().st_mtime_ns)
+            if key not in _KEITHLEY_CACHE:
+                _KEITHLEY_CACHE.clear()
+                _KEITHLEY_CACHE[key] = keithley.read_keithley(path)
+            return keithley.to_frame(_KEITHLEY_CACHE[key], sheet if isinstance(sheet, str) else None)
         return read_excel_table(path, sheet)
     return read_text_table(path)
 

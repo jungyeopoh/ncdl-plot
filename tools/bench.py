@@ -29,6 +29,8 @@ def cases():
     for p in sorted((ROOT / "examples" / "R7a").glob("Fig_R7a_*.json")):
         yield p.stem, (lambda p=p: (FigureSpec.load(p), p.parent))
     for p in sorted((ROOT / "samples").rglob("*")):
+        if "private" in p.relative_to(ROOT / "samples").parts:
+            continue   # PI files: checked privately, never part of the shared gallery
         if p.is_file() and p.suffix.lower() in (".csv", ".txt", ".tsv", ".xlsx", ".xls", ".dat"):
             yield "auto_" + p.stem, (lambda p=p: (auto_spec(p), ROOT))
 
