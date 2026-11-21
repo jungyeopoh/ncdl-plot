@@ -722,6 +722,8 @@ class MainWindow(QMainWindow):
     def populate_columns(self):
         self._building = True
         cols = self.session.columns
+        self.table.clearContents()       # old combos must not linger under the new ones (seen after a reload)
+        self.table.setRowCount(0)
         self.table.setRowCount(len(cols))
         for i, c in enumerate(cols):
             item = QTableWidgetItem(c.name)
