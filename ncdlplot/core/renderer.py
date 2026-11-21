@@ -482,7 +482,8 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
                                 zorder=s.z if s.z is not None else 2.5, **_bar_kw(s, k)):
                 r.set_gid("ncdl-bar")   # legend placement treats bars as data (shades are not)
             xs.append(np.concatenate([x[ok] + off - w / 2, x[ok] + off + w / 2]))
-            yb = y[ok]
+            eb = _draw_errors(target, s, tables[s.data], x + off, y, k, ms)
+            yb = y[ok] if eb is None else np.concatenate([y[ok], eb])
             if not ((spec.y2 if target is ax2 else spec.y) or Axis()).scale == "log":
                 yb = np.append(yb, 0.0)          # bars start at zero: the axis must show it
             (ys2 if target is ax2 else ys).append(yb)
@@ -510,6 +511,9 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
                         zorder=s.z if s.z is not None else 3.5, **mk)
         xs.append(x)
         (ys2 if target is ax2 else ys).append(y)
+        eb = _draw_errors(target, s, tables[s.data], x, y, k, ms)
+        if eb is not None:
+            (ys2 if target is ax2 else ys).append(eb)
         if s.fit:
             _draw_fit(target, s, si, x, y, lw, res)
 
@@ -810,6 +814,23 @@ def _label_curve_ends(fig, ax, spec: FigureSpec, tables, base: float, res: Rende
 def _unit_of(title: str) -> str:
     m = re.search(r"\(([^()]*)\)\s*$", title or "")
     return m.group(1) if m else ""
+
+
+def _draw_errors(target, s: Series, df: pd.DataFrame, x, y, k: float, ms: float) -> np.ndarray | None:
+    """B-035: vertical ± error bars with caps in the series colour; returns y-e and y+e for the range."""
+    if not s.yerr or s.yerr not in df.columns or s.stat != "none":
+        return None
+    e = np.abs(df[s.yerr].to_numpy(dtype=float)[row_mask(df, s.where)] * s.y_factor)
+    if e.size != x.size:
+        return None
+    w = theme.AT15["ref_w"] * k
+    ok = np.isfinite(x) & np.isfinite(y) & np.isfinite(e)
+    bar = s.kind == "bar"      # on bars: black, drawn over the bar (a red bar with a red bar-error is invisible)
+    color = theme.FRAME_COLOR if (bar and s.marker_fill == "filled") else s.color
+    z = (s.z if s.z is not None else (2.5 if bar else 3)) + (0.1 if bar else -0.1)
+    target.errorbar(x[ok], y[ok], yerr=e[ok], fmt="none", ecolor=color, elinewidth=w, capthick=w,
+                    capsize=0.6 * ms, zorder=z)
+    return np.concatenate([y[ok] - e[ok], y[ok] + e[ok]])
 
 
 def _draw_fit(target, s: Series, si: int, x, y, lw: float, res: RenderResult) -> None:

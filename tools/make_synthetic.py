@@ -139,6 +139,17 @@ def main():
         cols[f"{name} (a.u.)"] = np.round(200 + (300 + 120 * i) / (1 + ((k - 1350) / 30) ** 2)
                                           + 900 / (1 + ((k - 1590) / 18) ** 2) + 6 * rng_rs.standard_normal(k.size), 2)
     write("raman_series.csv", pd.DataFrame(cols))
+    # 16. accuracy vs epoch, mean and standard deviation over 5 runs (B-035 error bars)
+    rng_ep = np.random.default_rng(16)
+    ep = np.arange(1, 21)
+    mean = 96 - 60 * np.exp(-ep / 3.0)
+    write("epoch_accuracy.csv", pd.DataFrame({"Epoch": ep, "Accuracy (%)": np.round(mean, 2),
+                                              "Std (%)": np.round(2.5 * np.exp(-ep / 8) + 0.3 * rng_ep.random(ep.size), 2)}))
+    with open(OUT / "dataset_accuracy_err.csv", "w", encoding="utf-8") as f:
+        f.write(TAG + "\nDataset,Software (%),Software std (%),This work (%),This work std (%)\n")
+        for name, a, sa, b, sb in (("MNIST", 98.1, 0.2, 96.9, 0.6), ("Fashion-MNIST", 89.5, 0.5, 86.2, 1.1),
+                                   ("CIFAR-10", 81.3, 0.9, 74.8, 1.8)):
+            f.write(f"{name},{a},{sa},{b},{sb}\n")
     print("wrote", sorted(q.name for q in OUT.iterdir()))
 
 

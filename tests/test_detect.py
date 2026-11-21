@@ -169,3 +169,16 @@ def test_instrument_names_confident():
     cols = {c.name: c for c in analyze(read_table(SYN / "transfer_keithley_like.csv"))}
     assert all(cols[n].confidence >= 0.9 for n in ("GateV", "DrainI", "GateI"))
     assert cols["GateV"].quantity == "voltage" and cols["DrainI"].quantity == "current"
+
+
+# ---------------------------------------------------------------- B-035 error bars
+def test_error_columns_become_error_bars():
+    spec = auto_spec(SYN / "epoch_accuracy.csv")
+    assert [(s.y, s.yerr) for s in spec.series] == [("Accuracy (%)", "Std (%)")]
+    res = render(spec)
+    assert len(res.ax.collections) >= 1 and not res.overlaps
+    spec = auto_spec(SYN / "dataset_accuracy_err.csv")
+    assert [s.yerr for s in spec.series] == ["Software std (%)", "This work std (%)"]
+    assert all(s.kind == "bar" for s in spec.series)
+    assert read_table(SYN / "dataset_accuracy_err.csv")["Dataset"].tolist()[0] == "MNIST"
+    assert not render(spec).overlaps

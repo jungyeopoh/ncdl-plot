@@ -15,6 +15,7 @@
 - Detection: prefixed header units (ms, µA) kept as written (B-033); instrument terminal names 90-100 % (B-021);
   header rows whose names are numbers (0, 1, 2 ...) are read as headers; V_{RESET}-style subscripts.
 - GUI: fits 1920x1080 without scrolling (B-028); table columns sized to their widgets.
+- Error bars (B-035): a "<Y> std" / "Std" / "error" column next to a Y column draws ± bars (black over filled bars).
 - CI: Windows build green (Qt teardown crash after passing tests fixed); artifact NCDLPlot-windows-nightly.
 
 ## 0.1.0.dev7 (2026-11-22, nightly, CAU work PC)

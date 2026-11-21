@@ -53,6 +53,7 @@ WORDS = {
 }
 KEITHLEY_SYMBOL = {"gatev": "V_{G}", "drainv": "V_{D}", "sourcev": "V_{S}", "draini": "I_{D}",
                    "gatei": "I_{G}", "sourcei": "I_{S}"}
+ERROR_RE = re.compile(r"(?i)(?:^|[\s_\-(])(?:std|stdev|sd|sem|se|err|error|errors|dev|deviation|σ)(?:$|[\s_\-)])|±")
 X_PREFERENCE = ["time", "frequency", "count", "wavenumber", "energy", "wavelength", "temperature", "voltage"]
 Y_PREFERENCE = ["current", "conductance", "resistance", "intensity", "capacitance", "frequency", "percent",
                 "voltage", "charge", "power", "time", "unknown"]
@@ -155,6 +156,8 @@ def analyze(df: pd.DataFrame) -> list[ColumnInfo]:
                                   features={"n": n, "unique": int(df[c].nunique()), "categorical": True}))
             continue
         info = guess(c, df[c].to_numpy(dtype=float))
+        if ERROR_RE.search(info.label):          # B-035: "Std (%)", "Accuracy SD", "error", "±"
+            info.features["error"] = True
         m = meta.get(c)
         if m:
             info.quantity, info.unit, info.symbol = m["quantity"], m.get("unit", ""), m.get("symbol")
@@ -175,7 +178,7 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
             c.role = "constant"
         elif c.features.get("flag"):
             c.role = "flag"
-    free = [c for c in cols if c.role == "unused" and not c.features.get("skip")]
+    free = [c for c in cols if c.role == "unused" and not c.features.get("skip") and not c.features.get("error")]
     if x is None:
         def xkey(c):
             pref = X_PREFERENCE.index(c.quantity) if c.quantity in X_PREFERENCE else len(X_PREFERENCE)
@@ -198,7 +201,7 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
             c.role = "group"
     if y is None:
         rest = [c for c in cols if c.role == "unused" and not c.features.get("skip")
-                and not c.features.get("categorical")]
+                and not c.features.get("categorical") and not c.features.get("error")]
         hinted = [c for c in rest if c.features.get("y_hint")]
         rest = hinted or rest            # adapter: what the test measures (not formulas, not forced values)
         if rest:
@@ -214,7 +217,7 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
         # B-005: one other measured quantity (e.g. applied pulse voltage next to current) -> right axis
         primary_q = next(c.quantity for c in cols if c.name == y[0])
         rest = [c for c in cols if c.role == "unused" and c.quantity not in ("unknown", "count", "category", primary_q)
-                and not c.features.get("skip")]
+                and not c.features.get("skip") and not c.features.get("error")]
         if any(c.features.get("y_hint") for c in cols):
             rest = [c for c in rest if c.features.get("y_hint")]
         y2 = [c.name for c in rest] if rest and len({c.quantity for c in rest}) == 1 else []
@@ -427,6 +430,24 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
                                                           formulas=dict(formulas or {}))},
                       series=series, x=xa, y=ya, y2=y2a, legends=[Legend()] if legend_needed else [],
                       size=size or Size(), notes=notes)
+    return attach_errors(spec, cols)
+
+
+def attach_errors(spec: FigureSpec, cols: list[ColumnInfo]) -> FigureSpec:
+    """B-035: an error column right after a Y column (or named '<Y> std') gives that series ± bars."""
+    names = [c.name for c in cols]
+    err = {c.name for c in cols if c.features.get("error")}
+    out = []
+    for s in spec.series:
+        e = None
+        i = names.index(s.y) if s.y in names else -1
+        if 0 <= i < len(names) - 1 and names[i + 1] in err:
+            e = names[i + 1]
+        else:
+            lab = split_header(s.y)[0].lower()
+            e = next((n for n in err if split_header(n)[0].lower().startswith(lab + " ")), None)
+        out.append(s.model_copy(update={"yerr": e}) if e and s.yerr is None else s)
+    spec.series = out
     return spec
 
 
@@ -497,10 +518,11 @@ def _category_spec(path: Path, sheet, df: pd.DataFrame, xc: ColumnInfo, ycs: lis
     unit = yunit or ycs[0].unit
     ya = Axis(title=f"{sym} ({unit})" if unit else sym)
     xa = Axis(title=xc.label if xc.label.lower() not in ("name", "sample", "col1") else "")
-    return FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path),
+    spec = FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path),
                                                           formulas=dict(formulas or {}))},
                       series=series, x=xa, y=ya, legends=[Legend()] if n > 1 else [], size=size or Size(),
                       notes=notes)
+    return attach_errors(spec, analyze(df))
 
 
 def describe(path, sheet=None) -> str:

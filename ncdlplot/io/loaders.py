@@ -84,6 +84,8 @@ def read_text_table(path: str | Path) -> pd.DataFrame:
             all(_is_num(c) for r in rows[1:] for c in r if c.strip()):
         # a header whose names are mostly numbers ("True \ Predicted, 0, 1, 2 ...") is still a header
         header, rows, start, nrows = [c.strip() for c in rows[0]], rows[1:], start + 1, nrows - 1
+    if not labelled and ncol >= 2 and all(r and r[0].strip() and not _is_num(r[0]) for r in rows):
+        labelled = True       # mostly numbers, but the first column is names (MNIST, Fashion-MNIST ...)
     if header is None and start > 0:
         h = _split(lines[start - 1], delim)
         if len(h) == ncol and not all(_is_num(c) for c in h):
@@ -160,6 +162,11 @@ def read_excel_table(path: str | Path, sheet=None) -> pd.DataFrame:
         if len(lab) >= 2 and lab[0] > 0:
             start, label_col = lab[0], raw.columns[first[lab[0]]]
     start = start or 0
+    if label_col is None:     # numbers with a first column of names
+        data = raw.iloc[start:]
+        filled = [c for c in raw.columns if data[c].notna().any()]
+        if len(filled) >= 2 and data[filled[0]].dropna().map(lambda v: isinstance(v, str)).all():
+            label_col = filled[0]
     header = [str(c) for c in raw.iloc[start - 1]] if start > 0 else [f"col{i + 1}" for i in range(raw.shape[1])]
     df = raw.iloc[start:].apply(pd.to_numeric, errors="coerce")
     if label_col is not None:
