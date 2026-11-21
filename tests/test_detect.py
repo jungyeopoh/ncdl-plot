@@ -277,3 +277,14 @@ def test_device_ids_are_not_dates(tmp_path):
     df = read_table(p)
     assert df["Device"].tolist() == ["1-1", "1-2", "2-1", "2-2"]
     assert auto_spec(p).series[0].kind == "bar"
+
+
+def test_side_by_side_pairs_csv_duplicate_names(tmp_path):
+    import numpy as np
+    p = tmp_path / "pairs.csv"
+    v1, v2 = np.linspace(-2, 2, 41), np.linspace(-3, 3, 41)
+    p.write_text("Vg (V),Id (A),Vg (V),Id (A)\n" + "".join(
+        f"{a:g},{1e-9 * 10 ** a:.4g},{b:g},{1e-10 * 10 ** (b / 1.5):.4g}\n" for a, b in zip(v1, v2)), encoding="utf-8")
+    spec = auto_spec(p)
+    assert [(s.x, s.y) for s in spec.series] == [("Vg (V)", "Id (A)"), ("Vg (V).1", "Id (A).1")]
+    assert spec.y2 is None

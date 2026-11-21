@@ -44,3 +44,4 @@
 | 2026-11-22 08:51 | 33 | B-041 on/off and SS in Checks | committed | 113 tests, bench 28/28 | memristor I-V excluded (not a gate sweep) |
 | 2026-11-22 08:54 | 34 | B-042 device names as series | committed | 117 tests, bench 28/28 | repeated names = Series by; unique names = category axis |
 | 2026-11-22 08:55 | 35 | B-039 guard: device IDs (1-2, 3-1) are not dates; README | committed | 118 tests | - |
+| 2026-11-22 08:57 | 36 | B-038 follow-up: repeated CSV headers ('Vg (V).1') keep their unit and pair correctly | committed | 118 tests, bench 28/28 | found by re-checking my own B-038 with CSV instead of Excel |

@@ -19,6 +19,7 @@ BRACKET = re.compile(r"^\s*(?P<name>.*?)\s*[\(\[](?P<unit>[^\)\]]*)[\)\]]\s*$")
 def split_header(header: str) -> tuple[str, str]:
     """`VDS (V)` -> (VDS, V); `Id[A]` -> (Id, A); `VDS_V` -> (VDS, V); `Imeas_VGS-1.5_uA` -> (Imeas_VGS-1.5, uA)."""
     h = str(header).strip()
+    h = re.sub(r"(?<=[)\]])\.\d+$", "", h)      # "Vg (V).1": suffix added to a repeated column name
     m = BRACKET.match(h)
     if m and m.group("name"):
         return m.group("name").strip(), normalize_unit(m.group("unit").strip())
