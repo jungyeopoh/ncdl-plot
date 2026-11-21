@@ -255,3 +255,18 @@ def test_error_role_switches_bars(app):
     assert s.build().series[0].yerr is None
     s.set_role("Std (%)", "yerr")
     assert s.build().series[0].yerr == "Std (%)"
+
+
+def test_new_features_survive_save_and_reopen(tmp_path, monkeypatch):
+    from ncdlplot.gui.session import Session, series_key
+    monkeypatch.chdir(ROOT)
+    s = Session()
+    s.load("samples/synthetic/ppf.csv")          # a relative path must still re-open from another folder
+    s.build()
+    s.set_series(series_key(s.spec.series[0]), fit="double_exp", fit_text=True, kind="scatter")
+    r = s.render()
+    s.export(tmp_path, "ppf", ("svg",))
+    t = Session()
+    t.load_figure(str(tmp_path / "ppf.json"))
+    r2 = t.render()
+    assert t.spec.series[0].fit == "double_exp" and r2.fits and r.limits == r2.limits

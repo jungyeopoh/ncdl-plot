@@ -65,7 +65,7 @@ class Session:
 
     # ------------------------------------------------------------ data
     def load(self, path, sheet=None) -> None:
-        self.path, self.sheet = Path(path), sheet
+        self.path, self.sheet = Path(path).resolve(), sheet   # absolute: saved figures re-open from anywhere
         self.formulas = {}
         self.df = read_table(self.path, sheet)
         self.columns = assign_roles(analyze(self.df))

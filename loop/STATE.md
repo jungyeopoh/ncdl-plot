@@ -8,7 +8,7 @@
 - PI files (never committed): `samples/private/FigureSet/*.pptx` (8 figure sets, 573 Origin graph objects) and
   `samples/private/RawData/**.xls` (280 Keithley 4200 exports). If the container was reset, stage them again from
   the connected folder `_General/ncdl_plot_Example` (device_stage_files) and copy into samples/private/.
-- Gates: 118 tests pass (incl. headless GUI, private Keithley check when samples/private exists); bench 28/28 clean;
+- Gates: 119 tests pass (incl. headless GUI, private Keithley check when samples/private exists); bench 28/28 clean;
   Windows build green on GitHub Actions (artifact NCDLPlot-windows-nightly).
 - Fonts here: Liberation Sans Bold (Arial not installed in the workspace; Windows PCs have Arial).
 
