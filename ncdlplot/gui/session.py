@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import io
 import json
+import re
 from pathlib import Path
 
 from ..core import preset as presets
@@ -460,6 +461,32 @@ class Session:
     def preview_png(self, dpi: float = 110) -> bytes:
         self.render()
         return self.png(dpi)
+
+    def device_numbers(self) -> list[tuple[str, str]]:
+        """B-041: on/off ratio and SS for every current-vs-voltage curve (Checks tab)."""
+        from ..core.extract import describe, transfer_numbers
+        from ..core.renderer import row_mask
+        from ..io.units import unit_base
+        if self.spec is None or self.df is None or self.spec.heatmap is not None:
+            return []
+        info = {c.name: c for c in self.columns}
+        out = []
+        for s in self.spec.series:
+            if not s.visible or s.stat != "none" or s.x not in self.df.columns or s.y not in self.df.columns:
+                continue
+            if self.quantity(s.x) != "voltage" or self.quantity(s.y) != "current":
+                continue
+            xl = info[s.x].label if s.x in info else str(s.x)
+            if not re.match(r"(?i)\s*(v_?\{?g|vgs|gate|게이트)", xl):    # gate sweeps only (not memristor I-V)
+                continue
+            m = row_mask(self.df, s.where)
+            fx = unit_base(info[s.x].unit)[0] if s.x in info and info[s.x].unit else 1.0
+            fy = unit_base(info[s.y].unit)[0] if s.y in info and info[s.y].unit else 1.0
+            n = transfer_numbers(self.df[s.x].to_numpy(dtype=float)[m] * fx,
+                                 self.df[s.y].to_numpy(dtype=float)[m] * fy)
+            if n:
+                out.append((s.label or s.y, describe(n)))
+        return out
 
     def export(self, out_dir, basename: str | None = None, formats=("svg", "pdf", "png")) -> list[Path]:
         res = self.result or self.render()

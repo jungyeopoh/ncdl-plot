@@ -196,3 +196,22 @@ def test_curve_names_instead_of_legend(name):
     assert sorted(t.get_text() for t in res.ax.texts) == sorted(labels) or \
         len(res.ax.texts) == len(labels)
     assert not res.ax.artists and not res.overlaps, res.overlaps
+
+
+# ---------------------------------------------------------------- B-041 transistor numbers
+def test_transfer_numbers():
+    from ncdlplot.core.extract import transfer_numbers
+    from ncdlplot.gui.session import Session
+    vg = np.linspace(-2, 2, 81)
+    i = 1e-12 + 1 / (1 / (1e-12 * 10 ** ((vg + 1.5) / 0.08)) + 1 / 1e-5)
+    n = transfer_numbers(vg, i)
+    assert n["ss_mv_dec"] == pytest.approx(80, rel=0.03) and n["on_off"] > 1e6
+    assert transfer_numbers(vg, np.full(vg.size, 1e-9)) is None          # flat: not a transfer curve
+    s = Session()
+    s.load(str(SYN / "b1500_like.csv"))
+    s.render()
+    (name, txt), = s.device_numbers()
+    assert "SS 25" in txt and "on/off" in txt                            # synthetic SS = 250 mV/dec
+    s.load(str(SYN / "memristor_iv.txt"))
+    s.render()
+    assert s.device_numbers() == []                                      # not a gate sweep

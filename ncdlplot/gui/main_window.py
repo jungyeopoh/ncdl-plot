@@ -1026,6 +1026,11 @@ class MainWindow(QMainWindow):
             self.messages.addItem(f"⚠ {p}")
         if not problems:
             self.messages.addItem("✓ no overlaps, all tick labels inside the axes")
+        try:                 # B-041: transistor numbers for current-vs-voltage curves
+            for name, txt in self.session.device_numbers():
+                self.messages.addItem(f"▸ {plain(name)}: {txt}")
+        except Exception:    # noqa: BLE001 - a helper line must never break the preview
+            pass
         for f in res.fits:   # B-014 parameter table (copy from here into the paper / SI)
             pars = ", ".join(f"{k} = {v:.4g}" for k, v in f["params"].items())
             self.messages.addItem(f"ƒ {f['label']}: {f['equation']} · {pars} · R² = {f['r2']:.4f} (n = {f['n']})")
