@@ -6,7 +6,7 @@ from matplotlib.legend import Legend as MplLegend
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 from matplotlib.text import Text
-from matplotlib.transforms import Bbox
+from matplotlib.transforms import Bbox, ScaledTranslation
 
 MM = 1.0 / 25.4
 LOC_ORDER = ["upper left", "upper right", "lower right", "lower left", "upper center",
@@ -157,3 +157,64 @@ def overlap_report(fig, ax, legends) -> list[str]:
             if bbs[i].overlaps(bbs[i + 1]):
                 out.append(f"tick labels '{labs[i].get_text()}' and '{labs[i + 1].get_text()}' collide")
     return out
+
+
+# ---------------------------------------------------------------- axis titles at a fixed distance (R-AXIS-09)
+def _title_axes(ax, ax2, spec):
+    out = []
+    for which, a, axis in (("x", spec.x, ax.xaxis), ("y", spec.y, ax.yaxis),
+                           ("y2", spec.y2, ax2.yaxis if ax2 is not None else None)):
+        if axis is not None and a is not None and a.title_offset_mm is not None and a.title:
+            out.append((which, axis))
+    return out
+
+
+def place_titles(fig, ax, ax2, spec, offsets: dict | None = None) -> None:
+    """Put each axis title's baseline `title_offset_mm` from its frame edge (the way the PI's Origin graphs are
+    measured: x title baseline 9.7 mm below the frame, y title baseline 9.6 mm left of it). Physical offsets,
+    so they hold whatever the canvas size; titles without an offset keep matplotlib's automatic padding."""
+    offsets = offsets or {}
+    for which, axis in _title_axes(ax, ax2, spec):
+        a = getattr(spec, which)
+        off = offsets.get(which, a.title_offset_mm) * MM
+        lab = axis.label
+        if which == "x":
+            axis.set_label_coords(0.5, 0.0, transform=ax.transAxes + ScaledTranslation(0, -off, fig.dpi_scale_trans))
+            lab.set_va("baseline")
+        else:
+            host = ax if which == "y" else ax2
+            x0, dx = (0.0, -off) if which == "y" else (1.0, off)
+            axis.set_label_coords(x0, 0.5, transform=host.transAxes + ScaledTranslation(dx, 0, fig.dpi_scale_trans))
+            lab.set_rotation_mode("anchor")
+            lab.set_ha("center")
+            lab.set_va("baseline")
+
+
+def push_titles_clear(fig, ax, ax2, spec, gap_mm: float = 0.5) -> list[str]:
+    """A fixed title offset must not run into wide tick labels (10^-12, -0.0005): move such a title out just
+    enough and say so. Returns warnings; call after a layout pass, then lay out again."""
+    r = fig.canvas.get_renderer()
+    warns, new = [], {}
+    dpi = fig.dpi
+    for which, axis in _title_axes(ax, ax2, spec):
+        tb = axis.label.get_window_extent(r)
+        labs = [t.get_window_extent(r) for t in axis.get_ticklabels() if t.get_visible() and t.get_text()]
+        if not labs:
+            continue
+        g = gap_mm * MM * dpi
+        if which == "x":
+            need = tb.y1 - (min(b.y0 for b in labs) - g)
+        elif which == "y":
+            need = tb.x1 - (min(b.x0 for b in labs) - g)
+        else:
+            need = (max(b.x1 for b in labs) + g) - tb.x0
+        if need > 0:
+            a = getattr(spec, which)
+            new[which] = a.title_offset_mm + need / dpi / MM
+            warns.append(f"{which} title moved out to {new[which]:.1f} mm (tick labels wider than the "
+                         f"{a.title_offset_mm:.1f} mm title offset)")
+    if new:
+        place_titles(fig, ax, ax2, spec, {w: new.get(w, getattr(spec, w).title_offset_mm)
+                                          for w, _ in _title_axes(ax, ax2, spec)})
+    return warns
+

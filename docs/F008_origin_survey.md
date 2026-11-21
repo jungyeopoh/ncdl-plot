@@ -49,6 +49,11 @@ relative to its Origin page.
   (titles 14 pt by R-FONT-03), ticks in 3.6 / 1.6 pt.
 - `Origin PI 14 pt labels (frame 74 x 60 mm)`: same page, frame 73.94 x 59.60 at 22.23 / 5.76, base 14.2 pt.
 - `Origin PI square (frame 55 x 58 mm)`: page 81.28 x 81.28, frame 55.22 x 58.19 at 14.51 / 9.38, base 10 pt.
+- `Origin PI 100 x 80 page (frame 75 x 64 mm)`: page 100.0 x 80.0, frame 74.66 x 63.60 at 14.99 / 4.10, base 10.8 pt.
+
+Axis title baselines (frame edge to title baseline, medians): 11/14 pt sets x 9.7 mm, y 9.6 mm (y varies 2.9-11.2 mm
+with tick label width); 14 pt sets x 13.3, y 13.7; 100 x 80 page x 11.1, y 8.2; square x 8.7 (y not reliable). The
+presets carry these as `title_offset_mm`; a y title moves out when long labels such as 10^-12 need the room.
 
 Making the standard template the default for every figure is proposal P-6 (loop/PROPOSALS.md); shorter ticks are P-7.
 Both wait for the PI.
@@ -57,4 +62,4 @@ Both wait for the PI.
 
 - Text sizes come from the font height in the preview (Arial em size); superscript exponents (10^-6) are smaller
   texts and are not counted as tick labels.
-- Axis title gaps are measured from the text reference point and are not yet used (R-AXIS-09 follow-up).
+- Axis title gaps are measured from the text reference point (baseline for Origin's left/baseline alignment).

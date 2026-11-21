@@ -62,6 +62,7 @@ def test_wmf_frame_ticks_and_fonts():
 
 
 @pytest.mark.parametrize("name,frame", [("Origin PI standard (frame 74 x 60 mm)", (74.11, 59.65)),
+                                        ("Origin PI 100 x 80 page (frame 75 x 64 mm)", (74.66, 63.6)),
                                         ("Origin PI square (frame 55 x 58 mm)", (55.22, 58.19))])
 def test_origin_template_presets_reproduce_the_frame(name, frame):
     from ncdlplot.core import preset as presets
@@ -70,7 +71,37 @@ def test_origin_template_presets_reproduce_the_frame(name, frame):
     from ncdlplot.io.detect import auto_spec
     pr = next(p for p, _, _ in presets.available() if p.name == name)
     spec = auto_spec(ROOT / "samples" / "synthetic" / "memristor_iv.txt")
-    spec = spec.model_copy(update={"size": pr.size, "frame": FrameStyle(**pr.frame)})
+    spec = spec.model_copy(update={"size": pr.size, "frame": FrameStyle(**pr.frame),
+                                   "x": spec.x.model_copy(update=pr.axis.get("x", {})),
+                                   "y": spec.y.model_copy(update=pr.axis.get("y", {}))})
     res = render(spec, ROOT)
     assert abs(res.frame_mm[0] - frame[0]) < 0.1 and abs(res.frame_mm[1] - frame[1]) < 0.1
     assert abs(res.canvas_mm[0] - pr.size.canvas_mm[0]) < 0.1
+
+
+def _baseline_gaps(res):
+    fig, ax = res.fig, res.ax
+    r = fig.canvas.get_renderer()
+    bb = ax.get_window_extent(r)
+    mm = fig.dpi / 25.4
+    xl, yl = ax.xaxis.label, ax.yaxis.label
+    xb = xl.get_transform().transform(xl.get_position())
+    yb = yl.get_transform().transform(yl.get_position())
+    return (bb.y0 - xb[1]) / mm, (bb.x0 - yb[0]) / mm
+
+
+def test_title_offsets_fixed_and_pushed_clear_of_wide_labels():
+    # B-009 / R-AXIS-09: title baseline at a fixed distance from the frame; moved out only when labels need it
+    from ncdlplot.core.renderer import render
+    from ncdlplot.io.detect import auto_spec
+    lin = auto_spec(ROOT / "samples" / "synthetic" / "ltp_ltd.csv")
+    lin = lin.model_copy(update={"x": lin.x.model_copy(update={"title_offset_mm": 9.7}),
+                                 "y": lin.y.model_copy(update={"title_offset_mm": 9.6})})
+    gx, gy = _baseline_gaps(render(lin, ROOT))
+    assert abs(gx - 9.7) < 0.1 and abs(gy - 9.6) < 0.1
+    log = auto_spec(ROOT / "samples" / "synthetic" / "keithley_transfer_like.xls")   # 10^-12 labels are wide
+    log = log.model_copy(update={"y": log.y.model_copy(update={"title_offset_mm": 3.0})})
+    res = render(log, ROOT)
+    gx, gy = _baseline_gaps(res)
+    assert gy > 3.5 and any("y title moved out" in w for w in res.warnings)
+    assert not res.overlaps

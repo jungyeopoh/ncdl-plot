@@ -1,0 +1,31 @@
+{
+  "name": "Origin PI 100 x 80 page (frame 75 x 64 mm)",
+  "description": "F-008: Origin page 100.0 x 80.0 mm, frame 74.66 x 63.60 mm at 14.99 / 4.10 mm, labels 10.8 pt, titles 14 pt (2025 ACS Nano BOS set)",
+  "size": {
+    "mode": "canvas",
+    "canvas_mm": [
+      100.0,
+      79.99
+    ],
+    "margins_mm": [
+      14.99,
+      10.35,
+      12.29,
+      4.1
+    ],
+    "base_pt": 10.8
+  },
+  "frame": {
+    "major_len": 3.1,
+    "minor_len": 1.55,
+    "tick_dir": "in"
+  },
+  "axis": {
+    "x": {
+      "title_offset_mm": 11.1
+    },
+    "y": {
+      "title_offset_mm": 8.2
+    }
+  }
+}

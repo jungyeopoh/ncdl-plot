@@ -605,7 +605,12 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
                 linespacing=t.line_spacing if "\n" in t.text else None, zorder=5)
 
     # first layout pass: fixes the frame size so legend placement is measured at final size
+    layout.place_titles(fig, ax, ax2, spec)            # R-AXIS-09: fixed title distance when the axis sets one
     layout.apply_size(fig, ax, spec.size, res)
+    moved = layout.push_titles_clear(fig, ax, ax2, spec)
+    if moved:
+        res.warnings.extend(moved)
+        layout.apply_size(fig, ax, spec.size, res)
     if cats and spec.x.tick_labels and _fit_category_labels(fig, ax, cats):
         layout.apply_size(fig, ax, spec.size, res)
         res.tick_labels["x"] = [(i, t.get_text()) for i, t in enumerate(ax.xaxis.get_ticklabels())]

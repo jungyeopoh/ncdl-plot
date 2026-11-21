@@ -33,6 +33,9 @@
 - Benchmark gallery uses synthetic files only (samples/private is skipped). Dependency: xlrd (.xls).
 - Keithley run picker (B-029): the sheet box shows All runs / Latest run / Data / Append1 ... instead of the raw
   sheets (Calc and Settings hold no data); the choice is saved in the figure .json.
+- Axis titles at a fixed distance (B-009, R-AXIS-09): `title_offset_mm` puts the title baseline that far from the
+  frame edge, as measured in the PI's Origin graphs (x 9.7 mm, y 9.6 mm in "Origin PI standard"); a title moves out,
+  with a warning, only when wide tick labels (10^-12) need the room. New preset "Origin PI 100 x 80 page".
 - File info tab (B-031): instrument settings / header lines of the loaded file; for Keithley the test name, runs,
   pulse timing and one line per terminal (forcing, start -> stop, step, compliance, dual sweep).
 - F-008 part 1: `tools/origin_figs.py` measures the PI's Origin graphs inside PPT figure sets from their EMF/WMF

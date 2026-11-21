@@ -19,5 +19,10 @@
     "major_len": 3.3,
     "minor_len": 1.7,
     "tick_dir": "in"
+  },
+  "axis": {
+    "x": {
+      "title_offset_mm": 8.7
+    }
   }
 }
