@@ -1,0 +1,74 @@
+"""Column detection: the right X/Y, scales and titles for typical device files."""
+from pathlib import Path
+
+import pytest
+
+from ncdlplot.core.renderer import render
+from ncdlplot.io.detect import analyze, assign_roles, auto_spec, param_label
+from ncdlplot.io.loaders import read_table
+
+ROOT = Path(__file__).resolve().parents[1]
+SYN = ROOT / "samples" / "synthetic"
+R7A = ROOT / "examples" / "R7a" / "data"
+
+CASES = [
+    # file, x column, y columns, y scale, x title, y title
+    (SYN / "transfer_keithley_like.csv", "GateV", ["DrainI", "GateI"], "log", "V_{G} (V)", "I_{D}, I_{G} (A)"),
+    (SYN / "b1500_like.csv", "Vg", ["Id"], "log", "V_{G} (V)", "I_{D} (A)"),
+    (SYN / "output_long.csv", "Vd (V)", ["Id (A)"], "linear", "V_{D} (V)", "I_{D} (µA)"),
+    (SYN / "memristor_iv.txt", "Voltage(V)", ["Current(A)"], "log", "Voltage (V)", "Current (A)"),
+    (SYN / "pulse_response.csv", "Time (s)", ["Current (A)"], "linear", "Time (s)", "Current (nA)"),
+    (SYN / "ltp_ltd.csv", "Pulse Number", ["Conductance (uS)"], "linear", "Pulse Number", "Conductance (µS)"),
+    (SYN / "retention.csv", "Time (s)", ["LRS (Ohm)", "HRS (Ohm)"], "log", "Time (s)", "LRS, HRS (\u03a9)"),
+    (SYN / "raman.csv", "Raman shift (cm-1)", ["Intensity (a.u.)"], "linear", "Raman Shift (cm^{-1})",
+     "Intensity (a.u.)"),
+    (R7A / "R7a_c_IV_measured.csv", "VDS_V", None, "linear", "V_{DS} (V)", "I_{meas} (µA)"),
+    (R7A / "R7a_f_freq_experiment.csv", "Vin_V", ["Exp_kHz", "Model_kHz"], "linear", "V_{IN} (V)", None),
+]
+
+
+@pytest.mark.parametrize("path,x,ys,yscale,xt,yt", CASES, ids=[c[0].stem for c in CASES])
+def test_auto_spec(path, x, ys, yscale, xt, yt):
+    spec = auto_spec(path)
+    assert spec.series[0].x == x
+    if ys:
+        assert sorted({s.y for s in spec.series}) == sorted(ys)
+    assert spec.y.scale == yscale
+    assert spec.x.title == xt
+    if yt:
+        assert spec.y.title == yt
+    res = render(spec, ROOT)
+    assert not [w for w in res.warnings if "Arial" not in w]
+
+
+def test_long_format_groups():
+    spec = auto_spec(SYN / "output_long.csv")
+    assert len(spec.series) == 5
+    assert spec.series[0].label == "V_{G} = 0 V"
+    assert spec.series[0].color != spec.series[-1].color   # ordered gradient
+
+
+def test_retention_log_time():
+    spec = auto_spec(SYN / "retention.csv")
+    assert spec.x.scale == "log"
+
+
+def test_user_override_x_and_quantity():
+    """The column panel: user says X is current -> the spec follows."""
+    spec = auto_spec(SYN / "memristor_iv.txt", x="Current(A)", y=["Voltage(V)"])
+    assert spec.series[0].x == "Current(A)" and spec.series[0].y == "Voltage(V)"
+    spec = auto_spec(SYN / "ltp_ltd.csv", quantities={"Conductance (uS)": "current"})
+    assert spec.y.title.startswith("Conductance")
+
+
+def test_param_label():
+    assert param_label("Imeas_VGS-1.5") == "V_{GS} = -1.5 V"
+    assert param_label("dVeff_I10uA") == "I = 10 µA"
+
+
+def test_constant_and_flag_columns_ignored():
+    cols = assign_roles(analyze(read_table(SYN / "transfer_keithley_like.csv")))
+    roles = {c.name: c.role for c in cols}
+    assert roles["DrainV"] == "constant"
+    cols = assign_roles(analyze(read_table(R7A / "R7a_c_IV_model.csv")))
+    assert {c.name: c.role for c in cols}["VDS_extrapolated"] == "flag"

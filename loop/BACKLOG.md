@@ -1,0 +1,26 @@
+# Backlog
+
+Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### = PI feedback (always first).
+
+| ID | P | Item | Done when | Status |
+|---|---|---|---|---|
+| B-001 | P0 | Spec, theme (rules v0.1), renderer, layout, export, CLI | R7a c-f reproduced from specs only | done |
+| B-002 | P0 | Gate checks + benchmark gallery | pytest + tools/bench.py run in every cycle | done |
+| B-003 | P0 | Column detection v1 + `ncdlplot quick` | synthetic + R7a files get right X/Y/scale/titles | done |
+| B-004 | P0 | GUI v0 (PySide6): drag-drop file, column panel (quantity/role dropdowns, X<->Y swap), live preview, quick bar (log x/y, abs y, ranges), save figure + json | headless screenshot test; preview == export | todo |
+| B-005 | P1 | Right y-axis for a second quantity (pulse V vs t, Vth + on/off) | pulse_response shows V on right axis | todo |
+| B-006 | P1 | Sweep-direction arrows for round-trip sweeps (transfer, memristor I-V) | arrows auto on round_trip X | todo |
+| B-007 | P1 | Auto range: tight log decades (retention 1e2-1e7 now), optional headroom so peaks do not touch frame | retention 1e2-1e7 -> 1e2/1e3..1e6/1e7 per data; pulse peaks clear | todo |
+| B-008 | P1 | Recipes as templates + recipe picker (transfer_dual_sweep, output_family, memristor_iv_cycles, pulse_response_family, ltp_ltd, retention_endurance, accuracy_epoch) | each recipe has a gallery figure | todo |
+| B-009 | P1 | R-AXIS-09: frame-to-title distance constant across figures of one template | two figures, title offset equal +-0.1 mm | todo |
+| B-010 | P1 | Curve-name labels (R-TEXT-03) placed at line ends in free space | no overlap warnings | todo |
+| B-011 | P1 | Paste from Excel, per-column multipliers (A -> uA) in GUI | paste test | todo |
+| B-012 | P1 | Categorical x + bars (4-bit states, accuracy comparison) | reservoir_states_4bit gallery | todo |
+| B-013 | P1 | Offset stacking for spectra/traces; hide y ticks (a.u.) | spectra_stack gallery | todo |
+| B-014 | P1 | Fits: linear, exp, double exp (PPF), saturation; parameter table | ppf_fit gallery | todo |
+| B-015 | P1 | CDF / histogram for device-to-device variation | cdf_variation gallery | todo |
+| B-016 | P1 | Instrument adapters: Keithley 4200A-SCS, lab SMU script output, Keysight B1500 | real sample files load with no column editing | needs-PI (samples) |
+| B-017 | P1 | Windows executable (PyInstaller) + user manual (PPT 100% check) | runs on a PC without Python | todo |
+| B-018 | P2 | Batch export: one template, many data files | 3 files -> 3 figures same frame | todo |
+| B-019 | P2 | Heatmap (confusion matrix) | gallery figure | todo |
+| B-020 | P1 | Figure-by-figure audit of the 5 first-author papers -> recipe list | audit table in plan doc | needs-PI (PDFs) |

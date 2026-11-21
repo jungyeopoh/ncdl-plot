@@ -33,7 +33,7 @@ def split_header(header: str) -> tuple[str, str]:
 def normalize_unit(u: str) -> str:
     u = u.strip()
     if u in ("cm-1", "cm^-1", "1/cm"):
-        return "cm⁻¹"
+        return "cm^{-1}"
     if u in ("au", "arb. units", "arb.u.", "a. u."):
         return "a.u."
     if u.lower() == "ohm":

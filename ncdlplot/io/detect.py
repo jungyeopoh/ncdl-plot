@@ -1,0 +1,330 @@
+"""Guess what each column is (voltage, current, time, ...) and build a ready-to-plot spec.
+
+Evidence per column, added up: unit in the header (+3), header name (+2), value shape (+1).
+The GUI shows the guess per column; the user fixes a wrong one with a dropdown and the spec
+is rebuilt with `auto_spec(..., quantities={col: "current"}, x=..., y=[...])`.
+"""
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from ..core import theme
+from ..core.spec import Axis, Condition, DataSource, FigureSpec, Legend, Series, Size
+from .loaders import read_table, sha256
+from .units import best_prefix, split_header, unit_base
+
+# quantity -> (axis symbol, SI base unit)
+QUANTITIES = {
+    "voltage": ("V", "V"), "current": ("I", "A"), "time": ("t", "s"), "frequency": ("f", "Hz"),
+    "capacitance": ("C", "F"), "conductance": ("G", "S"), "resistance": ("R", "Ω"),
+    "count": ("N", ""), "temperature": ("T", "K"), "wavenumber": ("Raman Shift", "cm^{-1}"),
+    "energy": ("Binding Energy", "eV"), "wavelength": ("Wavelength", "nm"), "intensity": ("Intensity", "a.u."),
+    "percent": ("Accuracy", "%"), "power": ("P", "W"), "charge": ("Q", "C"), "unknown": ("", ""),
+}
+UNIT_TO_Q = {"V": "voltage", "A": "current", "s": "time", "Hz": "frequency", "F": "capacitance",
+             "S": "conductance", "Ω": "resistance", "K": "temperature", "cm^{-1}": "wavenumber",
+             "eV": "energy", "nm": "wavelength", "a.u.": "intensity", "counts": "intensity", "cps": "intensity",
+             "%": "percent", "W": "power", "°C": "temperature", "C": "charge"}
+WORDS = {
+    "time": "time", "t": "time", "sec": "time", "elapsed": "time", "tpw": "time", "duration": "time",
+    "freq": "frequency", "frequency": "frequency", "f": "frequency",
+    "cycle": "count", "cycles": "count", "pulse": "count", "pulses": "count", "n": "count", "no": "count",
+    "number": "count", "index": "count", "count": "count", "epoch": "count", "epochs": "count",
+    "iteration": "count", "step": "count", "#": "count",
+    "temp": "temperature", "temperature": "temperature",
+    "cap": "capacitance", "capacitance": "capacitance", "c": "capacitance",
+    "conductance": "conductance", "g": "conductance", "weight": "conductance",
+    "resistance": "resistance", "r": "resistance", "hrs": "resistance", "lrs": "resistance", "res": "resistance",
+    "intensity": "intensity", "counts": "intensity", "cps": "intensity", "pl": "intensity",
+    "wavenumber": "wavenumber", "raman": "wavenumber", "shift": "wavenumber",
+    "energy": "energy", "be": "energy", "binding": "energy", "wavelength": "wavelength", "lambda": "wavelength",
+    "accuracy": "percent", "acc": "percent", "ratio": "percent", "efficiency": "percent",
+    "voltage": "voltage", "bias": "voltage", "potential": "voltage",
+    "current": "current", "gatev": "voltage", "drainv": "voltage", "sourcev": "voltage",
+    "draini": "current", "gatei": "current", "sourcei": "current",
+    "power": "power", "charge": "charge",
+}
+KEITHLEY_SYMBOL = {"gatev": "V_{G}", "drainv": "V_{D}", "sourcev": "V_{S}", "draini": "I_{D}",
+                   "gatei": "I_{G}", "sourcei": "I_{S}"}
+X_PREFERENCE = ["time", "frequency", "count", "wavenumber", "energy", "wavelength", "temperature", "voltage"]
+Y_PREFERENCE = ["current", "conductance", "resistance", "intensity", "capacitance", "frequency", "percent",
+                "voltage", "charge", "power", "time", "unknown"]
+PARAM_RE = re.compile(r"(?P<name>[VIT][A-Za-z]{0,6})[=_ ]?(?P<val>[+-]?\d+(?:\.\d+)?)(?P<unit>[A-Za-zµ]{0,3})$")
+
+
+@dataclass
+class ColumnInfo:
+    name: str
+    label: str
+    unit: str
+    quantity: str
+    confidence: float
+    role: str = "unused"          # x | y | group | constant | flag | unused
+    features: dict = field(default_factory=dict)
+    scores: dict = field(default_factory=dict)
+
+
+# ---------------------------------------------------------------- features
+def features(v: np.ndarray) -> dict:
+    v = v[np.isfinite(v)]
+    f = {"n": int(v.size)}
+    if v.size == 0:
+        return f | {"constant": True}
+    uniq = np.unique(v)
+    d = np.diff(v)
+    nz = d[d != 0]
+    f["unique"] = int(uniq.size)
+    f["constant"] = uniq.size == 1
+    f["flag"] = uniq.size == 2 and set(np.round(uniq, 9)) <= {0.0, 1.0}
+    f["integer"] = bool(np.all(np.abs(v - np.round(v)) < 1e-9))
+    f["monotonic"] = bool(nz.size and (np.all(nz > 0) or np.all(nz < 0)))
+    sign_changes = int(np.sum(np.diff(np.sign(nz)) != 0)) if nz.size > 1 else 0
+    f["sweep"] = bool(nz.size >= 3 and sign_changes <= 6 and (np.median(np.abs(nz)) > 0) and
+                      np.std(np.abs(nz)) < 0.5 * np.mean(np.abs(nz)))
+    f["round_trip"] = bool(f["sweep"] and 1 <= sign_changes <= 6)
+    # repeated sweeps (long format X): resets to the start value several times
+    f["repeating"] = bool(nz.size > 6 and 1 <= sign_changes <= 40 and uniq.size < v.size * 0.8)
+    a = np.abs(v[v != 0])
+    f["decades"] = float(math.log10(a.max() / a.min())) if a.size else 0.0
+    f["positive"] = bool(np.all(v > 0))
+    f["mixed_sign"] = bool(np.any(v > 0) and np.any(v < 0))
+    runs = np.sum(d != 0) + 1
+    f["blocks"] = bool(2 <= uniq.size <= 12 and runs <= uniq.size * 2 and v.size >= 3 * uniq.size)
+    return f
+
+
+def _first_token(label: str) -> str:
+    tok = re.split(r"[^A-Za-z#]+", label.strip())
+    return next((t for t in tok if t), label.strip())
+
+
+def guess(name: str, values: np.ndarray) -> ColumnInfo:
+    label, unit = split_header(name)
+    tok = _first_token(label)
+    low = label.lower().strip()
+    f = features(values)
+    scores: dict[str, float] = {}
+    _, base = unit_base(unit) if unit else (1.0, "")
+    q_unit = UNIT_TO_Q.get(base) or UNIT_TO_Q.get(unit)
+    if q_unit:
+        scores[q_unit] = scores.get(q_unit, 0) + 3
+    q_word = WORDS.get(low) or WORDS.get(tok.lower())
+    if not q_word and " " in low:
+        q_word = next((WORDS[w] for w in low.split() if w in WORDS), None)
+    if not q_word and re.match(r"^V[A-Za-z]{0,5}$", tok):
+        q_word = "voltage"
+    if not q_word and re.match(r"^I[A-Za-z]{0,6}$", tok) and tok.lower() not in ("index", "intensity", "iteration"):
+        q_word = "current"
+    if not q_word and re.match(r"^(t|time)[a-z]{0,4}$", tok):
+        q_word = "time"
+    if q_word:
+        scores[q_word] = scores.get(q_word, 0) + 2
+    # value shape
+    if f.get("decades", 0) >= 3 and not f.get("monotonic"):
+        scores["current"] = scores.get("current", 0) + 1
+    if f.get("integer") and f.get("monotonic") and values.size > 3:
+        scores["count"] = scores.get("count", 0) + 0.5
+    if not scores:
+        return ColumnInfo(name, label, unit, "unknown", 0.0, features=f)
+    q = max(scores, key=lambda k: (scores[k], -Y_PREFERENCE.index(k) if k in Y_PREFERENCE else 0))
+    return ColumnInfo(name, label, unit, q, min(scores[q] / 5.0, 1.0), features=f, scores=scores)
+
+
+def analyze(df: pd.DataFrame) -> list[ColumnInfo]:
+    return [guess(c, df[c].to_numpy(dtype=float)) for c in df.columns]
+
+
+# ---------------------------------------------------------------- roles
+def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | None = None,
+                 group: str | None = None) -> list[ColumnInfo]:
+    for c in cols:
+        c.role = "unused"
+        if c.features.get("constant"):
+            c.role = "constant"
+        elif c.features.get("flag"):
+            c.role = "flag"
+    free = [c for c in cols if c.role == "unused"]
+    if x is None:
+        def xkey(c):
+            pref = X_PREFERENCE.index(c.quantity) if c.quantity in X_PREFERENCE else len(X_PREFERENCE)
+            shape = c.features.get("sweep") or c.features.get("monotonic") or c.features.get("repeating")
+            step_var = c.features.get("blocks", False)  # a few repeated values = series parameter, not X
+            return (0 if shape else 1, 1 if step_var else 0, pref, cols.index(c))
+        cand = sorted(free, key=xkey)
+        x = cand[0].name if cand else cols[0].name
+    for c in cols:
+        if c.name == x:
+            c.role = "x"
+    if group is None and y is None:
+        g = [c for c in cols if c.role == "unused" and c.features.get("blocks")]
+        group = g[0].name if g else None
+    for c in cols:
+        if c.name == group:
+            c.role = "group"
+    if y is None:
+        rest = [c for c in cols if c.role == "unused"]
+        if rest:
+            primary = min(rest, key=lambda c: (Y_PREFERENCE.index(c.quantity) if c.quantity in Y_PREFERENCE
+                                               else 99, cols.index(c)))
+            y = [c.name for c in rest if c.quantity == primary.quantity]
+        else:
+            y = []
+    for c in cols:
+        if c.name in y:
+            c.role = "y"
+    return cols
+
+
+# ---------------------------------------------------------------- labels
+def axis_symbol(c: ColumnInfo) -> str:
+    """`VGS` -> V_{GS}; `Id` -> I_{D}; `GateV` -> V_{G}; `tpw` -> t_{pw}; `Time` -> Time."""
+    label = c.label.strip()
+    tok = _first_token(label)
+    if tok.lower() in KEITHLEY_SYMBOL:
+        return KEITHLEY_SYMBOL[tok.lower()]
+    m = re.match(r"^([VIRCGP])([A-Za-z]{1,4})$", tok)
+    if m and c.quantity in ("voltage", "current", "resistance", "capacitance", "conductance", "power"):
+        sub = m.group(2)
+        sub = sub.upper() if len(sub) <= 3 else sub.lower()
+        return f"{m.group(1)}_{{{sub}}}"
+    m = re.match(r"^(t|f)([a-z]{1,4})$", tok)
+    if m and c.quantity in ("time", "frequency"):
+        return f"{m.group(1)}_{{{m.group(2)}}}"
+    if len(label) <= 2:
+        return label
+    words = label.replace("_", " ").split()
+    return " ".join(w if w.isupper() else w[:1].upper() + w[1:] for w in words)
+
+
+def param_label(label: str) -> str | None:
+    """`Imeas_VGS-1.5` -> 'V_{GS} = -1.5 V'; `dVeff_I10uA` -> 'I = 10 µA'."""
+    parts = re.split(r"[_ ]", label)
+    for p in parts[1:][::-1]:
+        m = PARAM_RE.search(p)
+        if m:
+            name, val, unit = m.group("name"), m.group("val"), m.group("unit")
+            sym = name[0] + (f"_{{{name[1:].upper()}}}" if len(name) > 1 else "")
+            unit = unit.replace("u", "µ", 1) if unit.startswith("u") else unit
+            unit = unit or {"V": "V", "I": "A", "T": "K"}.get(name[0], "")
+            return f"{sym} = {val} {unit}".strip()
+    return None
+
+
+def _scale_for(c: ColumnInfo, values: np.ndarray, log: bool) -> tuple[float, str]:
+    """Factor from file values to plotted values and the unit shown on the axis."""
+    if not c.unit:
+        return 1.0, ""
+    f0, base = unit_base(c.unit)
+    if log or base not in ("A", "V", "s", "F", "S", "W", "Hz"):
+        return 1.0, c.unit
+    vmax = np.nanmax(np.abs(values)) * f0 if values.size else 0.0
+    unit, f1 = best_prefix(vmax, base)
+    return f0 * f1, unit
+
+
+def _colors(n: int, ordered: bool) -> tuple[list[str], list[str]]:
+    if n == 1:
+        return ["#000000"], ["o"]
+    if ordered and n >= 3:
+        g = theme.LAB_GRADIENT
+        idx = np.linspace(0, len(g) - 1, n).round().astype(int)
+        return [g[i] for i in idx], ["o"] * n
+    return [theme.ORIGIN_COLORS[i % 10] for i in range(n)], [theme.MARKER_CYCLE[i % 10] for i in range(n)]
+
+
+# ---------------------------------------------------------------- spec
+def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] | None = None,
+              group: str | None = None, xlog: bool | None = None, ylog: bool | None = None,
+              quantities: dict[str, str] | None = None, size: Size | None = None) -> FigureSpec:
+    path = Path(path)
+    df = read_table(path, sheet)
+    cols = analyze(df)
+    for c in cols:  # user corrections from the column panel
+        if quantities and c.name in quantities:
+            c.quantity, c.confidence = quantities[c.name], 1.0
+        if not c.unit and c.quantity in ("voltage", "current"):
+            c.unit = QUANTITIES[c.quantity][1]  # instrument names (GateV, Id) are in SI base units
+    assign_roles(cols, x=x, y=y, group=group)
+    byname = {c.name: c for c in cols}
+    xc = next(c for c in cols if c.role == "x")
+    ycs = [c for c in cols if c.role == "y"]
+    gc = next((c for c in cols if c.role == "group"), None)
+    if not ycs:
+        raise ValueError(f"No Y column found in {path.name}: {[c.name for c in cols]}")
+
+    xv = df[xc.name].to_numpy(dtype=float)
+    yv = np.concatenate([df[c.name].to_numpy(dtype=float) for c in ycs])
+    yq = ycs[0].quantity
+    if ylog is None:
+        dec = features(np.abs(yv)).get("decades", 0)
+        ylog = (yq == "current" and dec >= 4) or (yq == "resistance" and dec >= 2)
+    if xlog is None:
+        xlog = xc.quantity in ("time", "frequency") and xc.features.get("positive") and \
+            xc.features.get("decades", 0) >= 3
+    xf, xunit = _scale_for(xc, xv, xlog)
+    yf, yunit = _scale_for(ycs[0], yv, ylog)
+
+    groups = [None]
+    if gc is not None:
+        groups = sorted(np.unique(df[gc.name].dropna().to_numpy(dtype=float)))
+    n_series = len(groups) * len(ycs)
+    ordered = gc is not None or (len(ycs) >= 3 and all(param_label(c.label) for c in ycs))
+    colors, markers = _colors(n_series, ordered)
+    n_pts = len(df) / max(len(groups), 1)
+    # R-DATA-01: measured points as open symbols; dense sweeps as lines; pulse/cycle data keep symbols
+    kind = "scatter" if n_pts <= 40 or (xc.quantity == "count" and n_pts <= 400) else "line"
+    msize = None if n_pts <= 40 else theme.AT15["marker_size"] * 0.7 * (size or Size()).base_pt / 15
+    series, i = [], 0
+    for gv in groups:
+        for c in ycs:
+            if gc is not None:
+                glab = f"{axis_symbol(gc)} = {gv:g} {gc.unit}".strip()
+                label = glab if len(ycs) == 1 else f"{axis_symbol(c)}, {glab}"
+                where = [Condition(col=gc.name, op="==", value=float(gv), tol=1e-9)]
+            else:
+                label = param_label(c.label) or axis_symbol(c)
+                where = []
+            series.append(Series(data="d", x=xc.name, y=c.name, label=label if n_series > 1 else None,
+                                 kind=kind, color=colors[i], marker=markers[i], where=where, marker_size=msize,
+                                 x_factor=xf, y_factor=yf, abs_y=bool(ylog)))
+            i += 1
+
+    def title(c, unit, multi=False):
+        sym = axis_symbol(c)
+        if multi:
+            toks = sorted({_first_token(k.label) for k in ycs}, key=[_first_token(k.label) for k in ycs].index)
+            if len(toks) == 1:
+                sym = axis_symbol(ColumnInfo(c.name, toks[0], c.unit, c.quantity, 1))
+            elif len(toks) <= 3:
+                sym = ", ".join(axis_symbol(k) for k in ycs)
+            else:
+                sym = QUANTITIES[c.quantity][0] or sym
+        if c.quantity in ("intensity",) and unit in ("", "a.u."):
+            return f"{sym} (a.u.)"
+        return f"{sym} ({unit})" if unit else sym
+
+    xa = Axis(title=title(xc, xunit), scale="log" if xlog else "linear",
+              reverse=xc.quantity == "energy")
+    ya = Axis(title=title(ycs[0], yunit, multi=len(ycs) > 1 and gc is None), scale="log" if ylog else "linear",
+              tick_labels=not (yq == "intensity" and ycs[0].unit in ("", "a.u.")))
+    spec = FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path))},
+                      series=series, x=xa, y=ya, legends=[Legend()], size=size or Size())
+    return spec
+
+
+def describe(path, sheet=None) -> str:
+    df = read_table(path, sheet)
+    cols = assign_roles(analyze(df))
+    lines = [f"{'column':28} {'quantity':12} {'unit':8} {'role':9} conf  shape"]
+    for c in cols:
+        shape = ",".join(k for k in ("sweep", "round_trip", "monotonic", "blocks", "constant", "flag")
+                         if c.features.get(k))
+        lines.append(f"{c.name[:28]:28} {c.quantity:12} {c.unit:8} {c.role:9} {c.confidence:4.2f}  {shape}"
+                     f"  {c.features.get('decades', 0):.1f} dec")
+    return "\n".join(lines)

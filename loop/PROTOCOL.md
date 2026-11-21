@@ -1,0 +1,36 @@
+# Improvement loop protocol (read at every wake-up)
+
+The PI wants hands-off progress until they give feedback. Each wake-up runs cycles until
+its budget is used, then schedules the next wake-up. Talk to the PI in Korean; code in English.
+
+## Before the first cycle of a wake-up
+- Repo at `/home/claude/ncdl-plot`. If it is missing (container reset), restore:
+  `git clone /mnt/user-data/outputs/ncdl-plot.bundle /home/claude/ncdl-plot && pip install -e /home/claude/ncdl-plot --break-system-packages`
+  (and from GitHub `ncdl-plot` once connected).
+- New PI feedback (chat or `loop/FEEDBACK.md`) -> one backlog item per line (`F-###`, top priority).
+- If GitHub got connected (`list_repos` works and `ncdl-plot` exists): add it as remote, push `main` + `nightly`.
+
+## One cycle
+1. **Load:** `loop/STATE.md`, top unblocked item in `loop/BACKLOG.md`, last lines of `loop/LOOP_LOG.md`.
+2. **Implement** one item as a small change (about 300 lines or less) with tests.
+3. **Gates (all must pass):** `python -m pytest -q`; `python tools/bench.py` has no FAIL;
+   R7a image-diff thresholds hold (tests/test_gates.py).
+4. **Look:** open `benchmarks/out/gallery.png` and every new figure. Score each 0-5 on:
+   overlap (legend/labels on data), Origin likeness (vs docs/style_examples), paper-ready at 1-column size.
+   New problems found -> backlog items.
+5. **Decide:** gates pass and no score drop -> `git commit` (attribution lines). Otherwise revert
+   (`git checkout -- . && git clean -fd ncdlplot tests`) and log why. Same item fails 3 times -> `blocked`, add a PI question.
+6. **Record:** one line in `loop/LOOP_LOG.md`; update `loop/STATE.md` (version, gates, next 3).
+   Refresh the backup: `git bundle create /mnt/user-data/outputs/ncdl-plot.bundle --all`.
+
+## After the cycles
+- Something visible changed -> short Korean progress note to the PI + gallery image (SendUserFile).
+- Keep the plan doc (https://claude.ai/artifact/KvHi2HpmMXguwE4CPRWSBf) in step when scope or decisions change.
+- First wake-up after 07:00 KST: `reports/YYYY-MM-DD.md` (changes, before/after gallery, scores,
+  blocked items, up to 5 PI questions, pending proposals) + push notification.
+- Schedule the next wake-up with `send_later` (about 60 min) unless the PI said stop.
+
+## Never
+- Change STYLE_RULES defaults or other default style values -> `loop/PROPOSALS.md` with before/after figures.
+- Create or alter measured data. Synthetic test files carry a `# SYNTHETIC` line and live in `samples/synthetic/`.
+- Delete PI files, push to `main` of a shared remote without PI approval, upload data anywhere.

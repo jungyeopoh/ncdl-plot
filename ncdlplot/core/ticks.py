@@ -27,17 +27,28 @@ def nice_range(lo: float, hi: float, target: int = 5) -> tuple[float, float, flo
     if hi == lo:
         pad = abs(lo) * 0.1 or 1.0
         lo, hi = lo - pad, hi + pad
-    for _ in range(3):
-        step = nice_step(hi - lo, target)
-        a = math.floor(lo / step + EPS) * step
-        b = math.ceil(hi / step - EPS) * step
-        if 3 <= round((b - a) / step) <= 8:
-            break
-        target = 4 if (b - a) / step > 8 else 6
-    # keep 0 as the lower end when data starts near 0 (Origin habit)
-    if 0 <= lo and a > 0 and a <= step:
-        a = 0.0
-    return _clean(a), _clean(b), step
+    # try every nice step; prefer the least empty space, then a count of majors near `target`
+    span = hi - lo
+    k0 = math.floor(math.log10(span / target))
+    best = None
+    for k in (k0 - 1, k0, k0 + 1):
+        for s in NICE_STEPS:
+            step = s * 10.0 ** k
+            a = math.floor(lo / step + EPS) * step
+            b = math.ceil(hi / step - EPS) * step
+            if 0 <= lo and 0 < a <= step:  # keep 0 as the lower end when data starts near 0 (Origin habit)
+                a = 0.0
+            n = round((b - a) / step)
+            if not 4 <= n <= 8:
+                continue
+            cost = (b - a - span) / span + 0.04 * abs(n - target) + (0.03 if s == 2.5 else 0.0)
+            if best is None or cost < best[0]:
+                best = (cost, a, b, step)
+    if best is None:
+        step = nice_step(span, target)
+        best = (0, math.floor(lo / step + EPS) * step, math.ceil(hi / step - EPS) * step, step)
+    _, a, b, step = best
+    return _clean(a), _clean(b), _clean(step)
 
 
 def _clean(v: float) -> float:
