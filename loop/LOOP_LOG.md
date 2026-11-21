@@ -22,3 +22,4 @@
 | 2026-11-22 08:15 | 14 | B-014 fits | committed | 83 tests, bench 23/23 | PPF double-exp recovers τ within 5% on noisy synthetic data; GUI Fit column; table columns sized to their widgets |
 | 2026-11-22 08:18 | 15 | B-015 CDF / histogram | committed | 88 tests, bench 24/24 | V_{SET}/V_{RESET} distributions from a cycle table; V_{RESET} symbol fixed (5-letter subscripts) |
 | 2026-11-22 08:19 | 16 | B-018 batch export | committed | 91 tests, bench 24/24 | GUI Ctrl+B uses the window's current settings as the recipe; CLI 'batch'; same frame checked from the SVGs |
+| 2026-11-22 08:21 | 17 | B-028 1080p check, B-033 header units kept | committed | 91 tests, bench 24/24 | load+render 230-520 ms, edit 220 ms |

@@ -379,6 +379,8 @@ class PresetPanel(QGroupBox):
         super().__init__("Presets")
         v = QVBoxLayout(self)
         self.list = QListWidget()
+        self.list.setTextElideMode(Qt.ElideRight)          # long names end in "...", full name in the tooltip
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         v.addWidget(self.list, 1)
         self.desc = QLabel()
         self.desc.setWordWrap(True)
@@ -400,6 +402,7 @@ class PresetPanel(QGroupBox):
         self.list.addItem("(automatic, no preset)")
         for pr, _, builtin in self.items[1:]:
             self.list.addItem(pr.name + ("" if not builtin else "  \u2022"))
+            self.list.item(self.list.count() - 1).setToolTip(pr.name + (f"\n{pr.description}" if pr.description else ""))
         row = 0
         if select:
             row = next((i for i, (pr, _, _) in enumerate(self.items) if pr and pr.name == select), 0)
@@ -557,7 +560,7 @@ class MainWindow(QMainWindow):
                           (2, QHeaderView.Fixed), (3, QHeaderView.Fixed)):
             hh.setSectionResizeMode(col, mode)
         self.table.setColumnWidth(1, 118)   # cell widgets are not measured by ResizeToContents
-        self.table.setColumnWidth(2, 72)
+        self.table.setColumnWidth(2, 96)
         self.table.setColumnWidth(3, 78)
         self.table.verticalHeader().setVisible(False)
         cb.addWidget(self.table)

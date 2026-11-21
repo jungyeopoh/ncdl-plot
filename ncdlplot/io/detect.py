@@ -265,8 +265,10 @@ def _scale_for(c: ColumnInfo, values: np.ndarray, log: bool) -> tuple[float, str
     f0, base = unit_base(c.unit)
     if log or base not in ("A", "V", "s", "F", "S", "W", "Hz"):
         return 1.0, c.unit
-    vmax = np.nanmax(np.abs(values)) * f0 if values.size else 0.0
-    unit, f1 = best_prefix(vmax, base)
+    raw_max = float(np.nanmax(np.abs(values))) if values.size else 0.0
+    if f0 != 1.0 and 0.01 <= raw_max < 10000:
+        return 1.0, c.unit          # the header already chose a prefix (ms, µA, kΩ): keep the file's unit
+    unit, f1 = best_prefix(raw_max * f0, base)
     return f0 * f1, unit
 
 
