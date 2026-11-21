@@ -28,10 +28,12 @@ from ..core.markup import plain, to_html
 from .session import QUANTITY_LABELS, ROLE_LABELS, ROLES, Session, series_key
 
 DATA_FILTER = "Data (*.csv *.txt *.tsv *.dat *.xlsx *.xls);;All files (*)"
-KINDS = [("Line", "line"), ("Scatter", "scatter"), ("Line + Symbol", "line+symbol"), ("Bar", "bar")]
+KINDS = [("Line", "line"), ("Scatter", "scatter"), ("Line+Sym", "line+symbol"), ("Bar", "bar")]
 MARKERS = [("○", "o"), ("□", "s"), ("△", "^"), ("▽", "v"),
            ("◇", "D"), ("+", "+"), ("×", "x"), ("none", "none")]
 FILLS = [("Hollow", "white"), ("Filled", "filled")]
+FITS = [("—", ""), ("Linear", "linear"), ("Exp", "exp"), ("2-Exp", "double_exp"),
+        ("Satur.", "saturation"), ("Power", "power")]
 LINES = [("Solid", "solid"), ("Dash", "dash"), ("Dot", "dot"), ("Dash-dot", "dashdot"), ("None", "none")]
 LEGEND_LOCS = ["auto", "upper left", "upper center", "upper right", "center left", "center", "center right",
                "lower left", "lower center", "lower right"]
@@ -543,9 +545,11 @@ class MainWindow(QMainWindow):
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["Column", "Quantity", "Role", "Guess"])
         hh = self.table.horizontalHeader()
-        for col, mode in ((0, QHeaderView.Stretch), (1, QHeaderView.ResizeToContents),
-                          (2, QHeaderView.ResizeToContents), (3, QHeaderView.Fixed)):
+        for col, mode in ((0, QHeaderView.Stretch), (1, QHeaderView.Fixed),
+                          (2, QHeaderView.Fixed), (3, QHeaderView.Fixed)):
             hh.setSectionResizeMode(col, mode)
+        self.table.setColumnWidth(1, 118)   # cell widgets are not measured by ResizeToContents
+        self.table.setColumnWidth(2, 72)
         self.table.setColumnWidth(3, 78)
         self.table.verticalHeader().setVisible(False)
         cb.addWidget(self.table)
@@ -556,9 +560,9 @@ class MainWindow(QMainWindow):
         gv.addWidget(self.axes)
         plots_box = QGroupBox("Plots (one row per plotted column)")
         pb = QVBoxLayout(plots_box)
-        self.plots = QTableWidget(0, 9)
+        self.plots = QTableWidget(0, 10)
         self.plots.setHorizontalHeaderLabels(["Show", "Plot", "Type", "Colour", "Symbol", "Fill", "Size",
-                                              "Line", "Width"])
+                                              "Line", "Width", "Fit"])
         self.plots.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.plots.verticalHeader().setVisible(False)
         self.plots.setItemDelegateForColumn(1, RichTextDelegate(self.plots))
@@ -814,7 +818,19 @@ class MainWindow(QMainWindow):
                 lw.setValue(s.line_width)
             lw.valueChanged.connect(lambda _=0, k=key, w=lw: self.on_series(k, line_width=_auto_value(w)))
             self.plots.setCellWidget(i, 8, lw)
+            fit = _combo(FITS, s.fit or "")
+            fit.setToolTip("least-squares fit, drawn dashed; parameters in a box on the figure and in Checks")
+            fit.currentIndexChanged.connect(lambda _=0, k=key, w=fit, row=i: self.on_fit(k, w.currentData(), row))
+            self.plots.setCellWidget(i, 9, fit)
         self.plots.resizeColumnsToContents()
+        fm = self.plots.horizontalHeader().fontMetrics()
+        for c in range(self.plots.columnCount()):   # widget columns: as wide as their widgets need
+            ws = [self.plots.cellWidget(r, c) for r in range(self.plots.rowCount())]
+            ws = [w.sizeHint().width() for w in ws if w is not None]
+            if ws and c != 1:
+                head = fm.horizontalAdvance(self.plots.horizontalHeaderItem(c).text()) + 14
+                self.plots.setColumnWidth(c, max(max(ws), head))
+        self.plots.horizontalHeader().setMinimumSectionSize(28)
         self.plots.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.plots.setFixedHeight(min(28 + 32 * len(spec.series), 330))
         self._building = False
@@ -824,6 +840,22 @@ class MainWindow(QMainWindow):
             return
         self.push_undo()
         self.session.set_series(item.data(Qt.UserRole), label=item.text().strip() or None)
+        self.timer.start()
+
+    def on_fit(self, key, model, row):
+        """B-014: a fitted line+symbol series shows its symbols only, so the fit line is not hidden."""
+        if self._building:
+            return
+        self.push_undo()
+        model = model or None
+        kw = dict(fit=model, fit_text=True if model else None)
+        kind_box = self.plots.cellWidget(row, 2)
+        if model and kind_box is not None and kind_box.currentData() == "line+symbol":
+            kw["kind"] = "scatter"
+            self._building = True
+            kind_box.setCurrentIndex(kind_box.findData("scatter"))
+            self._building = False
+        self.session.set_series(key, **kw)
         self.timer.start()
 
     def on_series(self, key, **kw):
@@ -920,6 +952,9 @@ class MainWindow(QMainWindow):
             self.messages.addItem(f"⚠ {p}")
         if not problems:
             self.messages.addItem("✓ no overlaps, all tick labels inside the axes")
+        for f in res.fits:   # B-014 parameter table (copy from here into the paper / SI)
+            pars = ", ".join(f"{k} = {v:.4g}" for k, v in f["params"].items())
+            self.messages.addItem(f"ƒ {f['label']}: {f['equation']} · {pars} · R² = {f['r2']:.4f} (n = {f['n']})")
         self.tabs.setTabText(0, f"Checks ({len(problems)})" if problems else "Checks")
 
     # ------------------------------------------------------------ copy / save / export

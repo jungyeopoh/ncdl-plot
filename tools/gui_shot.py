@@ -34,3 +34,11 @@ if __name__ == "__main__":
     w.preset_panel.list.setCurrentRow(row)       # pick a preset, then drop a file
     w.load_file(str(ROOT / "samples" / "synthetic" / "b1500_like.csv"))
     shot(w, "preset_transfer_log")
+    row = next(i for i, (p, _, _) in enumerate(w.preset_panel.items) if p and p.name == "PPF (double-exp fit)")
+    w.preset_panel.list.setCurrentRow(row)       # B-014: preset with a fit
+    w.load_file(str(ROOT / "samples" / "synthetic" / "ppf.csv"))
+    w.tabs.setCurrentIndex(0)
+    shot(w, "preset_ppf_fit")
+    w.preset_panel.list.setCurrentRow(0)
+    w.load_file(str(ROOT / "samples" / "synthetic" / "dataset_accuracy.csv"))
+    shot(w, "category_bars")

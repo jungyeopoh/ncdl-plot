@@ -108,6 +108,11 @@ def main():
         f.write(TAG + "\nDataset,Software (%),This work (%)\n")
         for name, a, b in (("MNIST", 98.1, 96.9), ("Fashion-MNIST", 89.5, 86.2), ("CIFAR-10", 81.3, 74.8)):
             f.write(f"{name},{a},{b}\n")
+    rng_ppf = np.random.default_rng(12)
+    # 12. paired-pulse facilitation vs interval (B-014 double-exponential fit)
+    dt = np.array([10, 20, 30, 50, 70, 100, 150, 200, 300, 500, 700, 1000, 1500, 2000], float)
+    ppf = 100 + 85 * np.exp(-dt / 40) + 35 * np.exp(-dt / 450) + 1.2 * rng_ppf.standard_normal(dt.size)
+    write("ppf.csv", pd.DataFrame({"Pulse interval (ms)": dt, "PPF index (%)": np.round(ppf, 2)}))
     print("wrote", sorted(q.name for q in OUT.iterdir()))
 
 

@@ -1,0 +1,10 @@
+{
+  "name": "PPF (double-exp fit)",
+  "description": "PPF index vs pulse interval: hollow symbols, dashed double-exponential fit, τ1/τ2 box",
+  "x_quantity": "time",
+  "y_quantity": "percent",
+  "kind": "scatter",
+  "palette": "single",
+  "single_color": "#000000",
+  "series_styles": [{"fit": "double_exp", "fit_text": true}]
+}

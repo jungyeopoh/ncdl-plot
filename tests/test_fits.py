@@ -1,0 +1,95 @@
+"""B-014: fits recover known parameters, render as dashed lines, show up in the GUI."""
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from ncdlplot.core.fits import fit, format_params
+from ncdlplot.core.renderer import render
+from ncdlplot.io.detect import auto_spec
+
+SYN = Path(__file__).resolve().parents[1] / "samples" / "synthetic"
+
+
+@pytest.mark.parametrize("model,f,truth", [
+    ("linear", lambda x: 3 + 2 * x, {"a": 3, "b": 2}),
+    ("exp", lambda x: 5 + 20 * np.exp(-x / 7), {"y0": 5, "A": 20, "tau": 7}),
+    ("saturation", lambda x: 2 + 10 * (1 - np.exp(-x / 12)), {"y0": 2, "A": 10, "tau": 12}),
+    ("power", lambda x: 4 * x ** 0.5, {"A": 4, "b": 0.5}),
+])
+def test_single_models_exact(model, f, truth):
+    x = np.linspace(0.5, 50, 60)
+    r = fit(x, f(x), model)
+    for k, v in truth.items():
+        assert r.params[k] == pytest.approx(v, rel=1e-4), (k, r.params)
+    assert r.r2 > 0.999999
+
+
+def test_double_exp_ppf_with_noise():
+    rng = np.random.default_rng(1)
+    t = np.geomspace(10, 2000, 25)
+    y = 100 + 80 * np.exp(-t / 30) + 40 * np.exp(-t / 400) + rng.normal(0, 0.5, t.size)
+    r = fit(t, y, "double_exp")
+    assert r.params["tau1"] == pytest.approx(30, rel=0.05) and r.params["tau2"] == pytest.approx(400, rel=0.05)
+    assert r.params["tau1"] < r.params["tau2"] and r.r2 > 0.999
+    assert fit(t, y, "double_exp").params == r.params            # deterministic
+
+
+def test_fit_range_and_errors():
+    x = np.linspace(0, 10, 50)
+    y = np.where(x < 5, 2 * x, 100.0)
+    r = fit(x, y, "linear", x_range=(0, 4.9))
+    assert r.params["b"] == pytest.approx(2) and r.xfit.min() == 0 and r.xfit.max() == pytest.approx(4.9)
+    with pytest.raises(ValueError):
+        fit(x[:3], y[:3], "double_exp")
+    with pytest.raises(ValueError):
+        fit(x, y, "gauss")
+
+
+def test_format_params_units():
+    r = fit(np.linspace(0, 50, 30), 5 + 20 * np.exp(-np.linspace(0, 50, 30) / 7), "exp")
+    assert format_params(r, "ms")[-1] == "τ = 7 ms"
+
+
+def test_render_fit_line_and_box():
+    spec = auto_spec(SYN / "ppf.csv")
+    spec.series[0] = spec.series[0].model_copy(update={"kind": "scatter", "fit": "double_exp", "fit_text": True})
+    res = render(spec)
+    assert len(res.fits) == 1 and res.fits[0]["r2"] > 0.99
+    curve = [ln for ln in res.ax.get_lines() if len(ln.get_xdata()) == 300]
+    assert curve and curve[0].get_linestyle() not in ("-", "None"), "dashed fit curve missing"
+    texts = [t.get_text() for lg in res.ax.artists for t in lg.get_texts()] if res.ax.artists else []
+    assert any("tau" in t or "τ" in t for t in texts)
+    assert not res.overlaps, res.overlaps
+
+
+def test_bad_fit_is_a_warning_not_a_crash():
+    spec = auto_spec(SYN / "ppf.csv")
+    spec.series[0] = spec.series[0].model_copy(update={"fit": "double_exp", "fit_range": (0.0, 0.025)})
+    res = render(spec)
+    assert not res.fits and any("fit of" in w for w in res.warnings)
+
+
+@pytest.fixture(scope="module")
+def app():
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    return QApplication.instance() or QApplication([])
+
+
+def test_gui_fit_column_and_preset(app):
+    from ncdlplot.gui.main_window import MainWindow
+    w = MainWindow()
+    w.load_file(str(SYN / "ppf.csv"))
+    box = w.plots.cellWidget(0, 9)
+    box.setCurrentIndex(box.findData("exp"))
+    w.refresh(structure=True)
+    s = w.session.spec.series[0]
+    assert s.fit == "exp" and s.kind == "scatter" and len(w.session.result.fits) == 1
+    assert any(w.messages.item(i).text().startswith("ƒ") for i in range(w.messages.count()))
+    from ncdlplot.core import preset as presets
+    pp = next(p for p, _, _ in presets.available() if p.name == "PPF (double-exp fit)")
+    w.session.apply_preset(pp)
+    w.session.render()
+    assert w.session.spec.series[0].fit == "double_exp"
+    w.close()

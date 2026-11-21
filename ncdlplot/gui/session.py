@@ -23,10 +23,10 @@ from ..io.loaders import read_table
 
 ROLES = ["x", "y", "y2", "group", "none"]
 ROLE_LABELS = {"x": "X", "y": "Y", "y2": "Y (right)", "group": "Series by", "none": "—"}
-QUANTITY_LABELS = {k: k.capitalize() for k in QUANTITIES}
+QUANTITY_LABELS = {k: k.capitalize() for k in QUANTITIES} | {"category": "Category (names)"}
 AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals", "color", "absolute")
 SERIES_KEYS = ("visible", "kind", "color", "marker", "marker_size", "marker_edge_width", "marker_fill",
-               "line_style", "line_width", "axis", "label")
+               "line_style", "line_width", "axis", "label", "fit", "fit_range", "fit_text")
 TEMPLATE_DIR = Path.home() / ".ncdlplot" / "templates"
 
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from matplotlib.ticker import FixedFormatter, FixedLocator, NullFormatter
 
 from ..io.formulas import apply_formulas
 from ..io.loaders import read_table
+from . import fits as F
 from . import layout, theme
 from . import ticks as T
 from .markup import to_mathtext
@@ -38,6 +40,7 @@ class RenderResult:
     tick_labels: dict = field(default_factory=dict)
     limits: dict = field(default_factory=dict)
     overlaps: list[str] = field(default_factory=list)
+    fits: list[dict] = field(default_factory=list)      # B-014: model, params, R², per fitted series
 
 
 # ---------------------------------------------------------------- data
@@ -461,6 +464,8 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
             if not ((spec.y2 if target is ax2 else spec.y) or Axis()).scale == "log":
                 yb = np.append(yb, 0.0)          # bars start at zero: the axis must show it
             (ys2 if target is ax2 else ys).append(yb)
+            if s.fit:
+                _draw_fit(target, s, si, x, y, lw, res)
             continue
         if s.kind == "scatter":
             scatter_artists += [(ln, target) for ln in target.plot(
@@ -483,6 +488,8 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
                         zorder=s.z if s.z is not None else 3.5, **mk)
         xs.append(x)
         (ys2 if target is ax2 else ys).append(y)
+        if s.fit:
+            _draw_fit(target, s, si, x, y, lw, res)
 
     xlo, xhi = T.finite_minmax(xs)
     ylo, yhi = T.finite_minmax(ys)
@@ -594,6 +601,47 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
         top_ax.add_artist(leg)
         legends.append(leg)
 
+    boxed = [f for f in res.fits if f.get("text")]
+    if boxed:   # B-014: fit parameters in a box placed like a legend (no data, texts or legends under it)
+        xunit = _unit_of(spec.x.title)
+        lines, colors = [], []
+        for f in boxed:
+            fr = F.FitResult(f["model"], f["params"], f["r2"], f["n"])
+            new = F.format_params(fr, xunit)
+            if len(boxed) > 1 and f["label"]:
+                new = [f"{f['label']}: " + new[0]] + new[1:]
+            lines += new
+            colors += [f["color"] if len(boxed) > 1 else theme.FRAME_COLOR] * len(new)
+        handles = [Line2D([], [], ls="None", marker="None") for _ in lines]
+        labels = [to_mathtext(t) for t in lines]
+        kw = dict(frameon=False, fontsize=theme.font_size("legend", base), handlelength=0, handletextpad=0,
+                  labelspacing=0.25, alignment="left")
+        loc = layout.best_legend_loc(fig, ax, handles, labels, kw, legends, res)
+        leg = MplLegend(ax, handles, labels, loc=loc, **kw)
+        for t, c in zip(leg.get_texts(), colors):
+            t.set_color(c)
+        leg.set_zorder(6)
+        ax.add_artist(leg)
+        legends.append(leg)
+
     layout.apply_size(fig, ax, spec.size, res)
     res.overlaps = layout.overlap_report(fig, ax, legends)
     return res
+
+
+def _unit_of(title: str) -> str:
+    m = re.search(r"\(([^()]*)\)\s*$", title or "")
+    return m.group(1) if m else ""
+
+
+def _draw_fit(target, s: Series, si: int, x, y, lw: float, res: RenderResult) -> None:
+    """B-014: least-squares fit of one series, drawn as a dashed line in the series colour."""
+    try:
+        r = F.fit(x, y, s.fit, s.fit_range)
+    except (ValueError, np.linalg.LinAlgError) as e:
+        res.warnings.append(f"fit of '{s.label or s.y}': {e}")
+        return
+    target.plot(r.xfit, r.yfit, ls=(0, theme.DASHES["dash"]), lw=lw, color=s.color,
+                zorder=(s.z if s.z is not None else 3) + 0.6, solid_capstyle="butt", dash_capstyle="butt")
+    res.fits.append(dict(series=si, label=s.label or s.y, color=s.color, model=r.model, params=r.params,
+                         r2=r.r2, n=r.n, equation=r.equation, text=s.fit_text))

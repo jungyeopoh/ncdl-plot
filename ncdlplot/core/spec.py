@@ -70,6 +70,9 @@ class Series(Strict):
     visible: bool = True
     arrows: Literal["none", "auto"] = "none"   # sweep-direction arrowheads on round-trip sweeps (B-006)
     axis: Literal["left", "right"] = "left"    # right = second y axis (B-005)
+    fit: Optional[Literal["linear", "exp", "double_exp", "saturation", "power"]] = None   # B-014
+    fit_range: Optional[tuple[float, float]] = None   # x range used and drawn (plotted units)
+    fit_text: bool = False                            # parameter box on the figure
 
 
 class Axis(Strict):
