@@ -57,7 +57,7 @@ WORDS = {
 }
 KEITHLEY_SYMBOL = {"gatev": "V_{G}", "drainv": "V_{D}", "sourcev": "V_{S}", "draini": "I_{D}",
                    "gatei": "I_{G}", "sourcei": "I_{S}"}
-ERROR_RE = re.compile(r"(?i)(?:^|[\s_\-(])(?:std|stdev|sd|sem|se|err|error|errors|dev|deviation|σ)(?:$|[\s_\-)])|±")
+ERROR_RE = re.compile(r"(?i)(?:^|[\s_\-(])(?:std|stdev|sd|sem|err|error|errors|deviation|σ)(?:$|[\s_\-)])|±")
 X_PREFERENCE = ["time", "frequency", "count", "wavenumber", "energy", "wavelength", "temperature", "voltage"]
 Y_PREFERENCE = ["current", "conductance", "resistance", "intensity", "capacitance", "frequency", "percent",
                 "voltage", "charge", "power", "time", "unknown"]
