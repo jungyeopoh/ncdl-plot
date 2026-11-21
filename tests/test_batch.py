@@ -47,3 +47,20 @@ def test_gui_batch_uses_current_settings(app, tmp_path):
         fw, fh = svg_frame_mm(i.outputs[0])
         assert abs(fw - 60) < 0.15 and abs(fh - 45) < 0.15
     w.close()
+
+
+def test_paste_from_excel(app, tmp_path, monkeypatch):
+    from ncdlplot.io import loaders
+    monkeypatch.setattr(loaders, "PASTE_DIR", tmp_path)
+    from PySide6.QtWidgets import QApplication
+    from ncdlplot.gui import main_window
+    from ncdlplot.gui.main_window import MainWindow
+    monkeypatch.setattr(main_window.QMessageBox, "warning", lambda *a, **k: None)
+    w = MainWindow()
+    cells = "VG (V)\tID (A)\r\n" + "".join(f"{v / 10:g}\t{1e-9 * 10 ** (v / 10):g}\r\n" for v in range(-20, 21))
+    QApplication.clipboard().setText(cells)
+    p = w.paste_data()
+    assert p is not None and p.parent == tmp_path
+    assert w.session.spec.x.title.startswith("V") and w.session.spec.y.scale == "log"
+    assert w.paste_data("only words\nno numbers\n") is None
+    w.close()

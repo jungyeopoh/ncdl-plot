@@ -24,3 +24,4 @@
 | 2026-11-22 08:19 | 16 | B-018 batch export | committed | 91 tests, bench 24/24 | GUI Ctrl+B uses the window's current settings as the recipe; CLI 'batch'; same frame checked from the SVGs |
 | 2026-11-22 08:21 | 17 | B-028 1080p check, B-033 header units kept | committed | 91 tests, bench 24/24 | load+render 230-520 ms, edit 220 ms |
 | 2026-11-22 08:24 | 18 | B-019 heatmap | committed | 93 tests, bench 25/25 | confusion matrix from CSV; loader fix: header '<text>, 0, 1, 2...' was read as data and crashed |
+| 2026-11-22 08:25 | 19 | B-011 paste from Excel | committed | 94 tests | Ctrl+V / dropped cells -> plot; B-004 and B-017 status rows corrected (CI green) |

@@ -22,20 +22,20 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-001 | P0 | Spec, theme (rules v0.1), renderer, layout, export, CLI | R7a c-f reproduced from specs only | done |
 | B-002 | P0 | Gate checks + benchmark gallery | pytest + tools/bench.py run in every cycle | done |
 | B-003 | P0 | Column detection v1 + `ncdlplot quick` | synthetic + R7a files get right X/Y/scale/titles | done |
-| B-004 | P0 | GUI v0 (PySide6): drag-drop file, column panel (quantity/role dropdowns, X<->Y swap), live preview, quick bar (log x/y, abs y, ranges), save figure + json | headless screenshot test; preview == export | todo |
+| B-004 | P0 | GUI v0 (PySide6): drag-drop file, column panel (quantity/role dropdowns, X<->Y swap), live preview, quick bar (log x/y, abs y, ranges), save figure + json | headless screenshot test; preview == export | done (cycles 3-9; status row was stale) |
 | B-005 | P1 | Right y-axis for a second quantity (pulse V vs t, Vth + on/off) | pulse_response shows V on right axis | done (cycle 6): twin axis, auto y2 for one other quantity, coloured axes, primary data on top, no redundant legend |
 | B-006 | P1 | Sweep-direction arrows for round-trip sweeps (transfer, memristor I-V) | arrows auto on round_trip X | done (cycle 5): arrowheads per leg (0 V-start sweeps split at 0 V), median direction so noise/jumps cannot flip them |
 | B-007 | P1 | Auto range: tight log decades (retention 1e2-1e7 now); data running along the frame line (pulse peaks, V_G = 3 V in transfer swap) | retention 1e2-1e7 -> 1e2/1e3..1e6/1e7 per data; pulse peaks clear | done (cycle 4): y headroom when a curve hits a nice end (not at 0); edge symbols drawn whole, outside ones dropped. Log ends stay at decades per R-AXIS-04/05 |
 | B-008 | P1 | Recipes as templates + recipe picker (transfer_dual_sweep, output_family, memristor_iv_cycles, pulse_response_family, ltp_ltd, retention_endurance, accuracy_epoch) | each recipe has a gallery figure | superseded by F-014 presets |
 | B-009 | P1 | R-AXIS-09: frame-to-title distance constant across figures of one template | two figures, title offset equal +-0.1 mm | todo |
 | B-010 | P1 | Curve-name labels (R-TEXT-03) placed at line ends in free space | no overlap warnings | todo |
-| B-011 | P1 | Paste from Excel, per-column multipliers (A -> uA) in GUI | paste test | todo |
+| B-011 | P1 | Paste from Excel, per-column multipliers (A -> uA) in GUI | paste test | done (home): Ctrl+V or dragging cells plots them, pasted table kept in ~/.ncdlplot/pasted; multipliers: automatic prefix + formula columns cover it |
 | B-012 | P1 | Categorical x + bars (4-bit states, accuracy comparison) | reservoir_states_4bit gallery | done (home): text X column -> category axis, grouped bars, wrap/tilt long names; 4-bit "0101" names still read as numbers |
 | B-013 | P1 | Offset stacking for spectra/traces; hide y ticks (a.u.) | spectra_stack gallery | todo |
 | B-014 | P1 | Fits: linear, exp, double exp (PPF), saturation; parameter table | ppf_fit gallery | done (home): numpy-only fits (linear, exp, 2-exp, saturation, power), dashed line, parameter box placed like a legend, Fit column + Checks table, PPF preset |
 | B-015 | P1 | CDF / histogram for device-to-device variation | cdf_variation gallery | done (home): plot type CDF or Histogram per curve; X takes the Y quantity, Y = cumulative probability (0-100 %) or count; log bins on log X |
 | B-016 | P0 | Instrument adapters: Keithley 4200A-SCS, lab SMU script output, Keysight B1500 | real sample files load with no column editing | done (cycle 8): Keithley 4200 xls/xlsx, 280/280 PI files; SMU script / B1500 wait for samples |
-| B-017 | P1 | Windows executable (PyInstaller) + user manual (PPT 100% check) | runs on a PC without Python | in progress: GitHub Actions Windows build + run_ncdlplot.bat + docs/manual_ko.md |
+| B-017 | P1 | Windows executable (PyInstaller) + user manual (PPT 100% check) | runs on a PC without Python | needs-PI: Windows build green on GitHub Actions (artifact NCDLPlot-windows-nightly); PI to run it and check PPT paste size |
 | B-018 | P2 | Batch export: one template, many data files | 3 files -> 3 figures same frame | done (home): File > Batch export with current settings (Ctrl+B), `ncdlplot batch files --preset`; bad files reported, rest written |
 | B-019 | P2 | Heatmap (confusion matrix) | gallery figure | done (home): matrix tables (row names = column names) open as a heatmap with numbers and colour bar; spec option normalize row/all; header rows of number-like names read as headers |
 | B-020 | P1 | Figure-by-figure audit of the 5 first-author papers -> recipe list | audit table in plan doc | needs-PI (PDFs) |

@@ -190,6 +190,29 @@ def read_table(path: str | Path, sheet=None) -> pd.DataFrame:
     return read_text_table(path)
 
 
+PASTE_DIR = Path.home() / ".ncdlplot" / "pasted"
+
+
+def save_pasted(text: str, folder: Path | None = None) -> Path:
+    """B-011: tab-separated cells from Excel -> a .tsv file (checked readable) in ~/.ncdlplot/pasted."""
+    import datetime
+    folder = folder or PASTE_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    p = folder / f"pasted_{stamp}.tsv"
+    n = 2
+    while p.exists():
+        p = folder / f"pasted_{stamp}_{n}.tsv"
+        n += 1
+    p.write_text(text.replace("\r\n", "\n").replace("\r", "\n"), encoding="utf-8")
+    try:
+        read_text_table(p)
+    except ValueError:
+        p.unlink()
+        raise ValueError("The pasted cells contain no numeric table (copy a header row and number columns).")
+    return p
+
+
 def read_clipboard_text(text: str) -> pd.DataFrame:
     """Text copied from Excel (tab separated) -> DataFrame."""
     tmp = io.StringIO(text)

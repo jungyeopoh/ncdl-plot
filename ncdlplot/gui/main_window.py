@@ -496,7 +496,8 @@ class MainWindow(QMainWindow):
         q.triggered.connect(self.close)
         f.addAction(q)
         e = mb.addMenu("&Edit")
-        for text, key, fn in (("Undo", QKeySequence.Undo, self.undo), ("Redo", QKeySequence.Redo, self.redo)):
+        for text, key, fn in (("Undo", QKeySequence.Undo, self.undo), ("Redo", QKeySequence.Redo, self.redo),
+                              ("Paste data from Excel", QKeySequence.Paste, lambda *_: self.paste_data())):
             a = QAction(text, self)
             a.setShortcut(key)
             a.triggered.connect(fn)
@@ -679,7 +680,7 @@ class MainWindow(QMainWindow):
         self.refresh(structure=True)
 
     def dragEnterEvent(self, e):
-        if e.mimeData().hasUrls():
+        if e.mimeData().hasUrls() or e.mimeData().hasText():
             e.acceptProposedAction()
 
     def dropEvent(self, e):
@@ -687,6 +688,24 @@ class MainWindow(QMainWindow):
         if urls:
             p = urls[0].toLocalFile()
             self.load_figure(p) if p.lower().endswith(".json") else self.load_file(p)
+        elif e.mimeData().hasText():          # cells dragged out of Excel
+            self.paste_data(e.mimeData().text())
+
+    def paste_data(self, text: str | None = None):
+        """B-011: cells copied in Excel (Ctrl+C) -> Ctrl+V here -> plotted. The pasted table is kept as a
+        file in ~/.ncdlplot/pasted so a saved figure can be re-opened later."""
+        from ..io.loaders import save_pasted
+        text = QApplication.clipboard().text() if text is None else text
+        if not text or not text.strip():
+            self.statusBar().showMessage("clipboard has no table text (copy cells in Excel first)", 6000)
+            return None
+        try:
+            path = save_pasted(text)
+        except ValueError as e:
+            QMessageBox.warning(self, "Cannot read pasted cells", str(e))
+            return None
+        self.load_file(str(path))
+        return path
 
     # ------------------------------------------------------------ data columns
     def populate_columns(self):
