@@ -647,7 +647,7 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
         lines, colors = [], []
         for f in boxed:
             fr = F.FitResult(f["model"], f["params"], f["r2"], f["n"])
-            new = F.format_params(fr, xunit)
+            new = F.format_params(fr, xunit, key_only=True)
             if len(boxed) > 1 and f["label"]:
                 new = [f"{f['label']}: " + new[0]] + new[1:]
             lines += new

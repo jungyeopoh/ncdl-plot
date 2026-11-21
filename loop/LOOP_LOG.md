@@ -37,3 +37,4 @@
 | 2026-11-22 08:39 | 27 | B-037 encodings + Korean headers | committed | 109 tests, bench 28/28 | UTF-16 files used to fail with 'no numeric table' |
 | 2026-11-22 08:41 | 28 | B-038 side-by-side XY pairs | committed | 110 tests, bench 28/28 | correctness fix: no Y is drawn against another data set's X; duplicate names numbered #1, #2 |
 | 2026-11-22 08:42 | 29 | B-039 clock-time columns | committed | 111 tests, bench 28/28 | before: timestamps became 1000 category names or were dropped |
+| 2026-11-22 08:43 | 30 | fit box: only the quoted numbers (τ; τ1, τ2; slope) | committed | 111 tests | full parameter set stays in Checks |

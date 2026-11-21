@@ -165,11 +165,20 @@ def fit(x, y, model: str, x_range: tuple[float, float] | None = None, n_curve: i
     return FitResult(model, {k: float(v) for k, v in params.items()}, 1 - sse / sst, int(x.size), xf, f(xf))
 
 
-def format_params(res: FitResult, x_unit: str = "", digits: int = 3) -> list[str]:
-    """Lines for the figure, e.g. 'τ1 = 12.3 ms'. Time constants carry the x unit."""
+KEY_PARAMS = {"exp": ("tau",), "saturation": ("tau",), "double_exp": ("tau1", "tau2"), "linear": ("b",),
+              "power": ("b",)}
+
+
+def format_params(res: FitResult, x_unit: str = "", digits: int = 3, key_only: bool = False) -> list[str]:
+    """Lines for the figure, e.g. 'τ1 = 12.3 ms'. Time constants carry the x unit. key_only: the numbers
+    papers quote (τ; τ1 and τ2; slope; exponent); the full set stays in the Checks table."""
     names = {"tau": "τ", "tau1": "τ_{1}", "tau2": "τ_{2}", "A1": "A_{1}", "A2": "A_{2}", "y0": "y_{0}"}
+    if res.model in ("linear", "power"):
+        names["b"] = "slope" if res.model == "linear" else "exponent"
     out = []
     for k, v in res.params.items():
+        if key_only and k not in KEY_PARAMS[res.model]:
+            continue
         unit = f" {x_unit}" if (k.startswith("tau") and x_unit) else ""
         out.append(f"{names.get(k, k)} = {v:.{digits}g}{unit}")
     return out
