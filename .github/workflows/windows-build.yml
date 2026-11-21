@@ -18,7 +18,11 @@ jobs:
       - name: Tests (image-diff tests are tuned for Liberation Sans, skipped here)
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest -q -k "not reproduced"
+          NCDL_HARD_EXIT: "1"
+        run: |
+          python -m pytest -q -k "not reproduced"
+          Write-Host "pytest exit code: $LASTEXITCODE"
+          exit $LASTEXITCODE
       - name: Build NCDLPlot.exe (one folder)
         run: >
           pyinstaller --noconfirm --windowed --name NCDLPlot
