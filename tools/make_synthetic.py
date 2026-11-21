@@ -89,6 +89,16 @@ def main():
         for x, y in zip(vg2, transfer(vg2, np.full(vg2.size, 0.0))):
             f.write(f"DataValue, {x:.4g}, {y:.6g}, {1e-12:.3g}\n")
     keithley_files()
+    # 10. generic multi-sheet workbook: a Settings sheet first, data in Run1 (not the Keithley layout)
+    rows = []
+    for vgs in (1.0, 2.0, 3.0):
+        vd = np.linspace(0, 3, 31)
+        rows.append(pd.DataFrame({"DrainI": 1e-6 * vgs ** 2 * np.tanh(vd / (0.4 * vgs)), "DrainV": vd,
+                                  "GateI": 1e-12 * np.ones(vd.size), "GateV": vgs}))
+    with pd.ExcelWriter(OUT / "multisheet_like.xlsx") as xw:
+        pd.DataFrame({"Setting": ["SYNTHETIC TEST DATA", "Test", "Device"],
+                      "Value": ["not measured", "vds-id", "nmosfet"]}).to_excel(xw, sheet_name="Settings", index=False)
+        pd.concat(rows).to_excel(xw, sheet_name="Run1", index=False)
     print("wrote", sorted(q.name for q in OUT.iterdir()))
 
 

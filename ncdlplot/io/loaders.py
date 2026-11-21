@@ -88,10 +88,27 @@ def read_text_table(path: str | Path) -> pd.DataFrame:
     return df
 
 
+SKIP_SHEETS = ("settings", "setting", "calc", "info", "log", "parameters", "params", "notes")
+
+
+def best_sheet(xl: pd.ExcelFile) -> str:
+    """The data sheet of a workbook: most numeric cells, skipping Settings/Calc-style sheets
+    (Keithley 4200 exports put a Settings sheet next to the Run/Data sheet)."""
+    best, score = xl.sheet_names[0], -1
+    for name in xl.sheet_names:
+        raw = pd.read_excel(xl, sheet_name=name, header=None, nrows=400)
+        n = int(raw.apply(pd.to_numeric, errors="coerce").notna().sum().sum())
+        if name.strip().lower() in SKIP_SHEETS:
+            n //= 10
+        if n > score:
+            best, score = name, n
+    return best
+
+
 def read_excel_table(path: str | Path, sheet=None) -> pd.DataFrame:
     path = Path(path)
     xl = pd.ExcelFile(path)
-    sheet = xl.sheet_names[0] if sheet is None else sheet
+    sheet = best_sheet(xl) if sheet is None else sheet
     raw = pd.read_excel(xl, sheet_name=sheet, header=None)
     # same rule as text: header = row above the first mostly numeric row
     numeric = raw.apply(lambda r: pd.to_numeric(r, errors="coerce").notna().sum(), axis=1)
@@ -103,6 +120,8 @@ def read_excel_table(path: str | Path, sheet=None) -> pd.DataFrame:
     df = df.loc[:, df.notna().any()].reset_index(drop=True)
     df.attrs["preamble"] = [" ".join(str(v) for v in raw.iloc[i] if pd.notna(v)) for i in range(max(start - 1, 0))]
     df.attrs["source"] = f"{path}#{sheet}"
+    df.attrs["sheet"] = sheet
+    df.attrs["sheets"] = list(xl.sheet_names)
     return df
 
 

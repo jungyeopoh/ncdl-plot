@@ -110,3 +110,12 @@ def test_right_axis_for_second_quantity(tmp_path):
     assert checks.check_svg(tmp_path / f"{spec.name}.svg", spec.size.base_pt) == []
     fw, fh = checks.svg_frame_mm(tmp_path / f"{spec.name}.svg")
     assert abs(fw - spec.size.frame_mm[0]) < 0.1 and abs(fh - spec.size.frame_mm[1]) < 0.1
+
+
+def test_workbook_picks_data_sheet():
+    """Generic workbook: Settings sheet first, data in Run1."""
+    df = read_table(SYN / "multisheet_like.xlsx")
+    assert df.attrs["sheet"] == "Run1" and df.attrs["sheets"] == ["Settings", "Run1"]
+    spec = auto_spec(SYN / "multisheet_like.xlsx")
+    assert spec.series[0].x == "DrainV" and len(spec.series) == 3     # one curve per GateV step
+    assert spec.x.title == "V_{D} (V)" and spec.series[0].label == "V_{G} = 1 V"

@@ -26,7 +26,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-005 | P1 | Right y-axis for a second quantity (pulse V vs t, Vth + on/off) | pulse_response shows V on right axis | done (cycle 6): twin axis, auto y2 for one other quantity, coloured axes, primary data on top, no redundant legend |
 | B-006 | P1 | Sweep-direction arrows for round-trip sweeps (transfer, memristor I-V) | arrows auto on round_trip X | done (cycle 5): arrowheads per leg (0 V-start sweeps split at 0 V), median direction so noise/jumps cannot flip them |
 | B-007 | P1 | Auto range: tight log decades (retention 1e2-1e7 now); data running along the frame line (pulse peaks, V_G = 3 V in transfer swap) | retention 1e2-1e7 -> 1e2/1e3..1e6/1e7 per data; pulse peaks clear | done (cycle 4): y headroom when a curve hits a nice end (not at 0); edge symbols drawn whole, outside ones dropped. Log ends stay at decades per R-AXIS-04/05 |
-| B-008 | P1 | Recipes as templates + recipe picker (transfer_dual_sweep, output_family, memristor_iv_cycles, pulse_response_family, ltp_ltd, retention_endurance, accuracy_epoch) | each recipe has a gallery figure | todo |
+| B-008 | P1 | Recipes as templates + recipe picker (transfer_dual_sweep, output_family, memristor_iv_cycles, pulse_response_family, ltp_ltd, retention_endurance, accuracy_epoch) | each recipe has a gallery figure | superseded by F-014 presets |
 | B-009 | P1 | R-AXIS-09: frame-to-title distance constant across figures of one template | two figures, title offset equal +-0.1 mm | todo |
 | B-010 | P1 | Curve-name labels (R-TEXT-03) placed at line ends in free space | no overlap warnings | todo |
 | B-011 | P1 | Paste from Excel, per-column multipliers (A -> uA) in GUI | paste test | todo |
@@ -35,7 +35,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-014 | P1 | Fits: linear, exp, double exp (PPF), saturation; parameter table | ppf_fit gallery | todo |
 | B-015 | P1 | CDF / histogram for device-to-device variation | cdf_variation gallery | todo |
 | B-016 | P0 | Instrument adapters: Keithley 4200A-SCS, lab SMU script output, Keysight B1500 | real sample files load with no column editing | done (cycle 8): Keithley 4200 xls/xlsx, 280/280 PI files; SMU script / B1500 wait for samples |
-| B-017 | P1 | Windows executable (PyInstaller) + user manual (PPT 100% check) | runs on a PC without Python | todo |
+| B-017 | P1 | Windows executable (PyInstaller) + user manual (PPT 100% check) | runs on a PC without Python | in progress: GitHub Actions Windows build + run_ncdlplot.bat + docs/manual_ko.md |
 | B-018 | P2 | Batch export: one template, many data files | 3 files -> 3 figures same frame | todo |
 | B-019 | P2 | Heatmap (confusion matrix) | gallery figure | todo |
 | B-020 | P1 | Figure-by-figure audit of the 5 first-author papers -> recipe list | audit table in plan doc | needs-PI (PDFs) |
@@ -50,3 +50,4 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-029 | P1 | GUI: run picker for Keithley files (all runs / one Append or Cycle sheet; first/last N) | pick Run 3 only, preview updates | todo |
 | B-030 | P1 | Recipes from Keithley tests: endurance (HRS/LRS vs cycle from alternating reads), pulse read (I vs pulse number, sign) | gallery figure from synthetic look-alike | todo |
 | B-031 | P2 | Keithley Settings in the figure notes (compliance, sweep step, drain bias) for the Data tab | shown in Data tab | todo |
+| B-032 | P1 | Generic Excel: data sheet chosen automatically (Settings/Calc skipped), sheet selector in the GUI (Keithley files keep going through the Keithley adapter) | multisheet_like.xlsx -> Run1 | done (home cycle 11) |

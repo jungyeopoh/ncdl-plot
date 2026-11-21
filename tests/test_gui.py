@@ -202,3 +202,12 @@ def test_right_axis_own_ticks():
     assert res.limits["y2"] == (0, 6)
     assert [p for p, _ in res.tick_labels["y2"]] == [0, 2, 4, 6]
     assert len(res.ax2.yaxis.get_minorticklocs()) == 9
+
+
+def test_sheet_selector(app):
+    from ncdlplot.gui.main_window import MainWindow
+    w = MainWindow()
+    w.load_file(str(SYN / "multisheet_like.xlsx"))
+    assert w.sheet_combo.isVisibleTo(w) and w.sheet_combo.currentText() == "Run1"
+    assert len(w.session.spec.series) == 3
+    w.close()

@@ -512,7 +512,14 @@ class MainWindow(QMainWindow):
         lv = QVBoxLayout(left)
         lv.setContentsMargins(6, 6, 6, 6)
         self.file_label = QLabel("Drop a data file here or press Ctrl+O")
-        lv.addWidget(self.file_label)
+        frow = QHBoxLayout()
+        frow.addWidget(self.file_label, 1)
+        self.sheet_combo = QComboBox()
+        self.sheet_combo.setToolTip("worksheet of the Excel file")
+        self.sheet_combo.setVisible(False)
+        self.sheet_combo.activated.connect(self.on_sheet)
+        frow.addWidget(self.sheet_combo)
+        lv.addLayout(frow)
         self.figure_panel = FigurePanel()
         self.figure_panel.changed.connect(self.on_figure)
         lv.addWidget(self.figure_panel)
@@ -629,15 +636,27 @@ class MainWindow(QMainWindow):
         if p:
             self.load_file(p)
 
-    def load_file(self, path):
+    def on_sheet(self, _=0):
+        if self.session.path is not None:
+            self.load_file(str(self.session.path), sheet=self.sheet_combo.currentText())
+
+    def load_file(self, path, sheet=None):
         try:
-            self.session.load(path)
+            self.session.load(path, sheet)
         except Exception as e:  # unreadable file: say why, keep the window usable
             QMessageBox.warning(self, "Cannot read file", f"{Path(path).name}\n\n{e}")
             return
         self.save_base = None
         self.undo_stack.clear()
         self.redo_stack.clear()
+        sheets = self.session.df.attrs.get("sheets", [])
+        self.sheet_combo.blockSignals(True)
+        self.sheet_combo.clear()
+        self.sheet_combo.addItems(sheets)
+        if sheets:
+            self.sheet_combo.setCurrentText(self.session.df.attrs.get("sheet", sheets[0]))
+        self.sheet_combo.setVisible(len(sheets) > 1)
+        self.sheet_combo.blockSignals(False)
         self.update_file_label()
         self.axes.clear()
         self.populate_columns()

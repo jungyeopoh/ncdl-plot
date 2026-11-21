@@ -14,3 +14,5 @@
 | 2026-11-22 08:10 | 9 | B-025 undo/redo, B-026 re-open figure, F-007 check | committed | 60 tests, bench 16/16 | self-directed |
 | 2026-11-22 07:28 | - | handoff to work PC (CAU office) | old wake-up disabled; repo cloned (nightly) | 48 tests | 8 PPT figure sets + 280 Keithley .xls copied to samples/private (git-ignored) |
 | 2026-11-22 07:50 | CAU-1 | B-016 Keithley 4200 adapter | committed | 55 tests, bench 19/19 | 280/280 PI files load; X from the setup (sweep master / time / pulse number); review fixed: right series jumping between runs, right axis red next to red run, reservoir list sweep as X, endurance cycles as X |
+| 2026-11-22 08:00 | 10 | B-017 Windows build workflow + manual | committed | 60 tests | build queued on GitHub Actions |
+| 2026-11-22 08:05 | 11 | B-032 generic workbook sheets | committed | 62 tests, bench 17/17 | generic multi-sheet xlsx (synthetic) |
