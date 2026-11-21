@@ -80,7 +80,11 @@ def read_text_table(path: str | Path) -> pd.DataFrame:
     nrows, delim, start, ncol = best
     rows = [_split(ln, delim) for ln in lines[start:start + nrows]]
     header = None
-    if start > 0:
+    if not labelled and len(rows) > 2 and not all(_is_num(c) for c in rows[0] if c.strip()) and \
+            all(_is_num(c) for r in rows[1:] for c in r if c.strip()):
+        # a header whose names are mostly numbers ("True \ Predicted, 0, 1, 2 ...") is still a header
+        header, rows, start, nrows = [c.strip() for c in rows[0]], rows[1:], start + 1, nrows - 1
+    if header is None and start > 0:
         h = _split(lines[start - 1], delim)
         if len(h) == ncol and not all(_is_num(c) for c in h):
             header = [c.strip() for c in h]
@@ -88,7 +92,8 @@ def read_text_table(path: str | Path) -> pd.DataFrame:
     if header is None:
         header = [f"col{i + 1}" for i in range(ncol)]
     data = [[(c.strip() if labelled and i == 0 else
-              float(c) if c.strip() and c.strip().lower() != "nan" else np.nan) for i, c in enumerate(r)]
+              float(c) if (c.strip() and c.strip().lower() != "nan" and _is_num(c)) else np.nan)
+             for i, c in enumerate(r)]
             for r in rows]
     df = pd.DataFrame(data, columns=_dedupe(header))
     df.attrs["preamble"] = preamble

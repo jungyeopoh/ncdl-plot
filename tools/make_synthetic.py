@@ -119,6 +119,18 @@ def main():
     write("switching_variation.csv", pd.DataFrame({"Cycle": np.arange(1, n + 1),
                                                    "Vset (V)": np.round(1.2 + 0.12 * rng_sw.standard_normal(n), 4),
                                                    "Vreset (V)": np.round(-0.9 + 0.08 * rng_sw.standard_normal(n), 4)}))
+    # 14. confusion matrix, 10 classes x 1000 test images each (B-019 heatmap)
+    rng_cm = np.random.default_rng(14)
+    cm = np.zeros((10, 10), int)
+    for i in range(10):
+        p_ok = 0.93 + 0.05 * rng_cm.random()
+        wrong = rng_cm.dirichlet(np.ones(9) * 0.6) * (1 - p_ok)
+        probs = np.insert(wrong, i, p_ok)
+        cm[i] = rng_cm.multinomial(1000, probs)
+    with open(OUT / "confusion_matrix.csv", "w", encoding="utf-8") as f:
+        f.write(TAG + "\nTrue \\ Predicted," + ",".join(str(j) for j in range(10)) + "\n")
+        for i in range(10):
+            f.write(f"{i}," + ",".join(str(v) for v in cm[i]) + "\n")
     print("wrote", sorted(q.name for q in OUT.iterdir()))
 
 

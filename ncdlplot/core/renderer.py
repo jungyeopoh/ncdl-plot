@@ -430,6 +430,9 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
         res.warnings.append(f"Arial Bold not installed: using {fam} Bold (R-FONT-01)")
     res.warnings.extend(spec.notes)
 
+    if spec.heatmap is not None:
+        return _render_heatmap(spec, tables, fig, ax, res, base, k)
+
     # B-005: series with axis="right" go on a twin axis sharing x
     ax2 = ax.twinx() if any(s.visible and s.axis == "right" for s in spec.series) else None
     res.ax2 = ax2
@@ -643,6 +646,71 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
 
     layout.apply_size(fig, ax, spec.size, res)
     res.overlaps = layout.overlap_report(fig, ax, legends)
+    return res
+
+
+def _label(v) -> str:
+    if isinstance(v, (float, np.floating)) and np.isfinite(v) and float(v).is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def heatmap_matrix(h, df: pd.DataFrame) -> tuple[np.ndarray, list[str], list[str]]:
+    cols = h.columns or [c for c in df.columns if c != h.row_labels and pd.api.types.is_numeric_dtype(df[c])]
+    m = df[cols].to_numpy(dtype=float)
+    rows = [_label(v) for v in df[h.row_labels]] if h.row_labels else [str(i) for i in range(m.shape[0])]
+    if h.normalize == "row":
+        m = m / np.where(m.sum(axis=1, keepdims=True) == 0, 1, m.sum(axis=1, keepdims=True)) * 100
+    elif h.normalize == "all":
+        m = m / (m.sum() or 1) * 100
+    return m, rows, [str(c) for c in cols]
+
+
+def _render_heatmap(spec: FigureSpec, tables, fig, ax, res: RenderResult, base: float, k: float) -> RenderResult:
+    """B-019: square cells, names on both axes, optional numbers and colour bar beside the frame."""
+    h = spec.heatmap
+    m, rows, cols = heatmap_matrix(h, tables[h.data])
+    vmin = h.vmin if h.vmin is not None else float(np.nanmin(m))
+    vmax = h.vmax if h.vmax is not None else float(np.nanmax(m))
+    im = ax.imshow(m, cmap=h.cmap, vmin=vmin, vmax=vmax, aspect="auto", interpolation="nearest",
+                   extent=(-0.5, m.shape[1] - 0.5, m.shape[0] - 0.5, -0.5))
+    ax.set_xlim(-0.5, m.shape[1] - 0.5)
+    ax.set_ylim(m.shape[0] - 0.5, -0.5)          # first row on top, as in the table
+    for axis, labels in ((ax.xaxis, cols), (ax.yaxis, rows)):
+        axis.set_major_locator(FixedLocator(range(len(labels))))
+        axis.set_major_formatter(FixedFormatter([to_mathtext(t) for t in labels]))
+        axis.set_minor_locator(FixedLocator([]))
+    ax.set_xlabel(to_mathtext(spec.x.title))
+    ax.set_ylabel(to_mathtext(spec.y.title))
+    res.tick_labels = {"x": list(enumerate(cols)), "y": list(enumerate(rows))}
+    res.limits = {"x": (-0.5, m.shape[1] - 0.5), "y": (m.shape[0] - 0.5, -0.5)}
+    apply_frame_style(ax, None, spec, k)
+    ax.tick_params(which="both", top=False, right=False, length=0)   # cells need no tick marks
+    if h.values:
+        finite = m[np.isfinite(m)]
+        dec = h.decimals if h.decimals is not None else (
+            0 if finite.size and np.allclose(finite, np.round(finite)) else 1)
+        cmap = matplotlib.colormaps[h.cmap]
+        for (i, j), v in np.ndenumerate(m):
+            if not np.isfinite(v):
+                continue
+            frac = (v - vmin) / ((vmax - vmin) or 1)
+            r, g, b, _ = cmap(min(max(frac, 0), 1))
+            dark = 0.299 * r + 0.587 * g + 0.114 * b < 0.5
+            ax.text(j, i, f"{v:.{dec}f}".replace("-", "\u2212"), ha="center", va="center",
+                    fontsize=theme.font_size("small", base), color="white" if dark else "black", zorder=5)
+    if h.colorbar:
+        cax = ax.inset_axes((1.04, 0.0, 0.05, 1.0))
+        cb = fig.colorbar(im, cax=cax)
+        cb.outline.set_linewidth(spec.frame.line_width or theme.AT15["frame_lw"] * k)
+        cb.outline.set_edgecolor(spec.frame.color)
+        cax.tick_params(which="both", direction="in", length=theme.AT15["minor_len"] * k,
+                        width=theme.AT15["minor_w"] * k, labelsize=theme.font_size("tick", base) * 0.87)
+        cax.tick_params(which="minor", length=0)
+        if h.colorbar_title:
+            cb.set_label(to_mathtext(h.colorbar_title), fontsize=theme.font_size("tick", base))
+    layout.apply_size(fig, ax, spec.size, res)
+    res.overlaps = layout.overlap_report(fig, ax, [])
     return res
 
 

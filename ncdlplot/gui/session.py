@@ -17,7 +17,7 @@ from ..core.preset import Preset
 from ..core.renderer import RenderResult, render
 from ..core.spec import Axis, FigureSpec, FrameStyle, Legend, Series, Size
 from ..export.save import save
-from ..io.detect import QUANTITIES, ColumnInfo, analyze, assign_roles, auto_spec
+from ..io.detect import QUANTITIES, ColumnInfo, analyze, assign_roles, auto_spec, is_matrix
 from ..io.formulas import apply_formulas
 from ..io.loaders import read_table
 
@@ -46,6 +46,7 @@ class Session:
         self.quantities: dict[str, str] = {}
         self.axis: dict[str, dict] = {"x": {}, "y": {}, "y2": {}}
         self.series_style: dict[str, dict] = {}
+        self.heatmap = False
         self.legend: dict = {}               # visible, loc, frame
         self.kind: str | None = None          # None = automatic (applies to all series)
         self.size = Size()
@@ -62,6 +63,7 @@ class Session:
         self.df = read_table(self.path, sheet)
         self.columns = assign_roles(analyze(self.df))
         self.roles = {c.name: (c.role if c.role in ROLES else "none") for c in self.columns}
+        self.heatmap = is_matrix(self.df)      # B-019: confusion-matrix tables open as a heatmap
         self.quantities = {}
         self.axis = {"x": {}, "y": {}, "y2": {}}
         self.series_style = {}
@@ -142,7 +144,8 @@ class Session:
         self.fixed = None
 
     # ------------------------------------------------------------ undo / redo (B-025)
-    STATE = ("roles", "quantities", "axis", "series_style", "legend", "kind", "size", "frame", "preset", "fixed")
+    STATE = ("roles", "quantities", "axis", "series_style", "legend", "kind", "size", "frame", "preset", "fixed",
+             "heatmap")
 
     def snapshot(self) -> dict:
         return {k: copy.deepcopy(getattr(self, k)) for k in self.STATE} | {"formulas": dict(self.formulas)}
@@ -264,6 +267,7 @@ class Session:
 
     # ------------------------------------------------------------ corrections (column panel)
     def set_role(self, col: str, role: str) -> None:
+        self.heatmap = False        # choosing columns by hand leaves the heatmap view
         if role == "x":
             was = self.roles.get(col)
             others_y = [k for k, v in self.roles.items() if v == "y" and k != col]
@@ -354,6 +358,16 @@ class Session:
             raise ValueError("No file loaded")
         if self.fixed is not None:
             self.spec = self._build_fixed()
+            return self.spec
+        if getattr(self, "heatmap", False):
+            spec = auto_spec(self.path, self.sheet, size=self.size)
+            for which in ("x", "y"):
+                upd = {k: v for k, v in self.axis[which].items() if k == "title"}
+                if upd:
+                    setattr(spec, which, getattr(spec, which).model_copy(update=upd))
+            if self.frame:
+                spec.frame = FrameStyle(**self.frame)
+            self.spec = FigureSpec.model_validate(spec.model_dump())
             return self.spec
         x = next((k for k, v in self.roles.items() if v == "x"), None)
         ys = [k for k, v in self.roles.items() if v == "y"]

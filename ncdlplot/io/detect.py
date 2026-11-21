@@ -290,6 +290,8 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
               formulas: dict[str, str] | None = None) -> FigureSpec:
     path = Path(path)
     df = apply_formulas(read_table(path, sheet), formulas)
+    if x is None and y is None and not formulas and is_matrix(df):
+        return _heatmap_spec(path, sheet, df, size)
     cols = analyze(df)
     for c in cols:  # user corrections from the column panel
         if quantities and c.name in quantities:
@@ -420,6 +422,39 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
                       series=series, x=xa, y=ya, y2=y2a, legends=[Legend()] if legend_needed else [],
                       size=size or Size(), notes=notes)
     return spec
+
+
+def _norm_label(v) -> str:
+    t = str(v).strip()
+    try:
+        f = float(t)
+        return str(int(f)) if f.is_integer() else t
+    except ValueError:
+        return t
+
+
+def is_matrix(df: pd.DataFrame) -> bool:
+    """B-019: first column = row names, the other column names are the same names (confusion matrix)."""
+    if df.shape[1] < 4 or df.shape[0] != df.shape[1] - 1:
+        return False
+    rest = df.columns[1:]
+    if not all(pd.api.types.is_numeric_dtype(df[c]) for c in rest):
+        return False
+    return [_norm_label(v) for v in df.iloc[:, 0]] == [_norm_label(c) for c in rest]
+
+
+def _heatmap_spec(path: Path, sheet, df: pd.DataFrame, size: Size | None) -> FigureSpec:
+    from ..core.spec import Heatmap
+    head = str(df.columns[0]).strip()
+    parts = re.split(r"\s*[\\/]\s*", head, maxsplit=1)
+    ytitle, xtitle = (parts[0], parts[1]) if len(parts) == 2 else (head, "")
+    if ytitle.lower().startswith("col"):
+        ytitle = ""
+    df = df.rename(columns={c: _norm_label(c) for c in df.columns[1:]})
+    hm = Heatmap(data="d", columns=[str(c) for c in df.columns[1:]], row_labels=str(df.columns[0]))
+    return FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path))},
+                      series=[], x=Axis(title=xtitle), y=Axis(title=ytitle), heatmap=hm, legends=[],
+                      size=size or Size(), notes=["matrix table -> heatmap (B-019)"])
 
 
 def _category_spec(path: Path, sheet, df: pd.DataFrame, xc: ColumnInfo, ycs: list[ColumnInfo],

@@ -125,3 +125,30 @@ def test_gui_type_cdf(app):
     box.setCurrentIndex(box.findData("cdf"))
     assert w.session.spec.series[0].stat == "cdf" and w.plots.cellWidget(0, 2).currentData() == "cdf"
     w.close()
+
+
+# ---------------------------------------------------------------- B-019 heatmap
+def test_confusion_matrix_heatmap():
+    from ncdlplot.io.loaders import read_table
+    df = read_table(SYN / "confusion_matrix.csv")
+    assert list(df.columns[:3]) == ["True \\ Predicted", "0", "1"] and len(df) == 10
+    spec = auto_spec(SYN / "confusion_matrix.csv")
+    assert spec.heatmap is not None and spec.x.title == "Predicted" and spec.y.title == "True"
+    res = render(spec)
+    assert [t for _, t in res.tick_labels["y"]][:3] == ["0", "1", "2"] and not res.overlaps
+    cells = [t for t in res.ax.texts]
+    assert len(cells) == 100 and cells[0].get_text() == str(int(df.iloc[0, 1]))
+    spec.heatmap = spec.heatmap.model_copy(update={"normalize": "row"})
+    res = render(spec)
+    assert float(res.ax.texts[0].get_text()) == pytest.approx(df.iloc[0, 1] / df.iloc[0, 1:].sum() * 100, abs=0.06)
+
+
+def test_heatmap_in_gui_and_back_to_lines(app):
+    from ncdlplot.gui.main_window import MainWindow
+    w = MainWindow()
+    w.load_file(str(SYN / "confusion_matrix.csv"))
+    assert w.session.spec.heatmap is not None and w.plots.rowCount() == 0
+    w.session.set_role("0", "y")
+    w.session.render()
+    assert w.session.spec.heatmap is None
+    w.close()

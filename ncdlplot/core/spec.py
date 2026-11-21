@@ -170,6 +170,21 @@ class Export(Strict):
     basename: Optional[str] = None
 
 
+class Heatmap(Strict):
+    """B-019: matrix as coloured cells (confusion matrix, conductance map)."""
+    data: str
+    columns: list[str] = []                 # matrix columns, left to right (default: every numeric column)
+    row_labels: Optional[str] = None        # column holding the row names (None: 0, 1, 2 ...)
+    normalize: Literal["none", "row", "all"] = "none"   # row: each true class sums to 100 %
+    cmap: str = "Blues"
+    vmin: Optional[float] = None
+    vmax: Optional[float] = None
+    values: bool = True                     # numbers printed in the cells
+    decimals: Optional[int] = None
+    colorbar: bool = True
+    colorbar_title: str = ""
+
+
 class FigureSpec(Strict):
     schema_version: str = "0.1"
     rules_version: str = RULES_VERSION
@@ -184,6 +199,7 @@ class FigureSpec(Strict):
     shades: list[Shade] = []
     ref_lines: list[RefLine] = []
     texts: list[Text] = []
+    heatmap: Optional[Heatmap] = None   # B-019: drawn instead of series when set
     legends: list[Legend] = [Legend()]
     frame: FrameStyle = FrameStyle()
     size: Size = Size()
