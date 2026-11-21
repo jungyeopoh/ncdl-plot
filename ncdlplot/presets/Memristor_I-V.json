@@ -1,0 +1,14 @@
+{
+  "name": "Memristor I-V",
+  "description": "I-V sweep, |I| on a log axis, black line",
+  "x_quantity": "voltage",
+  "y_quantity": "current",
+  "kind": "line",
+  "palette": "single",
+  "axis": {
+    "y": {
+      "scale": "log",
+      "absolute": true
+    }
+  }
+}

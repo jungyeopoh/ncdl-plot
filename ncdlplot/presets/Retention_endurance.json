@@ -1,0 +1,16 @@
+{
+  "name": "Retention / endurance",
+  "description": "HRS/LRS vs time or cycles, log-log, symbols",
+  "x_quantity": "time",
+  "y_quantity": "resistance",
+  "kind": "scatter",
+  "palette": "origin",
+  "axis": {
+    "x": {
+      "scale": "log"
+    },
+    "y": {
+      "scale": "log"
+    }
+  }
+}

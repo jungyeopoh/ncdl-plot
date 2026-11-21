@@ -1,0 +1,15 @@
+{
+  "name": "Transfer (log)",
+  "description": "I_D-V_G with |I| on a log axis, line + symbols; I_D black, I_G red",
+  "x_quantity": "voltage",
+  "y_quantity": "current",
+  "kind": "line+symbol",
+  "symbols_per_curve": 20,
+  "palette": "origin",
+  "axis": {
+    "y": {
+      "scale": "log",
+      "absolute": true
+    }
+  }
+}

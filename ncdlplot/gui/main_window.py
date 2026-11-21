@@ -14,8 +14,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QMimeData, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPixmap, QTextDocument
+from PySide6.QtCore import QByteArray, QMimeData, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QImage, QKeySequence, QPixmap, QTextDocument
 from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
                                QMenu, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton,
                                QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
                                QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
 from .. import __version__
+from ..core import preset as presets
 from ..core.markup import plain, to_html
 from .session import QUANTITY_LABELS, ROLE_LABELS, ROLES, Session, series_key
 
@@ -333,6 +334,8 @@ class AxesGrid(QGroupBox):
             wdg.setEnabled(enabled)
         if not enabled:
             self.preview[key].setText("")
+            for k in ("title", "from", "to", "major"):
+                d[k].setPlaceholderText("auto")
             return
         d["title"].setPlaceholderText(axis.title or "auto")
         self.preview[key].setText(to_html(axis.title))
@@ -359,6 +362,87 @@ class AxesGrid(QGroupBox):
             d["reverse"].setChecked(False)
             d["reverse"].blockSignals(False)
             d["color"].set_color(None)
+
+
+# ====================================================================== presets panel
+class PresetPanel(QGroupBox):
+    """F-014: pick a recipe, then drop a file; save the current figure as a preset or update one."""
+    chosen = Signal(object)          # Preset or None (automatic)
+    save_requested = Signal(str)     # name
+    update_requested = Signal(str)   # name of the selected preset
+
+    def __init__(self):
+        super().__init__("Presets")
+        v = QVBoxLayout(self)
+        self.list = QListWidget()
+        v.addWidget(self.list, 1)
+        self.desc = QLabel()
+        self.desc.setWordWrap(True)
+        self.desc.setStyleSheet("color: #555;")
+        v.addWidget(self.desc)
+        for text, fn in (("Save current as...", self._save), ("Update selected", self._update),
+                         ("Delete selected", self._delete), ("Open preset folder", self._open)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            v.addWidget(b)
+        self.items: list = []
+        self.list.currentRowChanged.connect(self._pick)
+        self.reload()
+
+    def reload(self, select: str | None = None):
+        self.list.blockSignals(True)
+        self.list.clear()
+        self.items = [(None, None, True)] + presets.available()
+        self.list.addItem("(automatic, no preset)")
+        for pr, _, builtin in self.items[1:]:
+            self.list.addItem(pr.name + ("" if not builtin else "  \u2022"))
+        row = 0
+        if select:
+            row = next((i for i, (pr, _, _) in enumerate(self.items) if pr and pr.name == select), 0)
+        self.list.setCurrentRow(row)
+        self.list.blockSignals(False)
+        self._describe(row)
+
+    def current(self):
+        r = self.list.currentRow()
+        return self.items[r] if 0 <= r < len(self.items) else (None, None, True)
+
+    def _describe(self, row):
+        pr, path, builtin = self.items[row] if 0 <= row < len(self.items) else (None, None, True)
+        self.desc.setText("Columns and look are detected automatically." if pr is None else
+                          f"{pr.description or pr.name}" + ("\n(built-in)" if builtin else ""))
+
+    def _pick(self, row):
+        self._describe(row)
+        self.chosen.emit(self.items[row][0] if 0 <= row < len(self.items) else None)
+
+    def _save(self):
+        name, ok = QInputDialog.getText(self, "Save preset", "Preset name (e.g. Transfer - our lab):")
+        if ok and name.strip():
+            self.save_requested.emit(name.strip())
+
+    def _update(self):
+        pr, _, builtin = self.current()
+        if pr is None:
+            return self._save()
+        if builtin and QMessageBox.question(
+                self, "Update preset", f"'{pr.name}' is built-in. Save your version in your preset folder "
+                                       "(it will be used instead of the built-in)?") != QMessageBox.Yes:
+            return
+        self.update_requested.emit(pr.name)
+
+    def _delete(self):
+        pr, path, builtin = self.current()
+        if pr is None or builtin:
+            QMessageBox.information(self, "Delete preset", "Built-in presets cannot be deleted.")
+            return
+        if QMessageBox.question(self, "Delete preset", f"Delete your preset '{pr.name}'?") == QMessageBox.Yes:
+            Path(path).unlink()
+            self.reload()
+
+    def _open(self):
+        presets.USER_DIR.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(presets.USER_DIR)))
 
 
 # ====================================================================== main window
@@ -441,8 +525,9 @@ class MainWindow(QMainWindow):
         self.table.setHorizontalHeaderLabels(["Column", "Quantity", "Role", "Guess"])
         hh = self.table.horizontalHeader()
         for col, mode in ((0, QHeaderView.Stretch), (1, QHeaderView.ResizeToContents),
-                          (2, QHeaderView.ResizeToContents), (3, QHeaderView.ResizeToContents)):
+                          (2, QHeaderView.ResizeToContents), (3, QHeaderView.Fixed)):
             hh.setSectionResizeMode(col, mode)
+        self.table.setColumnWidth(3, 78)
         self.table.verticalHeader().setVisible(False)
         cb.addWidget(self.table)
         cb.addStretch()
@@ -513,26 +598,17 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.messages, "Checks")
         self.data_view = QTableWidget()
         self.tabs.addTab(self.data_view, "Data")
-        tpl = QWidget()
-        tl = QHBoxLayout(tpl)
-        self.tpl_list = QListWidget()
-        tl.addWidget(self.tpl_list, 1)
-        tb = QVBoxLayout()
-        for text, fn in (("Save current as template...", self.save_template),
-                         ("Apply selected template", self.apply_template)):
-            b = QPushButton(text)
-            b.clicked.connect(fn)
-            tb.addWidget(b)
-        tb.addStretch()
-        tl.addLayout(tb)
-        self.tabs.addTab(tpl, "Templates")
         rv.addWidget(self.tabs, 2)
-        self.refresh_templates()
 
+        self.preset_panel = PresetPanel()
+        self.preset_panel.chosen.connect(self.on_preset)
+        self.preset_panel.save_requested.connect(self.save_preset)
+        self.preset_panel.update_requested.connect(self.save_preset)
         split = QSplitter()
+        split.addWidget(self.preset_panel)
         split.addWidget(left)
         split.addWidget(right)
-        split.setSizes([700, 800])
+        split.setSizes([210, 680, 800])
         self.setCentralWidget(split)
 
     # ------------------------------------------------------------ file
@@ -548,7 +624,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Cannot read file", f"{Path(path).name}\n\n{e}")
             return
         self.save_base = None
-        self.file_label.setText(f"<b>{Path(path).name}</b>")
+        self.update_file_label()
         self.axes.clear()
         self.populate_columns()
         self.populate_data()
@@ -662,6 +738,8 @@ class MainWindow(QMainWindow):
         if spec is None:
             return
         self._building = True
+        self.plots.clearContents()
+        self.plots.setRowCount(0)
         self.plots.setRowCount(len(spec.series))
         for i, s in enumerate(spec.series):
             key = series_key(s)
@@ -835,25 +913,30 @@ class MainWindow(QMainWindow):
             self.save_base = Path(p).with_suffix("")
             self.save_figure()
 
-    # ------------------------------------------------------------ templates
-    def refresh_templates(self):
-        self.tpl_list.clear()
-        for p in Session.templates():
-            self.tpl_list.addItem(p.stem)
-
-    def save_template(self):
-        name, ok = QInputDialog.getText(self, "Save template", "Name (e.g. paper_1col):")
-        if ok and name.strip():
-            self.session.save_template(name.strip())
-            self.refresh_templates()
-
-    def apply_template(self):
-        item = self.tpl_list.currentItem()
-        if item is None:
+    # ------------------------------------------------------------ presets
+    def on_preset(self, preset):
+        self.session.apply_preset(preset)
+        self.update_file_label()
+        if self.session.path is None:
             return
-        from .session import TEMPLATE_DIR
-        self.session.apply_template(TEMPLATE_DIR / f"{item.text()}.json")
-        self.timer.start()
+        self.axes.clear()
+        self.sync_roles()
+        self.refresh(structure=True)
+
+    def save_preset(self, name):
+        if self.session.path is None:
+            QMessageBox.information(self, "Save preset", "Open a data file first; the preset is taken from it.")
+            return
+        pr = self.session.preset_from_current(name, description=f"saved from {self.session.path.name}")
+        presets.save(pr)
+        self.session.preset = pr
+        self.preset_panel.reload(select=name)
+        self.update_file_label()
+
+    def update_file_label(self):
+        name = self.session.path.name if self.session.path else "Drop a data file here or press Ctrl+O"
+        pr = f"  \u00b7  preset: {self.session.preset.name}" if self.session.preset else ""
+        self.file_label.setText(f"<b>{name}</b>{pr}")
 
 
 def main(argv=None) -> int:

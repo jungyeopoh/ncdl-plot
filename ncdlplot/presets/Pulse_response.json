@@ -1,0 +1,9 @@
+{
+  "name": "Pulse response",
+  "description": "current vs time with the applied pulse on the right axis",
+  "x_quantity": "time",
+  "y_quantity": "current",
+  "y2_quantity": "voltage",
+  "kind": "line",
+  "palette": "origin"
+}

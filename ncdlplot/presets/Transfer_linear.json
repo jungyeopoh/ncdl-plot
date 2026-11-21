@@ -1,0 +1,14 @@
+{
+  "name": "Transfer (linear)",
+  "description": "I_D-V_G on a linear axis, line + symbols",
+  "x_quantity": "voltage",
+  "y_quantity": "current",
+  "kind": "line+symbol",
+  "symbols_per_curve": 20,
+  "palette": "origin",
+  "axis": {
+    "y": {
+      "scale": "linear"
+    }
+  }
+}

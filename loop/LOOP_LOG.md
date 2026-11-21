@@ -10,3 +10,4 @@
 | 2026-11-22 07:10 | 5 | B-006 sweep arrows | committed | 46 tests, bench 16/16 | self-review caught 2 wrong-direction arrows (noise, reset jump) -> median step direction |
 | 2026-11-22 07:15 | 6 | B-005 right axis + F-006 arrows off | committed | 47 tests, bench 16/16 | pulse V on red right axis; review fixed legend-over-pulses and right data covering left data |
 | 2026-11-22 07:45 | 7 | F-001..F-005 one-window GUI | committed | 48 tests, bench 16/16 | review fixed: plots table below the fold, cut-off columns, table stretch, group gaps |
+| 2026-11-22 07:55 | 8 | F-009..F-014 PI feedback batch | committed | 56 tests, bench 16/16 | line+symbol default, |value|, free quantities, formulas, rendered notation, presets panel; review fixed stale preset snapshot |

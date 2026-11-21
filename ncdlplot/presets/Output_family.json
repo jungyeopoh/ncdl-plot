@@ -1,0 +1,17 @@
+{
+  "name": "Output family",
+  "description": "I_D-V_D for several V_G, lab gradient (R-COLOR-01), line + symbols",
+  "x_quantity": "voltage",
+  "y_quantity": "current",
+  "kind": "line+symbol",
+  "symbols_per_curve": 20,
+  "palette": "gradient",
+  "axis": {
+    "y": {
+      "scale": "linear"
+    }
+  },
+  "legend": {
+    "loc": "upper left"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Raman / PL spectrum",
+  "description": "intensity (a.u.) vs shift, line, no y tick labels",
+  "x_quantity": "wavenumber",
+  "y_quantity": "intensity",
+  "kind": "line",
+  "palette": "single"
+}

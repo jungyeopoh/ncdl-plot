@@ -14,7 +14,8 @@ OUT = ROOT / "benchmarks" / "out"
 
 def shot(w, name):
     w.refresh()
-    QApplication.processEvents()
+    for _ in range(3):
+        QApplication.processEvents()
     w.grab().save(str(OUT / f"gui_{name}.png"))
     print("wrote", OUT / f"gui_{name}.png")
 
@@ -23,9 +24,13 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication(sys.argv)
     w = MainWindow()
-    w.resize(1500, 920)
+    w.resize(1700, 940)
     w.show()
     w.load_file(str(ROOT / "samples" / "synthetic" / "output_long.csv"))
     shot(w, "output_auto")
     w.load_file(str(ROOT / "samples" / "synthetic" / "pulse_response.csv"))
     shot(w, "pulse_dual_axis")
+    row = next(i for i, (p, _, _) in enumerate(w.preset_panel.items) if p and p.name == "Transfer (log)")
+    w.preset_panel.list.setCurrentRow(row)       # pick a preset, then drop a file
+    w.load_file(str(ROOT / "samples" / "synthetic" / "b1500_like.csv"))
+    shot(w, "preset_transfer_log")

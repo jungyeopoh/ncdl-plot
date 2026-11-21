@@ -10,6 +10,9 @@ import io
 import json
 from pathlib import Path
 
+from ..core import preset as presets
+from ..core import theme
+from ..core.preset import Preset
 from ..core.renderer import RenderResult, render
 from ..core.spec import Axis, FigureSpec, FrameStyle, Legend, Series, Size
 from ..export.save import save
@@ -48,6 +51,7 @@ class Session:
         self.frame: dict = {}                 # FrameStyle overrides
         self.spec: FigureSpec | None = None
         self.result: RenderResult | None = None
+        self.preset: Preset | None = None
 
     # ------------------------------------------------------------ data
     def load(self, path, sheet=None) -> None:
@@ -62,6 +66,102 @@ class Session:
         self.legend = {}
         self.kind = None
         self.spec = None
+        if self.preset is not None:
+            self.apply_preset(self.preset)
+
+    # ------------------------------------------------------------ presets (F-014)
+    def apply_preset(self, preset: Preset | None) -> None:
+        """Make `preset` the active recipe: column choice by quantity + its axis/frame/size/legend
+        settings become the starting overrides (your later edits win). None = automatic again."""
+        self.preset = preset
+        if preset is None or not self.columns:
+            return
+        self._roles_from_preset(preset)
+        self.axis = {"x": {}, "y": {}, "y2": {}}
+        for which, a in preset.axis.items():
+            self.axis.setdefault(which, {}).update(a)
+        self.frame = dict(preset.frame)
+        self.legend = dict(preset.legend)
+        if preset.size is not None:
+            self.size = preset.size
+        self.kind = None
+        self.series_style = {}
+
+    def _roles_from_preset(self, p: Preset) -> None:
+        def pick(q, exclude):
+            cands = [c for c in self.columns if self.quantity(c.name) == q and c.name not in exclude
+                     and c.role not in ("constant", "flag")]
+            # sweep-like columns make the best X; step columns (few values) are series parameters
+            cands.sort(key=lambda c: (c.features.get("blocks", False),
+                                      not (c.features.get("sweep") or c.features.get("monotonic")
+                                           or c.features.get("repeating"))))
+            return cands
+        x_now = next((k for k, v in self.roles.items() if v == "x"), None)
+        if p.x_quantity and (x_now is None or self.quantity(x_now) != p.x_quantity):
+            c = pick(p.x_quantity, set())
+            if c:
+                for k, v in list(self.roles.items()):
+                    if v == "x":
+                        self.roles[k] = "none"
+                self.roles[c[0].name] = "x"
+        x_now = next((k for k, v in self.roles.items() if v == "x"), None)
+        group = next((k for k, v in self.roles.items() if v == "group"), None)
+        if p.y_quantity:
+            ys = [c.name for c in pick(p.y_quantity, {x_now, group})]
+            if ys:
+                for k, v in list(self.roles.items()):
+                    if v in ("y", "y2"):
+                        self.roles[k] = "none"
+                for y in ys:
+                    self.roles[y] = "y"
+        if p.y2_quantity:
+            for c in pick(p.y2_quantity, {x_now, group}):
+                if self.roles.get(c.name) == "none":
+                    self.roles[c.name] = "y2"
+
+    def preset_from_current(self, name: str, description: str = "") -> Preset:
+        """Snapshot of the current figure as a preset (styles kept per series, in order)."""
+        spec = self.build()   # always from the latest edits
+        x = next((k for k, v in self.roles.items() if v == "x"), None)
+        y = next((k for k, v in self.roles.items() if v == "y"), None)
+        y2 = next((k for k, v in self.roles.items() if v == "y2"), None)
+        styles = [{k: getattr(s, k) for k in presets.SERIES_STYLE_KEYS if getattr(s, k) is not None}
+                  for s in spec.series]
+        axis = {w: {k: v for k, v in a.items() if k in AXIS_KEYS and k != "title"} for w, a in self.axis.items()}
+        return Preset(name=name, description=description,
+                      x_quantity=self.quantity(x) if x else None, y_quantity=self.quantity(y) if y else None,
+                      y2_quantity=self.quantity(y2) if y2 else None, series_styles=styles,
+                      axis={w: a for w, a in axis.items() if a}, legend=dict(self.legend), frame=dict(self.frame),
+                      size=self.size)
+
+    def _preset_series(self, series: list[Series]) -> list[Series]:
+        p = self.preset
+        if p is None:
+            return series
+        n = len(series)
+        out = []
+        for i, s in enumerate(series):
+            upd: dict = {}
+            if p.kind:
+                upd["kind"] = p.kind
+            if p.symbols_per_curve and (p.kind or s.kind) != "line":
+                rows = len(self.df) if self.df is not None else 0
+                n_groups = len({x.where[0].value for x in series if x.where}) or 1
+                upd["every"] = max(1, round(rows / n_groups / p.symbols_per_curve))
+            if p.palette == "origin":
+                upd.update(color=theme.ORIGIN_COLORS[i % 10], marker=theme.MARKER_CYCLE[i % 10])
+            elif p.palette == "gradient" and n > 1:
+                g = theme.LAB_GRADIENT
+                upd["color"] = g[round(i * (len(g) - 1) / (n - 1))]
+            elif p.palette == "reds":
+                upd["color"] = theme.REDS3[i % 3]
+            elif p.palette == "single":
+                upd["color"] = p.single_color
+            if p.series_styles:
+                upd.update({k: v for k, v in p.series_styles[i % len(p.series_styles)].items()
+                            if k in presets.SERIES_STYLE_KEYS})
+            out.append(s.model_copy(update=upd))
+        return out
 
     def set_formulas(self, formulas: dict[str, str]) -> None:
         """F-013: replace the formula columns; new ones start unused, removed ones lose their role."""
@@ -180,7 +280,7 @@ class Session:
                          quantities=self.quantities or None, size=self.size, y2=y2, y2log=log_of("y2"),
                          formulas=self.formulas or None)
         series = []
-        for s in spec.series:
+        for s in self._preset_series(spec.series):
             upd = {"kind": self.kind} if self.kind else {}
             upd.update({k: v for k, v in self.series_style.get(series_key(s), {}).items() if k in SERIES_KEYS})
             series.append(s.model_copy(update=upd) if upd else s)

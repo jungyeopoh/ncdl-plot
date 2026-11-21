@@ -1,0 +1,8 @@
+{
+  "name": "LTP / LTD",
+  "description": "conductance vs pulse number, hollow symbols",
+  "x_quantity": "count",
+  "y_quantity": "conductance",
+  "kind": "scatter",
+  "palette": "origin"
+}

@@ -24,3 +24,6 @@ include = ["ncdlplot*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+ncdlplot = ["presets/*.json"]

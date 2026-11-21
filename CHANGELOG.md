@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0.dev6 (2026-11-22, nightly)
+- Presets (F-014): left-most panel; pick a preset, drop a file; 8 built-in presets (transfer log/linear, output,
+  memristor I-V, pulse response, LTP/LTD, retention/endurance, Raman/PL); save current as / update / delete; user
+  presets in ~/.ncdlplot/presets win over built-ins.
+- Formula columns (F-013) stored in the spec; editor in the Data columns box.
+- Rendered notation in the GUI (F-010); x_ x^ Greek insert buttons; editable legend text per plot.
+- Line + symbols default for sweeps (F-009); |value| switch per axis (F-011); free-text quantities (F-012).
+
 ## 0.1.0.dev5 (2026-11-22, nightly)
 - One-window GUI after the PI's sketch: menu bar; Figure panel (canvas, frame size and position in page mode,
   base font, frame line width/colour, tick lengths and direction); Graph panel (data columns, axes grid

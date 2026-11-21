@@ -121,3 +121,36 @@ def test_legend_label_edit_in_plots_table(app):
     assert any(s.label == "V_{GS} = 2 V (edited)" for s in w.session.spec.series)
     assert "<sub>" in w.axes.preview["y"].text()
     w.close()
+
+
+def test_presets_apply_save_and_reapply(tmp_path, monkeypatch):
+    from ncdlplot.core import preset as presets
+    monkeypatch.setattr(presets, "USER_DIR", tmp_path / "presets")
+    names = [p.name for p, _, _ in presets.available()]
+    assert "Transfer (log)" in names and "Output family" in names
+    s = Session()
+    tl = next(p for p, _, _ in presets.available() if p.name == "Transfer (log)")
+    s.apply_preset(tl)                        # chosen before the file is dropped in
+    s.load(SYN / "b1500_like.csv")
+    spec = s.build()
+    assert spec.y.scale == "log" and spec.y.absolute is True
+    assert spec.series[0].kind == "line+symbol" and spec.series[0].color == "#000000"
+    s.set_series(spec.series[0].y, color="#0000FF", marker="s")
+    mine = s.preset_from_current("Transfer - lab")
+    p = presets.save(mine)
+    assert presets.load(p).series_styles[0]["color"] == "#0000FF"
+    t = Session()
+    t.apply_preset(presets.load(p))
+    t.load(SYN / "transfer_keithley_like.csv")
+    assert t.build().series[0].color == "#0000FF" and t.spec.series[0].marker == "s"
+    assert [x.name for x, _, b in presets.available() if not b] == ["Transfer - lab"]
+
+
+def test_output_preset_gradient(monkeypatch, tmp_path):
+    from ncdlplot.core import preset as presets
+    out = next(p for p, _, _ in presets.available() if p.name == "Output family")
+    s = Session()
+    s.apply_preset(out)
+    s.load(SYN / "output_long.csv")
+    cols = [x.color for x in s.build().series]
+    assert cols[0] != cols[-1] and s.spec.series[0].kind == "line+symbol"
