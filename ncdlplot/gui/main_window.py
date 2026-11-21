@@ -456,6 +456,9 @@ class MainWindow(QMainWindow):
         self.timer = QTimer(self, singleShot=True, interval=120)
         self.timer.timeout.connect(self.refresh)
         self._building = False
+        self.undo_stack: list[dict] = []
+        self.redo_stack: list[dict] = []
+        self._last_push = 0.0
         self._build_menu()
         self._build_ui()
         self.resize(1500, 920)
@@ -465,6 +468,7 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
         f = mb.addMenu("&File")
         for text, key, fn in (("Open data...", QKeySequence.Open, self.open_dialog),
+                              ("Open figure (.json)...", QKeySequence("Ctrl+Shift+O"), self.open_figure_dialog),
                               ("Save figure", QKeySequence.Save, self.save_figure),
                               ("Export as...", QKeySequence("Ctrl+Shift+S"), self.export_dialog),
                               ("Copy figure to clipboard", QKeySequence.Copy, self.copy_figure)):
@@ -478,6 +482,13 @@ class MainWindow(QMainWindow):
         q.setShortcut(QKeySequence.Quit)
         q.triggered.connect(self.close)
         f.addAction(q)
+        e = mb.addMenu("&Edit")
+        for text, key, fn in (("Undo", QKeySequence.Undo, self.undo), ("Redo", QKeySequence.Redo, self.redo)):
+            a = QAction(text, self)
+            a.setShortcut(key)
+            a.triggered.connect(fn)
+            e.addAction(a)
+            self.addAction(a)
         v = mb.addMenu("&View")
         for text, key, which in (("Toggle log Y", "L", "y"), ("Toggle log X", "Shift+L", "x")):
             a = QAction(text, self)
@@ -488,7 +499,8 @@ class MainWindow(QMainWindow):
         h = mb.addMenu("&Help")
         a = QAction("Shortcuts", self)
         a.triggered.connect(lambda: QMessageBox.information(
-            self, "Shortcuts", "Ctrl+O open data\nCtrl+S save figure (svg, pdf, png, json)\n"
+            self, "Shortcuts", "Ctrl+O open data\nCtrl+Shift+O open a saved figure (.json)\nCtrl+Z / Ctrl+Y undo / redo\n"
+                               "Ctrl+S save figure (svg, pdf, png, json)\n"
                                "Ctrl+Shift+S export as...\nCtrl+C copy figure\nL / Shift+L toggle log Y / X\n"
                                "Drop a file on the window to open it"))
         h.addAction(a)
@@ -624,6 +636,8 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Cannot read file", f"{Path(path).name}\n\n{e}")
             return
         self.save_base = None
+        self.undo_stack.clear()
+        self.redo_stack.clear()
         self.update_file_label()
         self.axes.clear()
         self.populate_columns()
@@ -637,7 +651,8 @@ class MainWindow(QMainWindow):
     def dropEvent(self, e):
         urls = e.mimeData().urls()
         if urls:
-            self.load_file(urls[0].toLocalFile())
+            p = urls[0].toLocalFile()
+            self.load_figure(p) if p.lower().endswith(".json") else self.load_file(p)
 
     # ------------------------------------------------------------ data columns
     def populate_columns(self):
@@ -681,6 +696,7 @@ class MainWindow(QMainWindow):
     def on_role(self, col, role):
         if self._building:
             return
+        self.push_undo()
         self.session.set_role(col, role)
         self.sync_roles()
         self.refresh(structure=True)
@@ -688,10 +704,12 @@ class MainWindow(QMainWindow):
     def on_quantity(self, col, q):
         if self._building:
             return
+        self.push_undo()
         self.session.set_quantity(col, q)
         self.refresh(structure=True)
 
     def swap_xy(self):
+        self.push_undo()
         self.session.swap_xy()
         self.sync_roles()
         self.axes.clear()
@@ -785,17 +803,20 @@ class MainWindow(QMainWindow):
     def on_plot_label(self, item):
         if self._building or item.column() != 1:
             return
+        self.push_undo()
         self.session.set_series(item.data(Qt.UserRole), label=item.text().strip() or None)
         self.timer.start()
 
     def on_series(self, key, **kw):
         if self._building:
             return
+        self.push_undo()
         self.session.set_series(key, **kw)
         self.timer.start()
 
     # ------------------------------------------------------------ figure panel / axes / legend
     def on_figure(self):
+        self.push_undo()
         fp = self.figure_panel
         try:
             if fp.mode.currentData() == "page":
@@ -814,6 +835,7 @@ class MainWindow(QMainWindow):
         self.timer.start()
 
     def on_axis(self, key, values):
+        self.push_undo()
         self.session.set_axis(key, **values)
         self.timer.start()
 
@@ -824,6 +846,7 @@ class MainWindow(QMainWindow):
         sc.setCurrentIndex(sc.findData("linear" if cur == "log" else "log"))
 
     def on_legend(self, *_):
+        self.push_undo()
         vis = self.leg_show.currentData()
         self.session.legend = {} if vis is None and self.leg_loc.currentData() == "auto" and \
             self.leg_frame.isChecked() else {"visible": True if vis is None else vis,
@@ -913,8 +936,104 @@ class MainWindow(QMainWindow):
             self.save_base = Path(p).with_suffix("")
             self.save_figure()
 
+    # ------------------------------------------------------------ undo / redo / re-open
+    def push_undo(self):
+        import time
+        if self.session.path is None or self._building:
+            return
+        now = time.monotonic()
+        if now - self._last_push > 0.8:        # rapid spin-box steps count as one change
+            self.undo_stack.append(self.session.snapshot())
+            del self.undo_stack[:-50]
+            self.redo_stack.clear()
+        self._last_push = now
+
+    def _restore(self, snap):
+        self.session.restore(snap)
+        self.populate_columns()
+        self.sync_widgets()
+        self.refresh(structure=True)
+
+    def undo(self):
+        if self.undo_stack:
+            self.redo_stack.append(self.session.snapshot())
+            self._restore(self.undo_stack.pop())
+            self._last_push = 0.0
+
+    def redo(self):
+        if self.redo_stack:
+            self.undo_stack.append(self.session.snapshot())
+            self._restore(self.redo_stack.pop())
+            self._last_push = 0.0
+
+    def sync_widgets(self):
+        """Put the session's settings back into the panels (after undo, redo or re-open)."""
+        self._building = True
+        s = self.session
+        for key, d in self.axes.w.items():
+            a = s.axis.get(key, {})
+            for wdg in d.values():
+                wdg.blockSignals(True)
+            d["title"].setText(a.get("title", "") if a.get("title_user") else "")
+            rng = a.get("range")
+            d["from"].setText("" if not rng else f"{rng[0]:g}")
+            d["to"].setText("" if not rng else f"{rng[1]:g}")
+            d["major"].setText("" if a.get("major") is None else f"{a['major']:g}")
+            d["scale"].setCurrentIndex(max(d["scale"].findData(a.get("scale")), 0))
+            d["absolute"].setCurrentIndex(max(d["absolute"].findData(a.get("absolute")), 0))
+            d["minor"].setValue(-1 if a.get("minor") is None else a["minor"])
+            d["decimals"].setValue(-1 if a.get("decimals") is None else a["decimals"])
+            d["reverse"].setChecked(bool(a.get("reverse")))
+            d["color"].set_color(a.get("color"))
+            for wdg in d.values():
+                wdg.blockSignals(False)
+        fp = self.figure_panel
+        for wdg in (fp.mode, fp.base, fp.cw, fp.ch, fp.fw, fp.fh, fp.fl, fp.ft, fp.line, fp.major, fp.minor, fp.tdir):
+            wdg.blockSignals(True)
+        sz = s.size
+        fp.mode.setCurrentIndex(fp.mode.findData("page" if sz.mode == "canvas" and sz.margins_mm else "frame"))
+        fp.base.setValue(sz.base_pt)
+        fp.fw.setValue(sz.frame_mm[0])
+        fp.fh.setValue(sz.frame_mm[1])
+        if sz.canvas_mm and sz.margins_mm:
+            fp.cw.setValue(sz.canvas_mm[0])
+            fp.ch.setValue(sz.canvas_mm[1])
+            fp.fl.setValue(sz.margins_mm[0])
+            fp.ft.setValue(sz.margins_mm[3])
+            fp.fw.setValue(sz.canvas_mm[0] - sz.margins_mm[0] - sz.margins_mm[1])
+            fp.fh.setValue(sz.canvas_mm[1] - sz.margins_mm[2] - sz.margins_mm[3])
+        for spin, k in ((fp.line, "line_width"), (fp.major, "major_len"), (fp.minor, "minor_len")):
+            spin.setValue(s.frame[k] if s.frame.get(k) is not None else spin.minimum())
+        fp.color.set_color(s.frame.get("color", "#1A1A1A"))
+        fp.tdir.setCurrentIndex(max(fp.tdir.findData(s.frame.get("tick_dir", "in")), 0))
+        for wdg in (fp.mode, fp.base, fp.cw, fp.ch, fp.fw, fp.fh, fp.fl, fp.ft, fp.line, fp.major, fp.minor, fp.tdir):
+            wdg.blockSignals(False)
+        fp._sync_enabled()
+        self._building = False
+
+    def open_figure_dialog(self):
+        p, _ = QFileDialog.getOpenFileName(self, "Open saved figure", "", "Figure (*.json)")
+        if p:
+            self.load_figure(p)
+
+    def load_figure(self, path):
+        try:
+            self.session.load_figure(path)
+        except Exception as e:  # say why; keep the window usable
+            QMessageBox.warning(self, "Cannot open figure", f"{Path(path).name}\n\n{e}")
+            return
+        self.save_base = Path(path).with_suffix("")
+        self.undo_stack.clear()
+        self.redo_stack.clear()
+        self.update_file_label()
+        self.populate_columns()
+        self.populate_data()
+        self.sync_widgets()
+        self.refresh(structure=True)
+
     # ------------------------------------------------------------ presets
     def on_preset(self, preset):
+        self.push_undo()
         self.session.apply_preset(preset)
         self.update_file_label()
         if self.session.path is None:

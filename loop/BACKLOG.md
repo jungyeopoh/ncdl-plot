@@ -10,7 +10,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | F-004 | P0 | Per-column plot control (Origin Plot Details): show/hide, scatter/line/line+symbol, colour, symbol, size, edge width, fill, line style/width, left/right axis | each column editable; saved in spec | done (cycle 7): Plots table (show, type, colour, symbol, fill, size, line, width) |
 | F-005 | P0 | Clipboard copy (Ctrl+C) and Save (Ctrl+S) buttons on the preview; check how PowerPoint sizes pasted images | paste into PPT keeps physical size (document the method) | done (cycle 7): Copy (PNG 600 dpi + SVG) / Save / Export; PI to check PowerPoint paste size |
 | F-006 | P0 | Sweep arrows off by default (PI adds arrows in PPT); keep as option | auto_spec never adds arrows | done (cycle 6) |
-| F-007 | P1 | Dual Y: left/right axis colours and separate tick settings per side | Y-right axis box in Graph panel | todo |
+| F-007 | P1 | Dual Y: left/right axis colours and separate tick settings per side | Y-right axis box in Graph panel | done (cycle 9): Y right has its own range, step, minor, colour, scale, |value| (test) |
 | F-008 | P1 | Optimal frame size/position from PI's Origin figures in the PPT figure sets -> default templates | needs PPT files | needs-PI (files coming) |
 | F-009 | P0 | Default plot type for measured sweeps = line + symbols (symbols thinned to ~20 per curve) | transistor examples show line+symbol | done: voltage sweeps line+symbol (~20 symbols), pulse/cycle symbols, spectra/time lines |
 | F-010 | P0 | Notation shown rendered in the GUI: plot names (sub/superscript, Greek), title previews, insert buttons x_ x^ and Greek | Plots table shows V<sub>G</sub>; titles preview | done: Plots names rendered (editable legend text), 'Shown as' row, x_ x^ Greek buttons |
@@ -43,7 +43,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-022 | P1 | GUI: per-series style editing (colour, symbol, line) and legend position drag | edit one series, preview updates | done (cycle 7, = F-004) |
 | B-023 | P1 | GUI: save/load figure .json (template reuse on new data) | template applied to second file, same frame | done (cycle 7): Templates tab (size, frame, legend, axis style) |
 | B-024 | P2 | Optional leg numbers (1-4) next to memristor arrows; arrow on/off in GUI | toggle in series panel | todo |
-| B-025 | P1 | GUI: undo/redo of spec edits; remember last folder and window layout | Ctrl+Z works | todo |
-| B-026 | P1 | GUI: open/save figure .json (re-edit a saved figure) from File menu | round trip | todo |
+| B-025 | P1 | GUI: undo/redo of spec edits; remember last folder and window layout | Ctrl+Z works | done (cycle 9): Ctrl+Z / Ctrl+Y, 50 steps, spin-box bursts merged |
+| B-026 | P1 | GUI: open/save figure .json (re-edit a saved figure) from File menu | round trip | done (cycle 9): File > Open figure (.json) / drop a .json; texts, shades kept until roles change |
 | B-027 | P2 | Clipboard: EMF/vector paste for PowerPoint on Windows if PNG paste size is wrong | PI check | todo |
 | B-028 | P2 | Left panel fits 1080p without scrolling (legend row now just below the fold) | screenshot at 1920x1080 | todo |

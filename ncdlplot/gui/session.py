@@ -6,6 +6,7 @@ re-runs detection without losing colours, axis settings or the figure size.
 """
 from __future__ import annotations
 
+import copy
 import io
 import json
 from pathlib import Path
@@ -52,6 +53,7 @@ class Session:
         self.spec: FigureSpec | None = None
         self.result: RenderResult | None = None
         self.preset: Preset | None = None
+        self.fixed: FigureSpec | None = None   # a saved figure being re-edited (B-026)
 
     # ------------------------------------------------------------ data
     def load(self, path, sheet=None) -> None:
@@ -66,8 +68,90 @@ class Session:
         self.legend = {}
         self.kind = None
         self.spec = None
+        self.fixed = None
         if self.preset is not None:
             self.apply_preset(self.preset)
+
+    # ------------------------------------------------------------ saved figures (B-026)
+    def load_figure(self, json_path) -> None:
+        """Re-open a figure saved as .json: same data, same look, editable again. Texts, shades and
+        reference lines from the file are kept until you change which columns are plotted."""
+        json_path = Path(json_path)
+        spec = FigureSpec.load(json_path)
+        key = spec.series[0].data if spec.series else next(iter(spec.data))
+        src = spec.data[key]
+        p = Path(src.path)
+        p = p if p.is_absolute() else (json_path.parent / p).resolve()
+        keep = self.preset
+        self.preset = None
+        self.load(p, src.sheet)
+        self.preset = keep
+        if src.formulas:
+            self.set_formulas(dict(src.formulas))
+        cols = {c.name for c in self.columns}
+        self.roles = {c: "none" for c in cols}
+        for s in spec.series:
+            if s.data != key:
+                continue
+            self.roles[s.x] = "x"
+            if s.y in cols:
+                self.roles[s.y] = "y2" if s.axis == "right" else "y"
+            if s.where and s.where[0].col in cols:
+                self.roles[s.where[0].col] = "group"
+        default = FigureSpec().x
+        for which in ("x", "y", "y2"):
+            a = getattr(spec, which)
+            self.axis[which] = {} if a is None else {k: getattr(a, k) for k in AXIS_KEYS
+                                                     if getattr(a, k) != getattr(default, k)}
+            if a is not None and a.title:
+                self.axis[which]["title_user"] = True
+        self.series_style = {series_key(s): {k: getattr(s, k) for k in SERIES_KEYS} for s in spec.series}
+        self.legend = {} if spec.legends else {"visible": False}
+        self.frame = spec.frame.model_dump(exclude_defaults=True)
+        self.size = spec.size
+        data = {}
+        for k, d in spec.data.items():
+            q = Path(d.path)
+            data[k] = d.model_copy(update={"path": str(q if q.is_absolute() else (json_path.parent / q).resolve())})
+        self.fixed = spec.model_copy(update={"data": data})
+
+    def _build_fixed(self) -> FigureSpec:
+        spec = self.fixed.model_copy(deep=True)
+        spec.series = [s.model_copy(update={k: v for k, v in self.series_style.get(series_key(s), {}).items()
+                                            if k in SERIES_KEYS}) for s in spec.series]
+        for which in ("x", "y", "y2"):
+            cur = getattr(spec, which)
+            upd = {k: v for k, v in self.axis[which].items() if k in AXIS_KEYS}
+            if cur is None and upd and any(s.axis == "right" for s in spec.series):
+                cur = Axis()
+            if cur is not None:
+                setattr(spec, which, cur.model_copy(update=upd))
+        if self.legend:  # keep the file's legend entries; only show/hide, position and frame change
+            if not self.legend.get("visible", True):
+                spec.legends = []
+            else:
+                first = spec.legends[0] if spec.legends else Legend()
+                upd = {k: self.legend[k] for k in ("loc", "frame") if k in self.legend}
+                spec.legends = [first.model_copy(update=upd)] + spec.legends[1:]
+        spec.frame = FrameStyle(**self.frame)
+        spec.size = self.size
+        return FigureSpec.model_validate(spec.model_dump())
+
+    def _structure_changed(self) -> None:
+        """Column roles changed: a re-opened figure goes back to automatic building (look is kept)."""
+        self.fixed = None
+
+    # ------------------------------------------------------------ undo / redo (B-025)
+    STATE = ("roles", "quantities", "axis", "series_style", "legend", "kind", "size", "frame", "preset", "fixed")
+
+    def snapshot(self) -> dict:
+        return {k: copy.deepcopy(getattr(self, k)) for k in self.STATE} | {"formulas": dict(self.formulas)}
+
+    def restore(self, snap: dict) -> None:
+        if snap.get("formulas", {}) != self.formulas:
+            self.set_formulas(snap["formulas"])
+        for k in self.STATE:
+            setattr(self, k, copy.deepcopy(snap[k]))
 
     # ------------------------------------------------------------ presets (F-014)
     def apply_preset(self, preset: Preset | None) -> None:
@@ -193,18 +277,21 @@ class Session:
                     self.roles[k] = "none"
         self.roles[col] = role
         self._drop_auto_titles()
+        self._structure_changed()
 
     def set_quantity(self, col: str, quantity: str) -> None:
         """Known names map to the built-in quantities; anything else is a custom quantity (F-012)."""
         q = quantity.strip()
         known = {k: k for k in QUANTITIES} | {v.lower(): k for k, v in QUANTITY_LABELS.items()}
         self.quantities[col] = known.get(q.lower(), q)
+        self._structure_changed()
         self._drop_auto_titles()
 
     def swap_xy(self) -> None:
         x = next((k for k, v in self.roles.items() if v == "x"), None)
         y = next((k for k, v in self.roles.items() if v == "y"), None)
         if x and y:
+            self._structure_changed()
             self.roles[x], self.roles[y] = "y", "x"
             self.axis["x"], self.axis["y"] = self.axis["y"], self.axis["x"]
             self.axis["x"].pop("title", None)
@@ -265,6 +352,9 @@ class Session:
     def build(self) -> FigureSpec:
         if self.path is None:
             raise ValueError("No file loaded")
+        if self.fixed is not None:
+            self.spec = self._build_fixed()
+            return self.spec
         x = next((k for k, v in self.roles.items() if v == "x"), None)
         ys = [k for k, v in self.roles.items() if v == "y"]
         group = next((k for k, v in self.roles.items() if v == "group"), None)

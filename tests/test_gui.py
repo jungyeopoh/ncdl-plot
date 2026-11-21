@@ -154,3 +154,51 @@ def test_output_preset_gradient(monkeypatch, tmp_path):
     s.load(SYN / "output_long.csv")
     cols = [x.color for x in s.build().series]
     assert cols[0] != cols[-1] and s.spec.series[0].kind == "line+symbol"
+
+
+def test_reopen_saved_figure_and_edit(tmp_path):
+    """B-026: a figure saved as json opens again with the same look (texts and shades kept)."""
+    s = Session()
+    s.load_figure(ROOT / "examples" / "R7a" / "Fig_R7a_e_time.json")
+    res = s.render()
+    assert res.limits["x"] == (0, 1.5) and len(s.spec.texts) == 2 and s.spec.shades
+    s.set_axis("y", range=(0, 25))
+    assert s.render().limits["y"] == (0, 25)
+    assert len(s.spec.texts) == 2                   # still the saved figure
+
+
+def test_undo_redo_snapshots():
+    s = Session()
+    s.load(SYN / "ltp_ltd.csv")
+    snap = s.snapshot()
+    s.set_axis("y", scale="log")
+    s.set_series("Conductance (uS)", color="#FF0000")
+    s.restore(snap)
+    assert s.axis["y"] == {} and s.series_style == {}
+
+
+def test_window_undo(app):
+    from ncdlplot.gui.main_window import MainWindow
+    w = MainWindow()
+    w.load_file(str(SYN / "ltp_ltd.csv"))
+    d = w.axes.w["y"]
+    d["from"].setText("0"); d["to"].setText("50")
+    w.axes._emit("y")
+    w.refresh()
+    assert w.session.spec.y.range == (0.0, 50.0)
+    w.undo()
+    assert w.session.spec.y.range is None and d["from"].text() == ""
+    w.redo()
+    assert w.session.spec.y.range == (0.0, 50.0)
+    w.close()
+
+
+def test_right_axis_own_ticks():
+    """F-007: the right axis takes its own range, step and minor ticks."""
+    s = Session()
+    s.load(SYN / "pulse_response.csv")
+    s.set_axis("y2", range=(0, 6), major=2.0, minor=3, color="#0000FF")
+    res = s.render()
+    assert res.limits["y2"] == (0, 6)
+    assert [p for p, _ in res.tick_labels["y2"]] == [0, 2, 4, 6]
+    assert len(res.ax2.yaxis.get_minorticklocs()) == 9
