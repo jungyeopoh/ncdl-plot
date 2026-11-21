@@ -13,3 +13,8 @@ Example:
   major increment, minor count, tick length; tick width = frame width); Origin-like per-column plot control
   (show/hide, scatter/line/line+symbol, colour, symbol...); clipboard copy + save buttons with shortcuts;
   arrows not needed (PPT); dual-Y: left/right colours and separate ticks later; most Origin graph features.
+- 2026-11-22 07:38 (chat, moved to backlog F-009..F-015): transistor transfer/output examples good, but default
+  should be line + symbols; plot names/titles should show sub/superscripts and Greek (not raw notation) without
+  getting heavy; |y| (absolute value) on/off per axis; quantity must not be a fixed list (derived quantities
+  from arithmetic on columns); presets: a left-side list of named presets (Transfer, Output, ...), pick one,
+  drop an Excel file, curve appears; preset folder, save/update presets; presets from raw data + a target figure.
