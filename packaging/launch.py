@@ -35,12 +35,31 @@ def selftest(data: str, out: str) -> int:
             got = w.copy_figure()
             from ncdlplot.gui.clipboard_win import formats_on_clipboard
             log.write(f"clipboard written: {got}; on clipboard: {formats_on_clipboard()}\n")
-        files = w.export_to(os.path.join(os.path.dirname(os.path.abspath(out)), "selftest_export.svg"), ("svg", "png"))
-        log.write(f"export: {[os.path.basename(str(f)) for f in files or []]}\n")
+        files = w.export_to(os.path.join(os.path.dirname(os.path.abspath(out)), "selftest_export.svg"),
+                            ("svg", "pdf", "png"))
+        names = [os.path.basename(str(f)) for f in files or []]
+        log.write(f"export: {names}\n")
         nc = w.save_ncdl(os.path.join(os.path.dirname(os.path.abspath(out)), "selftest.ncdl"))
         log.write(f"save .ncdl: {os.path.basename(str(nc)) if nc else None}\n")
         w.close()
         app.processEvents()
+        # other file kinds the PI drops (pandas loads openpyxl lazily, so a frozen build can miss it)
+        from ncdlplot.io.loaders import read_table
+        bad = []
+        folder = os.path.dirname(os.path.abspath(data))
+        for name in ("keithley_currsweep_like.xlsx", "multisheet_like.xlsx", "memristor_iv.txt", "transfer_keithley_like.csv"):
+            p = os.path.join(folder, name)
+            if os.path.exists(p):
+                try:
+                    df = read_table(p)
+                    log.write(f"read {name}: {df.shape[0]} x {df.shape[1]}\n")
+                except Exception as e:  # noqa: BLE001
+                    bad.append(name)
+                    log.write(f"read {name}: FAILED {type(e).__name__}: {e}\n")
+        missing = [e for e in ("svg", "pdf", "png") if f"selftest_export.{e}" not in names] + bad
+        if missing or not nc:                    # F-025: Export / Save must work in the built exe too
+            log.write(f"FAILED: missing {missing}, .ncdl {'ok' if nc else 'missing'}\n")
+            return 3
         return 0 if png[:4] == b"\x89PNG" else 1
     except BaseException:
         log.write(traceback.format_exc())

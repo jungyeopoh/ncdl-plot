@@ -13,6 +13,8 @@
 - F-024 Copy puts EMF + PNG + bitmap on the Windows clipboard (PowerPoint paste).
 - F-025 Save = one .ncdl file; Export = PNG / SVG / PDF with a format choice and extensions.
 - F-026 Canvas-mode layout check measures the real title positions (x title was cut).
+- Windows build: Export to SVG / PDF failed in the exe (matplotlib backends not bundled) - the likely reason
+  saving "did not work"; the exe self-test now checks Export SVG/PDF/PNG, .ncdl save and reading xlsx/txt/csv.
 
 ## 0.1.0.dev7 additions (2026-11-22 08:00-09:00, nightly, home chat)
 - Bars and category axes (B-012): a text first column (samples, methods, datasets) gives bars; several Y columns

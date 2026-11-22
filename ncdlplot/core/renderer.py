@@ -10,6 +10,10 @@ import matplotlib
 import numpy as np
 import pandas as pd
 from matplotlib.backends.backend_agg import FigureCanvasAgg
+# savefig(format="svg"/"pdf") imports these lazily, so PyInstaller left them out and Export failed in the
+# Windows build ("No module named matplotlib.backends.backend_svg"); importing them here bundles them.
+import matplotlib.backends.backend_pdf  # noqa: F401,E402
+import matplotlib.backends.backend_svg  # noqa: F401,E402
 from matplotlib.figure import Figure
 from matplotlib.legend import Legend as MplLegend
 from matplotlib.lines import Line2D
