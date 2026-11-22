@@ -25,6 +25,7 @@ CI fix, Korean manual. B-024 dropped (PI adds arrows in PPT). Default style valu
   Delivered 23:12: NCDLPlot-windows-nightly-979e11a.zip (99.7 MB, testzip ok). The Actions artifact zip he downloaded would not open.
 
 - 2026-11-23 (CAU-8): PI tried the build and sent round-1 feedback; F-017..F-026 fixed (see CHANGELOG dev8), new build
+  NCDLPlot-windows-nightly-0f2dbf2.zip (101 MB, exe self-test: export SVG/PDF/PNG, .ncdl, clipboard EMF+PNG, xlsx/txt/csv)
   delivered to NCDLPlot_build. Loop stays PAUSED; Claude works on PI feedback directly in the chat.
 
 ## Next 3
