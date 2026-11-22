@@ -38,6 +38,8 @@
 - Benchmark gallery uses synthetic files only (samples/private is skipped). Dependency: xlrd (.xls).
 - Keithley run picker (B-029): the sheet box shows All runs / Latest run / Data / Append1 ... instead of the raw
   sheets (Calc and Settings hold no data); the choice is saved in the figure .json.
+- Delivery without a GitHub sign-in: each self-tested build is also published as the pre-release `nightly-build`;
+  `tools/fetch_build.sh` downloads it so Claude can put the zip straight into the PI's folder.
 - Windows build self-test: the workflow starts the built NCDLPlot.exe (`--selftest`, window not shown), loads a
   Keithley file, writes a PNG and fails if that does not work. It found that earlier builds could not start
   ("No module named ncdlplot.gui": the editable install hid the package from PyInstaller); fixed, the exe now

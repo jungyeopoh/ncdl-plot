@@ -56,3 +56,4 @@
 | 2026-11-22 09:15 | CAU-7 | Windows exe did not start (ncdlplot missing from the bundle) | committed | Actions self-test OK, 213 MB | found by the new self-test; non-editable install + --paths . ; hung runs of the old step cancelled |
 | 2026-11-22 09:17 | 44 | F-016 step 2 (PNG): exported PNG carries the .ncdl; drop PNG to re-open | committed | 129 tests, bench 28/28 | 600 dpi kept |
 | 2026-11-22 09:34 | - | loop paused; Windows build handed to the PI | - | Actions run 44966423106 (373d398) self-test ok, 213 MB | PI asked 08:57: build after 09:30 and stop |
+| 2026-11-22 23:10 | - | delivery without GitHub sign-in (PI 23:05) | committed | - | workflow publishes the self-tested zip as release nightly-build; tools/fetch_build.sh pulls it; Claude drops it in the PI folder and the chat |

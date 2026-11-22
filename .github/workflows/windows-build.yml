@@ -5,6 +5,9 @@ on:
   push:
     branches: [nightly, main]
 
+permissions:
+  contents: write          # the release that carries the zip for delivery without a GitHub sign-in
+
 jobs:
   build:
     runs-on: windows-latest
@@ -67,3 +70,15 @@ jobs:
           name: NCDLPlot-windows-${{ github.ref_name }}
           path: dist/NCDLPlot
           retention-days: 14
+      - name: Publish the zip as release "${{ github.ref_name }}-build" (Claude fetches it and drops it in the PI's folder)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}-build"
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          $zip = "NCDLPlot-windows-${{ github.ref_name }}.zip"
+          Compress-Archive -Path dist/NCDLPlot -DestinationPath $zip -CompressionLevel Optimal
+          gh release delete $tag --yes --cleanup-tag 2>$null
+          $notes = "Windows build of ${{ github.ref_name }} $sha (self-test passed). Unzip the whole folder, run NCDLPlot.exe."
+          gh release create $tag $zip --target "${{ github.sha }}" --prerelease --title "NCDL Plot ${{ github.ref_name }} $sha" --notes $notes
