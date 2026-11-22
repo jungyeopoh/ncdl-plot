@@ -47,7 +47,7 @@ def cmd_validate(a) -> int:
 
 
 def cmd_quick(a) -> int:
-    from ..io.detect import auto_spec
+    from ..pipeline import auto_spec
     out = Path(a.out) if a.out else Path(a.data).parent / "out"
     spec = auto_spec(a.data, sheet=a.sheet, x=a.x, y=a.y, xlog=a.xlog, ylog=a.ylog)
     res = render(spec, ".")
@@ -59,7 +59,7 @@ def cmd_quick(a) -> int:
 
 
 def cmd_inspect(a) -> int:
-    from ..io.detect import describe
+    from ..pipeline import describe
     print(describe(a.data, sheet=a.sheet))
     return 0
 

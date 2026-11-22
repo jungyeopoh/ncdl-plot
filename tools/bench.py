@@ -20,7 +20,7 @@ from ncdlplot.core import checks  # noqa: E402
 from ncdlplot.pipeline import render  # noqa: E402
 from ncdlplot.core.spec import FigureSpec  # noqa: E402
 from ncdlplot.export.save import save  # noqa: E402
-from ncdlplot.io.detect import auto_spec  # noqa: E402
+from ncdlplot.pipeline import auto_spec  # noqa: E402
 
 OUT = ROOT / "benchmarks" / "out"
 

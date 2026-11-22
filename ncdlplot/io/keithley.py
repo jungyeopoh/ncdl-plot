@@ -234,7 +234,7 @@ def _classify(kf: KeithleyFile) -> None:
     pmu_t = [c for c, m in kf.meta.items() if m.get("kind") == "pmu_time"]
     t_col = next((c for c, m in kf.meta.items() if m.get("kind") == "time"), None)
     if x is not None and t_col is not None:
-        from .detect import features
+        from ..common.tables import features
         f = features(df[x].to_numpy(dtype=float))
         if f.get("unique", 99) <= 8 and not f.get("monotonic"):
             x = None          # a list of a few pulse levels (reservoir input) is read against time, not as X

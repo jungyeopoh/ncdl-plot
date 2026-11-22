@@ -102,7 +102,7 @@ def test_window_loads_and_reacts(app, tmp_path):
 
 
 def test_line_symbol_default_abs_toggle_custom_quantity():
-    from ncdlplot.io.detect import auto_spec
+    from ncdlplot.pipeline import auto_spec
     sp = auto_spec(SYN / "transfer_keithley_like.csv")
     assert sp.series[0].kind == "line+symbol" and sp.series[0].every == 1         # F-009, F-018: every point
     assert auto_spec(SYN / "raman.csv").series[0].kind == "line"

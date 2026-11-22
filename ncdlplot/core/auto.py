@@ -1,192 +1,26 @@
-"""Guess what each column is (voltage, current, time, ...) and build a ready-to-plot spec.
+"""How to plot a data set: the graph side's half of the old detect module (the automatic recipe).
 
-Evidence per column, added up: unit in the header (+3), header name (+2), value shape (+1).
-The GUI shows the guess per column; the user fixes a wrong one with a dropdown and the spec
-is rebuilt with `auto_spec(..., quantities={col: "current"}, x=..., y=[...])`.
+Input: format 1 (formats/dataset.py), whatever importer produced it. Output: a FigureSpec for the renderer.
+Roles (x / y / group / right axis), log scales, colours, symbols and labels are decided here; what each
+column IS was decided by the importer and io/columns.py.
 """
 from __future__ import annotations
 
-import math
 import re
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from ..core import theme
-from ..core.spec import Axis, Condition, DataSource, FigureSpec, Legend, Series, Size
-from .formulas import apply_formulas
-from .loaders import read_table, sha256
+from ..common.labels import axis_symbol, first_token as _first_token, norm_label as _norm_label, param_label
+from ..common.tables import features, row_mask
 from ..common.units import best_prefix, split_header, unit_base
-
-# quantity -> (axis symbol, SI base unit)
-QUANTITIES = {
-    "voltage": ("V", "V"), "current": ("I", "A"), "time": ("t", "s"), "frequency": ("f", "Hz"),
-    "capacitance": ("C", "F"), "conductance": ("G", "S"), "resistance": ("R", "Ω"),
-    "count": ("N", ""), "temperature": ("T", "K"), "wavenumber": ("Raman Shift", "cm^{-1}"),
-    "energy": ("Binding Energy", "eV"), "wavelength": ("Wavelength", "nm"), "intensity": ("Intensity", "a.u."),
-    "percent": ("Accuracy", "%"), "power": ("P", "W"), "charge": ("Q", "C"), "unknown": ("", ""),
-}
-UNIT_TO_Q = {"V": "voltage", "A": "current", "s": "time", "Hz": "frequency", "F": "capacitance",
-             "S": "conductance", "Ω": "resistance", "K": "temperature", "cm^{-1}": "wavenumber",
-             "eV": "energy", "nm": "wavelength", "a.u.": "intensity", "counts": "intensity", "cps": "intensity",
-             "%": "percent", "W": "power", "°C": "temperature", "C": "charge"}
-WORDS_KO = {"전압": "voltage", "전류": "current", "시간": "time", "저항": "resistance", "컨덕턴스": "conductance",
-            "전도도": "conductance", "주파수": "frequency", "펄스": "count", "펄스수": "count", "사이클": "count",
-            "횟수": "count", "정확도": "percent", "인식률": "percent", "세기": "intensity", "강도": "intensity",
-            "온도": "temperature", "정전용량": "capacitance", "파수": "wavenumber", "파장": "wavelength"}
-WORDS = {
-    "time": "time", "t": "time", "sec": "time", "elapsed": "time", "tpw": "time", "duration": "time",
-    "freq": "frequency", "frequency": "frequency", "f": "frequency",
-    "cycle": "count", "cycles": "count", "pulse": "count", "pulses": "count", "n": "count", "no": "count",
-    "number": "count", "index": "count", "count": "count", "epoch": "count", "epochs": "count",
-    "iteration": "count", "step": "count", "#": "count",
-    "temp": "temperature", "temperature": "temperature",
-    "cap": "capacitance", "capacitance": "capacitance", "c": "capacitance",
-    "conductance": "conductance", "g": "conductance", "weight": "conductance",
-    "resistance": "resistance", "r": "resistance", "hrs": "resistance", "lrs": "resistance", "res": "resistance",
-    "intensity": "intensity", "counts": "intensity", "cps": "intensity", "pl": "intensity",
-    "wavenumber": "wavenumber", "raman": "wavenumber", "shift": "wavenumber",
-    "energy": "energy", "be": "energy", "binding": "energy", "wavelength": "wavelength", "lambda": "wavelength",
-    "accuracy": "percent", "acc": "percent", "ratio": "percent", "efficiency": "percent",
-    "voltage": "voltage", "bias": "voltage", "potential": "voltage",
-    "current": "current", "gatev": "voltage", "drainv": "voltage", "sourcev": "voltage",
-    "draini": "current", "gatei": "current", "sourcei": "current",
-    "power": "power", "charge": "charge",
-}
-KEITHLEY_SYMBOL = {"gatev": "V_{G}", "drainv": "V_{D}", "sourcev": "V_{S}", "draini": "I_{D}",
-                   "gatei": "I_{G}", "sourcei": "I_{S}"}
-ERROR_RE = re.compile(r"(?i)(?:^|[\s_\-(])(?:std|stdev|sd|sem|err|error|errors|deviation|σ)(?:$|[\s_\-)])|±")
-X_PREFERENCE = ["time", "frequency", "count", "wavenumber", "energy", "wavelength", "temperature", "voltage"]
-Y_PREFERENCE = ["current", "conductance", "resistance", "intensity", "capacitance", "frequency", "percent",
-                "voltage", "charge", "power", "time", "unknown"]
-PARAM_RE = re.compile(r"(?P<name>[VIT][A-Za-z]{0,6})[=_ ]?(?P<val>[+-]?\d+(?:\.\d+)?)(?P<unit>[A-Za-zµ]{0,3})$")
+from ..formats.dataset import ColumnInfo, DataSet
+from ..formats.vocabulary import QUANTITIES, X_PREFERENCE, Y_PREFERENCE
+from . import theme
+from .spec import Axis, Condition, DataSource, FigureSpec, Heatmap, Legend, Series, Size
 
 
-@dataclass
-class ColumnInfo:
-    name: str
-    label: str
-    unit: str
-    quantity: str
-    confidence: float
-    role: str = "unused"          # x | y | group | constant | flag | unused
-    features: dict = field(default_factory=dict)
-    scores: dict = field(default_factory=dict)
-    symbol: str | None = None     # axis symbol from an instrument adapter (Keithley AI -> I)
-
-
-# ---------------------------------------------------------------- features
-def features(v: np.ndarray) -> dict:
-    v = v[np.isfinite(v)]
-    f = {"n": int(v.size)}
-    if v.size == 0:
-        return f | {"constant": True}
-    uniq = np.unique(v)
-    d = np.diff(v)
-    nz = d[d != 0]
-    f["unique"] = int(uniq.size)
-    f["constant"] = uniq.size == 1
-    f["flag"] = uniq.size == 2 and set(np.round(uniq, 9)) <= {0.0, 1.0}
-    f["integer"] = bool(np.all(np.abs(v - np.round(v)) < 1e-9))
-    f["monotonic"] = bool(nz.size and (np.all(nz > 0) or np.all(nz < 0)))
-    sign_changes = int(np.sum(np.diff(np.sign(nz)) != 0)) if nz.size > 1 else 0
-    f["sweep"] = bool(nz.size >= 3 and sign_changes <= 6 and (np.median(np.abs(nz)) > 0) and
-                      np.std(np.abs(nz)) < 0.5 * np.mean(np.abs(nz)))
-    f["round_trip"] = bool(f["sweep"] and 1 <= sign_changes <= 6)
-    # repeated sweeps (long format X): resets to the start value several times
-    f["repeating"] = bool(nz.size > 6 and 1 <= sign_changes <= 40 and uniq.size < v.size * 0.8)
-    a = np.abs(v[v != 0])
-    f["decades"] = float(math.log10(a.max() / a.min())) if a.size else 0.0
-    f["positive"] = bool(np.all(v > 0))
-    f["mixed_sign"] = bool(np.any(v > 0) and np.any(v < 0))
-    runs = np.sum(d != 0) + 1
-    f["blocks"] = bool(2 <= uniq.size <= 12 and runs <= uniq.size * 2 and v.size >= 3 * uniq.size)
-    return f
-
-
-def _first_token(label: str) -> str:
-    tok = re.split(r"[^A-Za-z#]+", label.strip())
-    return next((t for t in tok if t), label.strip())
-
-
-def guess(name: str, values: np.ndarray) -> ColumnInfo:
-    label, unit = split_header(name)
-    tok = _first_token(label)
-    low = label.lower().strip()
-    f = features(values)
-    scores: dict[str, float] = {}
-    _, base = unit_base(unit) if unit else (1.0, "")
-    q_unit = UNIT_TO_Q.get(base) or UNIT_TO_Q.get(unit)
-    if q_unit:
-        scores[q_unit] = scores.get(q_unit, 0) + 3
-    q_word = WORDS.get(low) or WORDS.get(tok.lower()) or WORDS_KO.get(low.replace(" ", "")) or \
-        next((q for w, q in sorted(WORDS_KO.items(), key=lambda t: -len(t[0])) if w in low), None)  # 게이트 전압
-    if not q_word and " " in low:
-        q_word = next((WORDS[w] for w in low.split() if w in WORDS), None)
-    if not q_word and re.match(r"^V[A-Za-z]{0,5}$", tok):
-        q_word = "voltage"
-    if not q_word and re.match(r"^I[A-Za-z]{0,6}$", tok) and tok.lower() not in ("index", "intensity", "iteration"):
-        q_word = "current"
-    if not q_word and re.match(r"^(t|time)[a-z]{0,4}$", tok):
-        q_word = "time"
-    if q_word:
-        scores[q_word] = scores.get(q_word, 0) + 2
-        # B-021: terminal names written by instruments (GateV, DrainI, Vg, Id, VDS ...) leave no doubt
-        if tok.lower() in KEITHLEY_SYMBOL or re.match(r"^[VI](?:[dgsb]|[DGSB]{1,2}|ds|gs|bs)$", tok):
-            scores[q_word] += 2.5
-    # value shape
-    if f.get("decades", 0) >= 3 and not f.get("monotonic"):
-        scores["current"] = scores.get("current", 0) + 1
-    if f.get("integer") and f.get("monotonic") and values.size > 3:
-        scores["count"] = scores.get("count", 0) + 0.5
-    if not scores:
-        return ColumnInfo(name, label, unit, "unknown", 0.0, features=f)
-    q = max(scores, key=lambda k: (scores[k], -Y_PREFERENCE.index(k) if k in Y_PREFERENCE else 0))
-    return ColumnInfo(name, label, unit, q, min(scores[q] / 5.0, 1.0), features=f, scores=scores)
-
-
-def analyze(df: pd.DataFrame) -> list[ColumnInfo]:
-    """Guess every column; instrument adapters (df.attrs["column_meta"]) override the guess."""
-    meta = df.attrs.get("column_meta", {}) or {}
-    dx, dy = df.attrs.get("default_x"), set(df.attrs.get("default_y", []) or [])
-    out = []
-    from ..common.tables import is_categorical
-    for c in df.columns:
-        if is_categorical(df, c):   # B-012: sample / method / state names -> category axis
-            label, unit = split_header(c)
-            n = int(df[c].notna().sum())
-            u = int(df[c].nunique())
-            rep = u < n                          # names repeat (long format: Device A rows, Device B rows)
-            out.append(ColumnInfo(c, label, unit, "category", 0.9,
-                                  features={"n": n, "unique": u, "categorical": True, "repeats": rep,
-                                            "blocks": rep and u <= 12}))
-            continue
-        info = guess(c, df[c].to_numpy(dtype=float))
-        if ERROR_RE.search(info.label):          # B-035: "Std (%)", "Accuracy SD", "error", "±"
-            info.features["error"] = True
-        m = meta.get(c)
-        if m:
-            info.quantity, info.unit, info.symbol = m["quantity"], m.get("unit", ""), m.get("symbol")
-            info.confidence = 0.95
-            info.features.update(x_hint=c == dx, y_hint=c in dy, group_hint=bool(m.get("group")),
-                                 skip=bool(m.get("skip")), secondary=bool(m.get("secondary")))
-        out.append(info)
-    # F-017: plain tables (CSV, hand-made xlsx) name the gate leakage too: GateI, Ig, I_G, "Gate current"
-    if not meta:
-        cur = [c for c in out if c.quantity == "current"]
-        gate = [c for c in cur if GATE_I_RE.match(c.label.strip())]
-        if gate and len(gate) < len(cur):
-            for c in gate:
-                c.features["secondary"] = True
-    return out
-
-
-GATE_I_RE = re.compile(r"^(?:gate\s*i|i[ _]?g|i[ _]?gs|gate\s*current|\|i[ _]?g\|)$", re.I)
-
-
-# ---------------------------------------------------------------- roles
 def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | None = None,
                  group: str | None = None, y2: list[str] | None = None) -> list[ColumnInfo]:
     auto_y = y is None
@@ -256,47 +90,6 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
     return cols
 
 
-# ---------------------------------------------------------------- labels
-def axis_symbol(c: ColumnInfo) -> str:
-    """`VGS` -> V_{GS}; `Id` -> I_{D}; `GateV` -> V_{G}; `tpw` -> t_{pw}; `Time` -> Time."""
-    if c.symbol:
-        return c.symbol
-    label = c.label.strip()
-    if re.search(r"[\uac00-\ud7a3]", label) and c.quantity in QUANTITIES:
-        sym = QUANTITIES[c.quantity][0]        # Korean header -> English axis word (Arial has no Hangul)
-        term = next((t for w, t in (("게이트", "G"), ("드레인", "D"), ("소스", "S")) if w in label), None)
-        return f"{sym}_{{{term}}}" if term and c.quantity in ("voltage", "current") else sym
-    tok = _first_token(label)
-    if tok.lower() in KEITHLEY_SYMBOL:
-        return KEITHLEY_SYMBOL[tok.lower()]
-    m = re.match(r"^([VIRCGP])([A-Za-z]{1,5})$", tok)
-    if m and c.quantity in ("voltage", "current", "resistance", "capacitance", "conductance", "power"):
-        sub = m.group(2)
-        sub = sub.upper() if (len(sub) <= 3 or sub.lower() == "reset") else sub.lower()   # V_{SET}, V_{RESET}
-        return f"{m.group(1)}_{{{sub}}}"
-    m = re.match(r"^(t|f)([a-z]{1,4})$", tok)
-    if m and c.quantity in ("time", "frequency"):
-        return f"{m.group(1)}_{{{m.group(2)}}}"
-    if len(label) <= 2:
-        return label
-    words = label.replace("_", " ").split()
-    return " ".join(w if w.isupper() else w[:1].upper() + w[1:] for w in words)
-
-
-def param_label(label: str) -> str | None:
-    """`Imeas_VGS-1.5` -> 'V_{GS} = -1.5 V'; `dVeff_I10uA` -> 'I = 10 µA'."""
-    parts = re.split(r"[_ ]", label)
-    for p in parts[1:][::-1]:
-        m = PARAM_RE.search(p)
-        if m:
-            name, val, unit = m.group("name"), m.group("val"), m.group("unit")
-            sym = name[0] + (f"_{{{name[1:].upper()}}}" if len(name) > 1 else "")
-            unit = unit.replace("u", "µ", 1) if unit.startswith("u") else unit
-            unit = unit or {"V": "V", "I": "A", "T": "K"}.get(name[0], "")
-            return f"{sym} = {val} {unit}".strip()
-    return None
-
-
 def _scale_for(c: ColumnInfo, values: np.ndarray, log: bool) -> tuple[float, str]:
     """Factor from file values to plotted values and the unit shown on the axis."""
     if not c.unit:
@@ -322,16 +115,18 @@ def _colors(n: int, ordered: bool) -> tuple[list[str], list[str]]:
 
 
 # ---------------------------------------------------------------- spec
-def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] | None = None,
+def auto_spec(ds: DataSet, x: str | None = None, y: list[str] | None = None,
               group: str | None = None, xlog: bool | None = None, ylog: bool | None = None,
               quantities: dict[str, str] | None = None, size: Size | None = None,
               y2: list[str] | None = None, y2log: bool | None = None,
               formulas: dict[str, str] | None = None) -> FigureSpec:
-    path = Path(path)
-    df = apply_formulas(read_table(path, sheet), formulas)
-    if x is None and y is None and not formulas and is_matrix(df):
-        return _heatmap_spec(path, sheet, df, size)
-    cols = analyze(df)
+    """Format 1 (a data set, formula columns already added) -> a ready-to-plot figure spec.
+    x / y / group / y2 / quantities are the user's corrections from the column panel; `formulas` is only
+    recorded in the spec so the figure re-computes them from the raw file."""
+    path, sheet, df = Path(ds.source or "data"), ds.sheet, ds.table
+    if x is None and y is None and not formulas and ds.kind == "matrix":
+        return _heatmap_spec(ds, size)
+    cols = ds.copy_columns()
     for c in cols:  # user corrections from the column panel
         if quantities and c.name in quantities:
             c.quantity, c.confidence = quantities[c.name], 1.0
@@ -357,7 +152,7 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
             notes.append("not plotted (a third quantity): " + ", ".join(f"{c.name} [{c.quantity}]" for c in drop))
 
     if xc.features.get("categorical"):
-        return _category_spec(path, sheet, df, xc, ycs + y2cs, size, formulas, notes)
+        return _category_spec(ds, xc, ycs + y2cs, size, formulas, notes)
     names = list(df.columns)
     xs_all = [c.name for c in cols if c.role in ("x", "xpair")]
 
@@ -496,7 +291,7 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
     multi_y = len(ycs) > 1 and (gc is None or any(c.features.get("secondary") for c in ycs))
     ya = Axis(title=title(ycs[0], yunit, multi=multi_y), scale="log" if ylog else "linear",
               tick_labels=not (yq == "intensity" and ycs[0].unit in ("", "a.u.")))
-    spec = FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path),
+    spec = FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=ds.sha256,
                                                           formulas=dict(formulas or {}))},
                       series=series, x=xa, y=ya, y2=y2a, legends=[Legend()] if legend_needed else [],
                       size=size or Size(), notes=notes)
@@ -523,7 +318,6 @@ def attach_errors(spec: FigureSpec, cols: list[ColumnInfo]) -> FigureSpec:
 
 def stack_offsets(series: list[Series], df: pd.DataFrame, gap: float = 0.1) -> list[Series]:
     """B-013: first curve at the bottom; each next one lifted by the largest curve height (+10 %)."""
-    from ..common.tables import row_mask
     vals = []
     for s in series:
         v = df[s.y].to_numpy(dtype=float)[row_mask(df, s.where)] * s.y_factor
@@ -539,27 +333,8 @@ def stack_offsets(series: list[Series], df: pd.DataFrame, gap: float = 0.1) -> l
     return out
 
 
-def _norm_label(v) -> str:
-    t = str(v).strip()
-    try:
-        f = float(t)
-        return str(int(f)) if f.is_integer() else t
-    except ValueError:
-        return t
-
-
-def is_matrix(df: pd.DataFrame) -> bool:
-    """B-019: first column = row names, the other column names are the same names (confusion matrix)."""
-    if df.shape[1] < 4 or df.shape[0] != df.shape[1] - 1:
-        return False
-    rest = df.columns[1:]
-    if not all(pd.api.types.is_numeric_dtype(df[c]) for c in rest):
-        return False
-    return [_norm_label(v) for v in df.iloc[:, 0]] == [_norm_label(c) for c in rest]
-
-
-def _heatmap_spec(path: Path, sheet, df: pd.DataFrame, size: Size | None) -> FigureSpec:
-    from ..core.spec import Heatmap
+def _heatmap_spec(ds: DataSet, size: Size | None) -> FigureSpec:
+    path, sheet, df = Path(ds.source or "data"), ds.sheet, ds.table
     head = str(df.columns[0]).strip()
     parts = re.split(r"\s*[\\/]\s*", head, maxsplit=1)
     ytitle, xtitle = (parts[0], parts[1]) if len(parts) == 2 else (head, "")
@@ -567,14 +342,15 @@ def _heatmap_spec(path: Path, sheet, df: pd.DataFrame, size: Size | None) -> Fig
         ytitle = ""
     df = df.rename(columns={c: _norm_label(c) for c in df.columns[1:]})
     hm = Heatmap(data="d", columns=[str(c) for c in df.columns[1:]], row_labels=str(df.columns[0]))
-    return FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path))},
+    return FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=ds.sha256)},
                       series=[], x=Axis(title=xtitle), y=Axis(title=ytitle), heatmap=hm, legends=[],
                       size=size or Size())
 
 
-def _category_spec(path: Path, sheet, df: pd.DataFrame, xc: ColumnInfo, ycs: list[ColumnInfo],
+def _category_spec(ds: DataSet, xc: ColumnInfo, ycs: list[ColumnInfo],
                    size: Size | None, formulas, notes: list[str]) -> FigureSpec:
     """B-012: names on X (samples, methods, states) -> grouped bars, one colour per Y column."""
+    path, sheet, df = Path(ds.source or "data"), ds.sheet, ds.table
     ycs = [c for c in ycs if c.quantity == ycs[0].quantity] or ycs[:1]
     yv = np.concatenate([df[c.name].to_numpy(dtype=float) for c in ycs])
     yf, yunit = _scale_for(ycs[0], yv, False)
@@ -588,20 +364,8 @@ def _category_spec(path: Path, sheet, df: pd.DataFrame, xc: ColumnInfo, ycs: lis
     unit = yunit or ycs[0].unit
     ya = Axis(title=f"{sym} ({unit})" if unit else sym)
     xa = Axis(title=xc.label if xc.label.lower() not in ("name", "sample", "col1") else "")
-    spec = FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path),
+    spec = FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=ds.sha256,
                                                           formulas=dict(formulas or {}))},
                       series=series, x=xa, y=ya, legends=[Legend()] if n > 1 else [], size=size or Size(),
                       notes=notes)
-    return attach_errors(spec, analyze(df))
-
-
-def describe(path, sheet=None) -> str:
-    df = read_table(path, sheet)
-    cols = assign_roles(analyze(df))
-    lines = [f"{'column':28} {'quantity':12} {'unit':8} {'role':9} conf  shape"]
-    for c in cols:
-        shape = ",".join(k for k in ("sweep", "round_trip", "monotonic", "blocks", "constant", "flag")
-                         if c.features.get(k))
-        lines.append(f"{c.name[:28]:28} {c.quantity:12} {c.unit:8} {c.role:9} {c.confidence:4.2f}  {shape}"
-                     f"  {c.features.get('decades', 0):.1f} dec")
-    return "\n".join(lines)
+    return attach_errors(spec, ds.copy_columns())

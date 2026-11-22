@@ -9,10 +9,12 @@ from pathlib import Path
 
 import pandas as pd
 
+from .core import auto
 from .core.renderer import RenderResult, draw
-from .core.spec import FigureSpec
+from .core.spec import FigureSpec, Size
+from .io.columns import analyze
 from .io.formulas import apply_formulas
-from .io.loaders import read_table
+from .io.importers import read_dataset, read_table
 
 _cache: dict[tuple, pd.DataFrame] = {}
 
@@ -34,3 +36,25 @@ def load_tables(spec: FigureSpec, base_dir: str | Path = ".") -> dict[str, pd.Da
 def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = None) -> RenderResult:
     """Figure spec -> drawn figure, reading the data files it names unless tables are given."""
     return draw(spec, tables if tables is not None else load_tables(spec, base_dir))
+
+
+def auto_spec(path, sheet=None, x: str | None = None, y: list[str] | None = None, group: str | None = None,
+              xlog: bool | None = None, ylog: bool | None = None, quantities: dict[str, str] | None = None,
+              size: Size | None = None, y2: list[str] | None = None, y2log: bool | None = None,
+              formulas: dict[str, str] | None = None) -> FigureSpec:
+    """A file -> a ready-to-plot spec (input module, then the automatic recipe of the graph module)."""
+    return auto.auto_spec(read_dataset(path, sheet, formulas), x=x, y=y, group=group, xlog=xlog, ylog=ylog,
+                          quantities=quantities, size=size, y2=y2, y2log=y2log, formulas=formulas)
+
+
+def describe(path, sheet=None) -> str:
+    """One line per column: what it is and the role the automatic recipe gives it (command line `describe`)."""
+    df = read_table(path, sheet)
+    cols = auto.assign_roles(analyze(df))
+    lines = [f"{'column':28} {'quantity':12} {'unit':8} {'role':9} conf  shape"]
+    for c in cols:
+        shape = ",".join(k for k in ("sweep", "round_trip", "monotonic", "blocks", "constant", "flag")
+                         if c.features.get(k))
+        lines.append(f"{c.name[:28]:28} {c.quantity:12} {c.unit:8} {c.role:9} {c.confidence:4.2f}  {shape}"
+                     f"  {c.features.get('decades', 0):.1f} dec")
+    return "\n".join(lines)

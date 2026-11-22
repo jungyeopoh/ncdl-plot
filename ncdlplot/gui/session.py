@@ -16,12 +16,15 @@ from ..core import preset as presets
 from ..core import theme
 from ..core.preset import Preset
 from ..core.renderer import RenderResult
-from ..pipeline import render
+from ..pipeline import auto_spec, render
 from ..core.spec import Axis, FigureSpec, FrameStyle, Legend, Series, Size
 from ..export.save import save
-from ..io.detect import QUANTITIES, ColumnInfo, analyze, assign_roles, auto_spec, is_matrix, stack_offsets
+from ..core.auto import assign_roles, stack_offsets
+from ..formats.dataset import ColumnInfo
+from ..formats.vocabulary import QUANTITIES
+from ..io.columns import analyze, is_matrix
 from ..io.formulas import apply_formulas
-from ..io.loaders import read_table
+from ..io.importers import read_table
 
 ROLES = ["x", "y", "y2", "group", "yerr", "none"]
 ROLE_LABELS = {"x": "X", "y": "Y", "y2": "Y (right)", "group": "Series by", "yerr": "Y error (±)", "none": "—"}

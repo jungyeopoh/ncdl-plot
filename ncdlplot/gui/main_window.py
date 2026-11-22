@@ -715,6 +715,12 @@ class MainWindow(QMainWindow):
         self.populate_columns()
         self.populate_data()
         self.refresh(structure=True)
+        from ..io import importers
+        imp = self.session.df.attrs.get("importer")
+        if imp:
+            self.messages.addItem(f"read with your importer: {imp}")
+        for msg in importers.problems():          # user importer files that could not be used
+            self.messages.addItem(f"⚠ importer skipped - {msg}")
 
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls() or e.mimeData().hasText():

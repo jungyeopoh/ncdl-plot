@@ -68,7 +68,7 @@ def test_origin_template_presets_reproduce_the_frame(name, frame):
     from ncdlplot.core import preset as presets
     from ncdlplot.pipeline import render
     from ncdlplot.core.spec import FrameStyle
-    from ncdlplot.io.detect import auto_spec
+    from ncdlplot.pipeline import auto_spec
     pr = next(p for p, _, _ in presets.available() if p.name == name)
     spec = auto_spec(ROOT / "samples" / "synthetic" / "memristor_iv.txt")
     spec = spec.model_copy(update={"size": pr.size, "frame": FrameStyle(**pr.frame),
@@ -93,7 +93,7 @@ def _baseline_gaps(res):
 def test_title_offsets_fixed_and_pushed_clear_of_wide_labels():
     # B-009 / R-AXIS-09: title baseline at a fixed distance from the frame; moved out only when labels need it
     from ncdlplot.pipeline import render
-    from ncdlplot.io.detect import auto_spec
+    from ncdlplot.pipeline import auto_spec
     lin = auto_spec(ROOT / "samples" / "synthetic" / "ltp_ltd.csv")
     lin = lin.model_copy(update={"x": lin.x.model_copy(update={"title_offset_mm": 9.7}),
                                  "y": lin.y.model_copy(update={"title_offset_mm": 9.6})})

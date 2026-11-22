@@ -6,7 +6,9 @@ import pytest
 
 from ncdlplot.pipeline import render
 from ncdlplot.io import keithley
-from ncdlplot.io.detect import analyze, assign_roles, auto_spec
+from ncdlplot.core.auto import assign_roles
+from ncdlplot.io.columns import analyze
+from ncdlplot.pipeline import auto_spec
 from ncdlplot.io.loaders import read_table
 
 ROOT = Path(__file__).resolve().parents[1]
