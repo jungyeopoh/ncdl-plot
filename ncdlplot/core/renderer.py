@@ -1,4 +1,5 @@
-"""spec -> matplotlib Figure. The same renderer feeds the GUI preview and every export (brief 3.3)."""
+"""Graph module core: spec + tables -> matplotlib Figure (draw). The same drawing feeds the GUI preview and
+every export (brief 3.3). Files are read by the input module; ncdlplot.pipeline.render joins the two."""
 from __future__ import annotations
 
 import math
@@ -20,13 +21,12 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import FixedFormatter, FixedLocator, NullFormatter
 
-from ..io.formulas import apply_formulas
-from ..io.loaders import read_table
 from . import fits as F
 from . import layout, theme
 from . import ticks as T
+from ..common.tables import categories, is_categorical, row_mask  # noqa: F401  (re-exported)
 from .markup import to_mathtext
-from .spec import Axis, Condition, FigureSpec, LegendEntry, Series
+from .spec import Axis, FigureSpec, LegendEntry, Series
 
 LOCS = ["upper left", "upper right", "lower right", "lower left", "upper center",
         "lower center", "center left", "center right", "center"]
@@ -48,72 +48,12 @@ class RenderResult:
 
 
 # ---------------------------------------------------------------- data
-_cache: dict[tuple, pd.DataFrame] = {}
-
-
-def load_tables(spec: FigureSpec, base_dir: str | Path = ".") -> dict[str, pd.DataFrame]:
-    out = {}
-    for key, src in spec.data.items():
-        p = Path(src.path)
-        if not p.is_absolute():
-            p = Path(base_dir) / p
-        ck = (str(p.resolve()), p.stat().st_mtime_ns, str(src.sheet), tuple(src.formulas.items()))
-        if ck not in _cache:
-            _cache[ck] = apply_formulas(read_table(p, src.sheet), src.formulas)
-        out[key] = _cache[ck]
-    return out
-
-
-def row_mask(df: pd.DataFrame, conds: list[Condition]) -> np.ndarray:
-    m = np.ones(len(df), dtype=bool)
-    for c in conds:
-        if isinstance(c.value, str):            # text column: device / sample names
-            eq = (df[c.col].astype(str).str.strip() == c.value.strip()).to_numpy()
-            m &= eq if c.op == "==" else ~eq
-            continue
-        v = df[c.col].to_numpy(dtype=float)
-        if c.op == "==":
-            m &= np.isclose(v, c.value, atol=c.tol, rtol=0)
-        elif c.op == "!=":
-            m &= ~np.isclose(v, c.value, atol=c.tol, rtol=0)
-        elif c.op == "<":
-            m &= v < c.value - c.tol
-        elif c.op == "<=":
-            m &= v <= c.value + c.tol
-        elif c.op == ">":
-            m &= v > c.value + c.tol
-        elif c.op == ">=":
-            m &= v >= c.value - c.tol
-    return m
-
-
 def _grow(m: np.ndarray) -> np.ndarray:
     """R-DATA-04: extend a segment by one point on each side so pieces join."""
     g = m.copy()
     g[1:] |= m[:-1]
     g[:-1] |= m[1:]
     return g
-
-
-def is_categorical(df: pd.DataFrame, col: str) -> bool:
-    """B-012: a text column (sample names, methods, states) is a category axis."""
-    if col not in df.columns:
-        return False
-    v = df[col]
-    if pd.api.types.is_numeric_dtype(v):
-        return False
-    if v.dropna().nunique() > 40:          # hundreds of different texts are not categories
-        return False
-    return bool(pd.to_numeric(v.dropna(), errors="coerce").isna().any())
-
-
-def categories(df: pd.DataFrame, col: str) -> list[str]:
-    """Category names in order of first appearance."""
-    out: list[str] = []
-    for v in df[col].dropna().astype(str):
-        if v not in out:
-            out.append(v)
-    return out
 
 
 def series_xy(s: Series, df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -425,11 +365,12 @@ def apply_frame_style(ax, ax2, spec: FigureSpec, k: float) -> None:
 
 
 # ---------------------------------------------------------------- main
-def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = None) -> RenderResult:
+def draw(spec: FigureSpec, tables: dict[str, pd.DataFrame]) -> RenderResult:
+    """The graph module: figure spec + the tables it names (spec.data keys) -> a drawn figure.
+    No file is read here; ncdlplot.pipeline loads the tables (input module) and calls this."""
     base = spec.size.base_pt
     k = theme.scale(base, spec.size.scale_lines_with_base)
     matplotlib.rcParams.update(theme.rc_params(base, spec.size.scale_lines_with_base))
-    tables = tables if tables is not None else load_tables(spec, base_dir)
 
     fig = Figure()
     FigureCanvasAgg(fig)

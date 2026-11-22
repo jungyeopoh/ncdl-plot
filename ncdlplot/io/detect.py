@@ -18,7 +18,7 @@ from ..core import theme
 from ..core.spec import Axis, Condition, DataSource, FigureSpec, Legend, Series, Size
 from .formulas import apply_formulas
 from .loaders import read_table, sha256
-from .units import best_prefix, split_header, unit_base
+from ..common.units import best_prefix, split_header, unit_base
 
 # quantity -> (axis symbol, SI base unit)
 QUANTITIES = {
@@ -152,7 +152,7 @@ def analyze(df: pd.DataFrame) -> list[ColumnInfo]:
     meta = df.attrs.get("column_meta", {}) or {}
     dx, dy = df.attrs.get("default_x"), set(df.attrs.get("default_y", []) or [])
     out = []
-    from ..core.renderer import is_categorical
+    from ..common.tables import is_categorical
     for c in df.columns:
         if is_categorical(df, c):   # B-012: sample / method / state names -> category axis
             label, unit = split_header(c)
@@ -523,7 +523,7 @@ def attach_errors(spec: FigureSpec, cols: list[ColumnInfo]) -> FigureSpec:
 
 def stack_offsets(series: list[Series], df: pd.DataFrame, gap: float = 0.1) -> list[Series]:
     """B-013: first curve at the bottom; each next one lifted by the largest curve height (+10 %)."""
-    from ..core.renderer import row_mask
+    from ..common.tables import row_mask
     vals = []
     for s in series:
         v = df[s.y].to_numpy(dtype=float)[row_mask(df, s.where)] * s.y_factor

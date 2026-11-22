@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from .. import __version__
-from ..core.renderer import render
+from ..pipeline import render
 from ..core.spec import FigureSpec, parse_value, set_path
 from ..export.save import save
 

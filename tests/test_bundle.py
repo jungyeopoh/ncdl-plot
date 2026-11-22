@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from ncdlplot.gui.session import Session, series_key
-from ncdlplot.io import bundle
+from ncdlplot.export import bundle
 
 SYN = Path(__file__).resolve().parents[1] / "samples" / "synthetic"
 

@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from ncdlplot.core import checks  # noqa: E402
-from ncdlplot.core.renderer import render  # noqa: E402
+from ncdlplot.pipeline import render  # noqa: E402
 from ncdlplot.core.spec import FigureSpec  # noqa: E402
 from ncdlplot.export.save import save  # noqa: E402
 from ncdlplot.io.detect import auto_spec  # noqa: E402

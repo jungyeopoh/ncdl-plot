@@ -15,7 +15,8 @@ from pathlib import Path
 from ..core import preset as presets
 from ..core import theme
 from ..core.preset import Preset
-from ..core.renderer import RenderResult, render
+from ..core.renderer import RenderResult
+from ..pipeline import render
 from ..core.spec import Axis, FigureSpec, FrameStyle, Legend, Series, Size
 from ..export.save import save
 from ..io.detect import QUANTITIES, ColumnInfo, analyze, assign_roles, auto_spec, is_matrix, stack_offsets
@@ -476,14 +477,14 @@ class Session:
 
     def save_ncdl(self, out) -> Path:
         """F-016: the figure, its whole data and the measured file in one .ncdl file."""
-        from ..io.bundle import save_bundle
+        from ..export.bundle import save_bundle
         spec = self.build()
         raw = read_table(self.path, self.sheet)       # before formulas (they live in the spec)
         res = self.result or self.render()
         return save_bundle(spec, self.path, raw.to_csv(index=False), Path(out), png=self.png(300) if res else None)
 
     def open_ncdl(self, path) -> None:
-        from ..io.bundle import ncdl_from_png, open_bundle
+        from ..export.bundle import ncdl_from_png, open_bundle
         path = Path(path)
         if path.suffix.lower() == ".png":            # an image exported by NCDL Plot carries its .ncdl
             inner = ncdl_from_png(path)
@@ -495,8 +496,8 @@ class Session:
     def device_numbers(self) -> list[tuple[str, str]]:
         """B-041: on/off ratio and SS for every current-vs-voltage curve (Checks tab)."""
         from ..core.extract import describe, transfer_numbers
-        from ..core.renderer import row_mask
-        from ..io.units import unit_base
+        from ..common.tables import row_mask
+        from ..common.units import unit_base
         if self.spec is None or self.df is None or self.spec.heatmap is not None:
             return []
         info = {c.name: c for c in self.columns}
@@ -528,7 +529,7 @@ class Session:
         if carry_data and pngs:
             import tempfile
 
-            from ..io.bundle import embed_in_png
+            from ..export.bundle import embed_in_png
             with tempfile.TemporaryDirectory() as td:
                 nc = self.save_ncdl(Path(td) / "figure.ncdl")
                 for f in pngs:

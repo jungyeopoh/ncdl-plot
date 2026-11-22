@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ncdlplot.core.renderer import render
+from ncdlplot.pipeline import render
 from ncdlplot.io import keithley
 from ncdlplot.io.detect import analyze, assign_roles, auto_spec
 from ncdlplot.io.loaders import read_table

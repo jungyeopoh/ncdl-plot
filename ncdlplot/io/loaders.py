@@ -122,7 +122,7 @@ def read_text_table(path: str | Path) -> pd.DataFrame:
 
 
 def _is_unit_cell(c: str) -> bool:
-    from .units import normalize_unit, unit_base
+    from ..common.units import normalize_unit, unit_base
     c = c.strip().strip("()[]")
     if not c:
         return True

@@ -60,7 +60,7 @@ def private_files(n: int = 24) -> list[Path]:
 
 def cases():
     import bench
-    from ncdlplot.core.renderer import render
+    from ncdlplot.pipeline import render
     for name, make in bench.cases():
         def run(make=make, name=name):
             spec, base = make()

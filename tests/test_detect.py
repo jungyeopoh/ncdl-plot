@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ncdlplot.core.renderer import render
+from ncdlplot.pipeline import render
 from ncdlplot.io.detect import analyze, assign_roles, auto_spec, param_label
 from ncdlplot.io.loaders import read_table
 

@@ -10,7 +10,7 @@ from PIL import Image
 
 from ncdlplot.core import checks
 from ncdlplot.core import ticks as T
-from ncdlplot.core.renderer import render
+from ncdlplot.pipeline import render
 from ncdlplot.core.spec import Axis, DataSource, FigureSpec, Series, Size
 from ncdlplot.export.save import save
 

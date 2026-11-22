@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from ncdlplot.core.fits import fit, format_params
-from ncdlplot.core.renderer import render
+from ncdlplot.pipeline import render
 from ncdlplot.io.detect import auto_spec
 
 SYN = Path(__file__).resolve().parents[1] / "samples" / "synthetic"

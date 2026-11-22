@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from ncdlplot.core.renderer import render
+from ncdlplot.pipeline import render
 from ncdlplot.core.spec import FigureSpec
 from ncdlplot.gui.session import Session
 from ncdlplot.io.formulas import apply_formulas, evaluate, parse_lines

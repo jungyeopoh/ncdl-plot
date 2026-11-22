@@ -17,7 +17,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from .units import split_header
+from ..common.units import split_header
 
 FUNCS = {
     "abs": np.abs, "sqrt": np.sqrt, "exp": np.exp, "log": np.log, "ln": np.log, "log10": np.log10,
