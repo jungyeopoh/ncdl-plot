@@ -30,6 +30,8 @@ CI fix, Korean manual. B-024 dropped (PI adds arrows in PPT). Default style valu
 
 - 2026-11-23 03:00-04:10 (CAU-9): backbone B-043 done (docs/ARCHITECTURE.md, docs/decisions/0001). PI agreed the
   long-term model (users edit presets, PI evolves graph/output) and said to proceed without waiting for replies.
+- 04:00 (CAU-10): B-044 (format files, user folder) and B-045 (EXTENDING.md, packaging/CLAUDE.user.md, preset gallery)
+  done; build 42116d7 delivered (NCDLPlot-windows-nightly-42116d7.zip). Open PI questions: B-046 legend placement.
 
 ## Next 3
 1. B-044 rest (column-map JSON for simple CSVs, effect/exporter registries), then B-045 hand-over docs;
