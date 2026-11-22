@@ -1,5 +1,6 @@
 """GUI: the column panel corrections and the quick controls, headless."""
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -88,9 +89,15 @@ def test_window_loads_and_reacts(app, tmp_path):
     fp.cw.setValue(100); fp.ch.setValue(80); fp.fl.setValue(18); fp.ft.setValue(6)
     w.refresh()
     assert abs(w.session.result.canvas_mm[0] - 100) < 0.01
-    w.copy_figure()
-    from PySide6.QtWidgets import QApplication
-    assert QApplication.clipboard().mimeData().hasFormat("image/png")      # F-024: no SVG on the clipboard
+    got = w.copy_figure()
+    if sys.platform == "win32":                     # F-024: native EMF + PNG + DIB (what PowerPoint pastes)
+        from ncdlplot.gui.clipboard_win import formats_on_clipboard
+        assert {"EMF", "PNG"} <= set(got), got
+        on = formats_on_clipboard()
+        assert "CF_ENHMETAFILE" in on and "PNG" in on, on
+    else:
+        from PySide6.QtWidgets import QApplication
+        assert QApplication.clipboard().mimeData().hasFormat("image/png")  # no SVG on the clipboard
     w.close()
 
 
