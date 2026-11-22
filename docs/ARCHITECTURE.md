@@ -91,5 +91,6 @@ file. Within program version 1.x, presets written by 1.0 must keep working.
 
 - `python -m pytest -q` (includes the layer rule and the format checks)
 - `python tools/bench.py`, then look at `benchmarks/out/gallery.png`
+- presets: `python tools/preset_gallery.py` -> `benchmarks/out/presets.png` (every built-in preset on its sample)
 - refactors that must not change figures: `python tools/snapshot.py --save` before, `python tools/snapshot.py`
   after (169 figures compared by spec and pixels)

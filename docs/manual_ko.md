@@ -39,6 +39,15 @@ Data columns의 **ƒ(x) Formula columns…**: 한 줄에 하나씩 `이름 = 식
 ## 5. 프리셋
 지금 그림을 **Save current as…**로 저장하면 축 설정, 계열별 색·심볼, 크기, 프레임이 그대로 프리셋이 됩니다.
 **Update selected**로 덮어쓰기. 내 프리셋은 `%USERPROFILE%\.ncdlplot\presets` (**Open preset folder**).
+프리셋은 열 이름이 아니라 **뜻**(게이트 전압, 드레인 전류, 게이트 전류 …)으로 열을 고르므로, 장비가 달라도 같은 프리셋이 맞습니다.
+쓸 수 없는 프리셋 파일은 목록 아래에 주황색으로 이유와 함께 표시됩니다.
+
+## 5-4. 새 파일 형식 가르치기 (코드 없이 / 코드로)
+**File → Open my folder**를 누르면 내 폴더(`%USERPROFILE%\.ncdlplot`)가 열립니다. 프로그램을 업데이트해도 이 폴더는 그대로입니다.
+- `formats\` : 코드 없이 새 CSV/엑셀 모양을 알려 주는 `.json` 파일 (어떤 파일인지 + 열마다 무엇인지). 예시: 프로그램 폴더의 `examples_formats`.
+- `importers\` : 읽는 데 계산이 필요한 파일은 파이썬 `.py` 파일 하나로 (예시: `examples_importers`). 믿을 수 있는 사람의 파일만 쓰세요.
+- `presets\` : 그림 프리셋.
+자세한 방법(영문, 다른 사람의 Claude에게 그대로 보여 줘도 됨): `docs/EXTENDING.md`, 구조: `docs/ARCHITECTURE.md`.
 
 ## 5-1. 그림 종류별 메모
 - **막대 (Bar)**: 첫 열이 글자(샘플 이름, 방법, 데이터셋)이고 나머지가 숫자면 자동으로 막대그래프. Y 열이 여러 개면 나란히.
