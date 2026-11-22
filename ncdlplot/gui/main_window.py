@@ -762,9 +762,12 @@ class MainWindow(QMainWindow):
     def on_role(self, col, role):
         if self._building:
             return
+        was_heatmap = getattr(self.session, "heatmap", False)
         self.push_undo()
         self.session.set_role(col, role)
         self.sync_roles()
+        if was_heatmap:
+            self.update_file_label()
         self.refresh(structure=True)
 
     def on_quantity(self, col, q):
@@ -1217,7 +1220,9 @@ class MainWindow(QMainWindow):
     def update_file_label(self):
         name = self.session.path.name if self.session.path else "Drop a data file here or press Ctrl+O"
         pr = f"  \u00b7  preset: {self.session.preset.name}" if self.session.preset else ""
-        self.file_label.setText(f"<b>{name}</b>{pr}")
+        hm = "  \u00b7  matrix shown as a heatmap (set a column role to draw curves instead)" \
+            if getattr(self.session, "heatmap", False) else ""
+        self.file_label.setText(f"<b>{name}</b>{pr}{hm}")
 
 
 def main(argv=None) -> int:

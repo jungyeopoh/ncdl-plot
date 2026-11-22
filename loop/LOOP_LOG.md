@@ -48,3 +48,4 @@
 | 2026-11-22 08:58 | 37 | GUI: stale quantity combos showed under new ones after loading another file | committed | 118 tests | found in screenshot review |
 | 2026-11-22 08:59 | 38 | save + re-open check of fits, heatmap, error bars, stacks, CDF; data path stored absolute | committed | 119 tests | a figure opened from a relative path could not be re-opened |
 | 2026-11-22 09:00 | CAU-6 | Windows build self-test (PI wants to try the program after 09:30) | committed | local selftest OK | workflow runs the built exe off screen on a Keithley file; artifact download from the workspace is blocked (blob storage), PI downloads from GitHub |
+| 2026-11-22 09:00 | 39 | GUI: heatmap view says how to switch to curves | committed | 119 tests, bench 28/28 | found in screenshot review (roles table looked active in heatmap view) |

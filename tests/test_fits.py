@@ -152,9 +152,9 @@ def test_heatmap_in_gui_and_back_to_lines(app):
     w.norm_box.setCurrentIndex(w.norm_box.findData("row"))
     w.refresh()
     assert w.session.spec.heatmap.normalize == "row" and "." in w.session.result.ax.texts[0].get_text()
-    w.session.set_role("0", "y")
-    w.session.render()
-    assert w.session.spec.heatmap is None
+    assert "heatmap" in w.file_label.text()
+    w.on_role("0", "y")
+    assert w.session.spec.heatmap is None and "heatmap" not in w.file_label.text()
     w.close()
 
 
