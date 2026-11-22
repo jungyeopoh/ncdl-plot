@@ -1,6 +1,6 @@
 # Loop state
 
-- Version: 0.1.0.dev8 (rules v0.1)
+- Version: 0.1.0.dev9 (rules v0.1)
 - Runner: CAU work PC session (device "jungyeop", PI folder F:\_Ongoing Projects\_Claude 작업공간). The home-PC chat
   ran self-directed cycles 10-31 until 09:30 KST 2026-11-22 and then stopped (session reset). See loop/CONTROL.md.
 - Storage: GitHub `jungyeopoh/ncdl-plot` (private). Loop works on `nightly`; `main` = last PI-approved state.
@@ -8,7 +8,7 @@
 - PI files (never committed): `samples/private/FigureSet/*.pptx` (8 figure sets, 573 Origin graph objects) and
   `samples/private/RawData/**.xls` (280 Keithley 4200 exports). If the container was reset, stage them again from
   the connected folder `_General/ncdl_plot_Example` (device_stage_files) and copy into samples/private/.
-- Gates: 131 tests pass (incl. headless GUI, private Keithley check when samples/private exists); bench 28/28 clean;
+- Gates: 165 tests pass (incl. tests/test_layers.py import rule); tools/snapshot.py for refactors; (incl. headless GUI, private Keithley check when samples/private exists); bench 28/28 clean;
   Windows build: tests green; exe self-test (CAU) found builds before 2b21360 missed ncdlplot.gui; fixed 09:12,
   use artifacts from 2b21360 or later.
 - Fonts here: Liberation Sans Bold (Arial not installed in the workspace; Windows PCs have Arial).
@@ -28,8 +28,12 @@ CI fix, Korean manual. B-024 dropped (PI adds arrows in PPT). Default style valu
   NCDLPlot-windows-nightly-0f2dbf2.zip (101 MB, exe self-test: export SVG/PDF/PNG, .ncdl, clipboard EMF+PNG, xlsx/txt/csv)
   delivered to NCDLPlot_build. Loop stays PAUSED; Claude works on PI feedback directly in the chat.
 
+- 2026-11-23 03:00-04:10 (CAU-9): backbone B-043 done (docs/ARCHITECTURE.md, docs/decisions/0001). PI agreed the
+  long-term model (users edit presets, PI evolves graph/output) and said to proceed without waiting for replies.
+
 ## Next 3
-1. PI checks of round 1 (PPT paste of Copy, figure box, presets height); then F-008 part 2 (CAU): per-recipe Origin templates, title gaps (R-AXIS-09), BOS 100x80 family; PI decisions P-6, P-7.
+1. B-044 rest (column-map JSON for simple CSVs, effect/exporter registries), then B-045 hand-over docs;
+   PI checks of round 1 (PPT paste of Copy, figure box, presets height); F-008 part 2 (CAU): per-recipe Origin templates, title gaps (R-AXIS-09), BOS 100x80 family; PI decisions P-6, P-7.
 2. B-030 endurance / pulse-read recipes (CAU).
 3. PI checks: run the Windows build (B-017), PPT paste size (B-027), weekly review nightly -> main.
 4. F-016 (one file per figure): PI delegated the choices (09:13). Step 1 .ncdl done (ncdlplot/io/bundle.py);

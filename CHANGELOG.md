@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.0.dev9 (2026-11-23, nightly, backbone B-043 - no figure changes)
+- Structure for long-term updates (PI 02:22-02:57, docs/decisions/0001): input (io) -> format 1 -> graph
+  (core) -> format 2 -> output (export), joined in pipeline.py; import rule checked by tests/test_layers.py.
+- Format 1 `formats/dataset.py` (DataSet + validate) and the shared vocabulary `formats/vocabulary.py`
+  (quantities + terminals: gate, drain, source, body, top, bottom); columns now carry their terminal.
+- Your own importers: `.py` files in `~/.ncdlplot/importers` (example `examples/importers/probe_station_csv.py`,
+  shipped with the Windows program as examples_importers); broken files are reported, not fatal.
+- Preset schema v1: `schema_version`, columns by meaning (`"x": {"quantity": "voltage", "terminal": "gate"}`),
+  style rules by meaning (`"styles": [{"when": {...}, "set": {...}}]`); old files converted, newer refused,
+  broken ones listed under the preset list with the reason.
+- Saved figures / .ncdl from a newer program are refused with a message.
+- docs/ARCHITECTURE.md (where each change goes); tools/snapshot.py (169 figures compared before/after).
+
 ## 0.1.0.dev8 (2026-11-23, nightly, PI round-1 feedback on the Windows build)
 - F-017 Transfer plots show the gate leakage: |I_G| dashed in the I_D colour on the same axis (Keithley files and
   tables with GateI / Ig / I_G columns).
