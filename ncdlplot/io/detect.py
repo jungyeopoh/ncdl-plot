@@ -171,9 +171,19 @@ def analyze(df: pd.DataFrame) -> list[ColumnInfo]:
             info.quantity, info.unit, info.symbol = m["quantity"], m.get("unit", ""), m.get("symbol")
             info.confidence = 0.95
             info.features.update(x_hint=c == dx, y_hint=c in dy, group_hint=bool(m.get("group")),
-                                 skip=bool(m.get("skip")))
+                                 skip=bool(m.get("skip")), secondary=bool(m.get("secondary")))
         out.append(info)
+    # F-017: plain tables (CSV, hand-made xlsx) name the gate leakage too: GateI, Ig, I_G, "Gate current"
+    if not meta:
+        cur = [c for c in out if c.quantity == "current"]
+        gate = [c for c in cur if GATE_I_RE.match(c.label.strip())]
+        if gate and len(gate) < len(cur):
+            for c in gate:
+                c.features["secondary"] = True
     return out
+
+
+GATE_I_RE = re.compile(r"^(?:gate\s*i|i[ _]?g|i[ _]?gs|gate\s*current|\|i[ _]?g\|)$", re.I)
 
 
 # ---------------------------------------------------------------- roles
@@ -375,8 +385,11 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
     elif gc is not None:
         groups = sorted(np.unique(df[gc.name].dropna().to_numpy(dtype=float)))
     n_series = len(groups) * len(ycs)
-    ordered = gc is not None or (len(ycs) >= 3 and all(param_label(c.label) for c in ycs))
-    colors, markers = _colors(n_series, ordered)
+    # F-017: secondary columns (FET gate leakage) share their group's colour as a dashed line, no symbols
+    prim = [c for c in ycs if not c.features.get("secondary")] or ycs
+    ycs = prim + [c for c in ycs if c not in prim]
+    ordered = gc is not None or (len(prim) >= 3 and all(param_label(c.label) for c in prim))
+    colors, markers = _colors(len(groups) * len(prim), ordered)
     n_pts = len(df) / max(len(groups), 1)
     # F-009 (PI): measured sweeps as line + symbols, symbols thinned to about 20 per curve.
     # Pulse/cycle data keep symbols only; spectra and long time traces stay lines.
@@ -387,12 +400,13 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
     elif xc.quantity in ("wavenumber", "energy", "wavelength") or (xc.quantity == "time" and n_pts > 40):
         kind = "line"
     else:
-        kind = "line+symbol"
-        every = max(1, round(n_pts / 20))
+        kind = "line+symbol"     # F-018 (PI): a symbol on every measured point, as in Origin
     msize = None if n_pts <= 40 else theme.AT15["marker_size"] * 0.75 * base_k
     series, i = [], 0
     for gv in groups:
+        gi = i                                  # first primary series of this group
         for c in ycs:
+            secondary = c.features.get("secondary") and c not in prim
             if gc is not None:
                 if isinstance(gv, str):                # device / sample names
                     glab = gv
@@ -405,6 +419,11 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
             else:
                 label = param_label(c.label) or axis_symbol(c)
                 where = []
+            if secondary:
+                series.append(Series(data="d", x=pair_x(c.name), y=c.name, label=label if n_series > 1 else None,
+                                     kind="line", color=colors[gi], marker="none", line_style="dash", where=where,
+                                     x_factor=xf, y_factor=yf, abs_y=bool(ylog), arrows="none"))
+                continue
             series.append(Series(data="d", x=pair_x(c.name), y=c.name, label=label if n_series > 1 else None,
                                  kind=kind, color=colors[i], marker=markers[i], where=where, marker_size=msize,
                                  every=every,
@@ -474,7 +493,8 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
 
     xa = Axis(title=title(xc, xunit), scale="log" if xlog else "linear",
               reverse=xc.quantity == "energy")
-    ya = Axis(title=title(ycs[0], yunit, multi=len(ycs) > 1 and gc is None), scale="log" if ylog else "linear",
+    multi_y = len(ycs) > 1 and (gc is None or any(c.features.get("secondary") for c in ycs))
+    ya = Axis(title=title(ycs[0], yunit, multi=multi_y), scale="log" if ylog else "linear",
               tick_labels=not (yq == "intensity" and ycs[0].unit in ("", "a.u.")))
     spec = FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=sha256(path),
                                                           formulas=dict(formulas or {}))},

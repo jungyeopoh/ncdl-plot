@@ -192,6 +192,7 @@ def place_titles(fig, ax, ax2, spec, offsets: dict | None = None) -> None:
 def push_titles_clear(fig, ax, ax2, spec, gap_mm: float = 0.5) -> list[str]:
     """A fixed title offset must not run into wide tick labels (10^-12, -0.0005): move such a title out just
     enough and say so. Returns warnings; call after a layout pass, then lay out again."""
+    fig.draw_without_rendering()          # tick labels are placed in a draw (canvas mode has no tight-bbox pass)
     r = fig.canvas.get_renderer()
     warns, new = [], {}
     dpi = fig.dpi
@@ -216,4 +217,30 @@ def push_titles_clear(fig, ax, ax2, spec, gap_mm: float = 0.5) -> list[str]:
         place_titles(fig, ax, ax2, spec, {w: new.get(w, getattr(spec, w).title_offset_mm)
                                           for w, _ in _title_axes(ax, ax2, spec)})
     return warns
+
+
+def outside_canvas(fig, axes, tol_mm: float = 0.3) -> list[str]:
+    """F-026: in the page mode the canvas is fixed, so a long title or tick label can run off it. Name each
+    text that does, with how far, so the PI can enlarge the canvas or move the frame."""
+    fig.draw_without_rendering()          # labels get their final positions only in a draw
+    r = fig.canvas.get_renderer()
+    W, H = fig.bbox.width, fig.bbox.height
+    mm = fig.dpi / 25.4
+    out = []
+    for ax in [a for a in axes if a is not None]:
+        side = "right" if getattr(ax.yaxis, "get_label_position", lambda: "left")() == "right" else "left"
+        items = [("x title", ax.xaxis.label), (f"{'right ' if side == 'right' else ''}y title", ax.yaxis.label)]
+        items += [("x tick label", t) for t in ax.get_xticklabels()]
+        items += [(f"{'right ' if side == 'right' else ''}y tick label", t) for t in ax.get_yticklabels()]
+        seen = set()
+        for name, t in items:
+            if not t.get_visible() or not t.get_text() or name in seen:
+                continue
+            b = t.get_window_extent(r)
+            over = {"left": -b.x0, "right": b.x1 - W, "bottom": -b.y0, "top": b.y1 - H}
+            edge, d = max(over.items(), key=lambda kv: kv[1])
+            if d / mm > tol_mm:
+                seen.add(name)
+                out.append(f"{name} outside the canvas by {d / mm:.1f} mm at the {edge}")
+    return out
 

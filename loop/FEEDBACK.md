@@ -28,3 +28,10 @@ Example:
   up to 20 MB; (c) extension .ncdl; (d) Ctrl+C images also carry the data; whether PowerPoint keeps it on paste is
   checked on Windows (insert-picture keeps it). P-6 / P-7 (default style values) are NOT changed on this basis:
   CLAUDE.md asks for explicit PI approval; asked again in the summary.
+- 2026-11-23 00:28 (chat + 10 screenshots, first try of the Windows build, -> F-017..F-026): drag & drop and .ncdl open
+  work; X/Y, double Y and Y right good. Problems: auto transfer without the gate leakage curve; too few symbols
+  (0.5 V steps); page mode Canvas W 50 / H not applied (Apply button is fine if live is heavy); preset canvas widths
+  may differ but heights should be the same; Quantity column confusing -> remove; colour dialog text invisible;
+  Copy (button and File menu) does not paste into PPT; Save dialog only "Figure base name", saving does not work;
+  axis From/To look locked in auto; Figure box has no apply; x title cut. Asked: can he show problems by video
+  (answer: yes, mp4 into the chat or the folder). "action items first, then fix".

@@ -103,5 +103,5 @@ def test_title_offsets_fixed_and_pushed_clear_of_wide_labels():
     log = log.model_copy(update={"y": log.y.model_copy(update={"title_offset_mm": 3.0})})
     res = render(log, ROOT)
     gx, gy = _baseline_gaps(res)
-    assert gy > 3.5 and any("y title moved out" in w for w in res.warnings)
+    assert gy > 3.5 and not any("title" in w for w in res.warnings)   # moved, not reported as a problem
     assert not res.overlaps

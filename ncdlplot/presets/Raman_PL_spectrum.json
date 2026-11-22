@@ -4,5 +4,32 @@
   "x_quantity": "wavenumber",
   "y_quantity": "intensity",
   "kind": "line",
-  "palette": "single"
+  "palette": "single",
+  "size": {
+    "mode": "canvas",
+    "canvas_mm": [
+      108.91,
+      83.36
+    ],
+    "margins_mm": [
+      19.39,
+      15.41,
+      14.11,
+      9.6
+    ],
+    "base_pt": 11.0
+  },
+  "frame": {
+    "major_len": 3.6,
+    "minor_len": 1.6,
+    "tick_dir": "in"
+  },
+  "axis": {
+    "x": {
+      "title_offset_mm": 9.7
+    },
+    "y": {
+      "title_offset_mm": 9.6
+    }
+  }
 }

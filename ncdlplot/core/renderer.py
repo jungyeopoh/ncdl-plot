@@ -612,8 +612,7 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
     layout.place_titles(fig, ax, ax2, spec)            # R-AXIS-09: fixed title distance when the axis sets one
     layout.apply_size(fig, ax, spec.size, res)
     moved = layout.push_titles_clear(fig, ax, ax2, spec)
-    if moved:
-        res.warnings.extend(moved)
+    if moved:                       # expected with wide labels (10^-12): not a problem, so not a warning
         layout.apply_size(fig, ax, spec.size, res)
     if cats and spec.x.tick_labels and _fit_category_labels(fig, ax, cats):
         layout.apply_size(fig, ax, spec.size, res)
@@ -675,6 +674,8 @@ def render(spec: FigureSpec, base_dir: str | Path = ".", tables: dict | None = N
 
     layout.apply_size(fig, ax, spec.size, res)
     res.overlaps = layout.overlap_report(fig, ax, legends)
+    if spec.size.mode == "canvas":
+        res.warnings.extend(layout.outside_canvas(fig, [ax, ax2]))
     return res
 
 

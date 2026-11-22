@@ -5,5 +5,32 @@
   "y_quantity": "current",
   "y2_quantity": "voltage",
   "kind": "line",
-  "palette": "origin"
+  "palette": "origin",
+  "size": {
+    "mode": "canvas",
+    "canvas_mm": [
+      122.5,
+      83.36
+    ],
+    "margins_mm": [
+      19.39,
+      29.0,
+      14.11,
+      9.6
+    ],
+    "base_pt": 11.0
+  },
+  "frame": {
+    "major_len": 3.6,
+    "minor_len": 1.6,
+    "tick_dir": "in"
+  },
+  "axis": {
+    "x": {
+      "title_offset_mm": 9.7
+    },
+    "y": {
+      "title_offset_mm": 9.6
+    }
+  }
 }

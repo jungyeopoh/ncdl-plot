@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.0.dev8 (2026-11-23, nightly, PI round-1 feedback on the Windows build)
+- F-017 Transfer plots show the gate leakage: |I_G| dashed in the I_D colour on the same axis (Keithley files and
+  tables with GateI / Ig / I_G columns).
+- F-018 Symbols on every measured point (no thinning).
+- F-019 Figure box: values apply on Enter / arrows / Apply; a canvas smaller than the frame shrinks the frame and
+  says so under the box; text outside the canvas is reported there.
+- F-020 Axis From / To / Step are always editable; typing one end keeps the other automatic.
+- F-021 All presets have the same canvas height (83.36 mm, the PI's Origin page); widths differ.
+- F-022 Quantity column removed from the columns table.
+- F-023 Light theme for the whole app (colour dialog was unreadable in Windows dark mode).
+- F-024 Copy puts EMF + PNG + bitmap on the Windows clipboard (PowerPoint paste).
+- F-025 Save = one .ncdl file; Export = PNG / SVG / PDF with a format choice and extensions.
+- F-026 Canvas-mode layout check measures the real title positions (x title was cut).
+
 ## 0.1.0.dev7 additions (2026-11-22 08:00-09:00, nightly, home chat)
 - Bars and category axes (B-012): a text first column (samples, methods, datasets) gives bars; several Y columns
   are grouped side by side; long names wrap onto two lines or tilt. CSV and Excel.

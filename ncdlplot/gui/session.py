@@ -237,9 +237,16 @@ class Session:
         p = self.preset
         if p is None:
             return series
-        n = len(series)
+        secondary = {c.name for c in (self.columns or []) if c.features.get("secondary")}
+        n = len([s for s in series if s.y not in secondary])
         out = []
-        for i, s in enumerate(series):
+        i = -1
+        last_color = None
+        for s in series:
+            if s.y in secondary:          # F-017: gate leakage keeps its dashed style in its run's colour
+                out.append(s.model_copy(update={"color": last_color or s.color}))
+                continue
+            i += 1
             upd: dict = {}
             if p.kind:
                 upd["kind"] = p.kind
@@ -259,7 +266,9 @@ class Session:
             if p.series_styles:
                 upd.update({k: v for k, v in p.series_styles[i % len(p.series_styles)].items()
                             if k in presets.SERIES_STYLE_KEYS})
-            out.append(s.model_copy(update=upd))
+            s2 = s.model_copy(update=upd)
+            last_color = s2.color
+            out.append(s2)
         return out
 
     def set_formulas(self, formulas: dict[str, str]) -> None:

@@ -4,12 +4,34 @@
   "x_quantity": "voltage",
   "y_quantity": "current",
   "kind": "line+symbol",
-  "symbols_per_curve": 20,
   "palette": "origin",
   "axis": {
     "y": {
       "scale": "log",
-      "absolute": true
+      "absolute": true,
+      "title_offset_mm": 12.2
+    },
+    "x": {
+      "title_offset_mm": 9.7
     }
+  },
+  "size": {
+    "mode": "canvas",
+    "canvas_mm": [
+      111.52,
+      83.36
+    ],
+    "margins_mm": [
+      22.0,
+      15.41,
+      14.11,
+      9.6
+    ],
+    "base_pt": 11.0
+  },
+  "frame": {
+    "major_len": 3.6,
+    "minor_len": 1.6,
+    "tick_dir": "in"
   }
 }

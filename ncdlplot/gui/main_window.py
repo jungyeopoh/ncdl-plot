@@ -218,11 +218,22 @@ class FigurePanel(QGroupBox):
                 span = 3 if w is self.mode else 1
                 g.addWidget(w, r, c + 1, 1, span)
                 c += 1 + span
+        # F-019 (PI): a value applies when typed and confirmed (Enter / leaving the field / arrows), and the
+        # Apply button applies everything at once; the line under it says what happened.
+        self.apply_btn = QPushButton("Apply")
+        self.apply_btn.setToolTip("apply all figure settings (Enter in a field does the same)")
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+        self.status.setStyleSheet("color: #8a4b00;")
+        g.addWidget(self.apply_btn, 3, 7)
+        g.addWidget(self.status, 4, 0, 1, 8)
         for w in (self.base, self.cw, self.ch, self.fw, self.fh, self.fl, self.ft, self.line, self.major, self.minor):
+            w.setKeyboardTracking(False)          # "50" no longer fires "5" first
             w.valueChanged.connect(self._emit)
         self.mode.currentIndexChanged.connect(self._emit)
         self.tdir.currentIndexChanged.connect(self._emit)
         self.color.changed.connect(self._emit)
+        self.apply_btn.clicked.connect(self._emit)
         self._sync_enabled()
 
     def _emit(self, *_):
@@ -234,13 +245,20 @@ class FigurePanel(QGroupBox):
         for w in (self.cw, self.ch, self.fl, self.ft):
             w.setEnabled(page)
 
-    def show_auto_canvas(self, canvas_mm, frame_mm):
-        """In frame mode the canvas is computed: show it without firing signals."""
+    def set_quiet(self, pairs):
+        for w, v in pairs:
+            w.blockSignals(True)
+            w.setValue(v)
+            w.blockSignals(False)
+
+    def show_auto_canvas(self, canvas_mm, frame_mm, offsets_mm=None):
+        """In frame mode the canvas and the frame position are computed: show them without firing signals,
+        so switching to the page mode starts from a layout where everything fits."""
         if self.mode.currentData() == "frame":
-            for w, v in ((self.cw, canvas_mm[0]), (self.ch, canvas_mm[1])):
-                w.blockSignals(True)
-                w.setValue(v)
-                w.blockSignals(False)
+            pairs = [(self.cw, canvas_mm[0]), (self.ch, canvas_mm[1])]
+            if offsets_mm:
+                pairs += [(self.fl, offsets_mm[0]), (self.ft, offsets_mm[1])]
+            self.set_quiet(pairs)
 
 
 # ====================================================================== axes grid
@@ -268,7 +286,9 @@ class AxesGrid(QGroupBox):
             d["title"].setPlaceholderText("auto")
             for k in ("from", "to", "major"):
                 d[k].setPlaceholderText("auto")
-            d["major"].setToolTip("major tick step (e.g. 1, 10, 100)")
+            for k in ("from", "to"):
+                d[k].setToolTip("type a number and press Enter to fix this end; clear it for automatic")
+            d["major"].setToolTip("major tick step (e.g. 1, 10, 100); clear it for automatic")
             d["minor"].setToolTip("minor ticks between majors")
             d["decimals"].setToolTip("decimals of tick labels")
             d["reverse"].setToolTip("reverse axis")
@@ -317,6 +337,9 @@ class AxesGrid(QGroupBox):
     def values(self, key) -> dict:
         d = self.w[key]
         lo, hi = _num(d["from"].text()), _num(d["to"].text())
+        if (lo is None) != (hi is None):   # F-020: one end typed -> the other end keeps its automatic value
+            lo = lo if lo is not None else _num(d["from"].placeholderText())
+            hi = hi if hi is not None else _num(d["to"].placeholderText())
         return {"title": d["title"].text().strip() or None,
                 "scale": d["scale"].currentData(),
                 "range": (lo, hi) if lo is not None and hi is not None and lo != hi else None,
@@ -476,9 +499,9 @@ class MainWindow(QMainWindow):
         f = mb.addMenu("&File")
         for text, key, fn in (("Open data...", QKeySequence.Open, self.open_dialog),
                               ("Open figure (.json)...", QKeySequence("Ctrl+Shift+O"), self.open_figure_dialog),
-                              ("Save figure", QKeySequence.Save, self.save_figure),
-                              ("Save as one file (.ncdl)...", QKeySequence("Ctrl+Alt+S"), self.save_ncdl_dialog),
-                              ("Export as...", QKeySequence("Ctrl+Shift+S"), self.export_dialog),
+                              ("Save figure (.ncdl)", QKeySequence.Save, self.save_figure),
+                              ("Save figure as... (.ncdl)", QKeySequence("Ctrl+Alt+S"), self.save_ncdl_dialog),
+                              ("Export image (PNG / SVG / PDF)...", QKeySequence("Ctrl+Shift+S"), self.export_dialog),
                               ("Copy figure to clipboard", QKeySequence.Copy, self.copy_figure)):
             a = QAction(text, self)
             a.setShortcut(key)
@@ -515,8 +538,8 @@ class MainWindow(QMainWindow):
         a = QAction("Shortcuts", self)
         a.triggered.connect(lambda: QMessageBox.information(
             self, "Shortcuts", "Ctrl+O open data\nCtrl+Shift+O open a saved figure (.json)\nCtrl+Z / Ctrl+Y undo / redo\n"
-                               "Ctrl+S save figure (svg, pdf, png, json)\n"
-                               "Ctrl+Shift+S export as...\nCtrl+C copy figure\nCtrl+V paste cells copied in Excel\n"
+                               "Ctrl+S save figure (.ncdl: figure + data in one file)\n"
+                               "Ctrl+Shift+S export image (PNG / SVG / PDF)\nCtrl+C copy figure\nCtrl+V paste cells copied in Excel\n"
                                "Ctrl+B batch export (many files, current settings)\nL / Shift+L toggle log Y / X\n"
                                "Drop a file (or Excel cells) on the window to open it"))
         h.addAction(a)
@@ -558,6 +581,7 @@ class MainWindow(QMainWindow):
         cb.addLayout(top)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["Column", "Quantity", "Role", "Guess"])
+        self.table.setColumnHidden(1, True)   # F-022 (PI): quantity stays automatic; changing it confused the plot
         hh = self.table.horizontalHeader()
         for col, mode in ((0, QHeaderView.Stretch), (1, QHeaderView.Fixed),
                           (2, QHeaderView.Fixed), (3, QHeaderView.Fixed)):
@@ -618,8 +642,8 @@ class MainWindow(QMainWindow):
         bar.addWidget(self.info)
         bar.addStretch()
         for text, tip, fn in (("Copy", "Copy figure to clipboard (Ctrl+C)", self.copy_figure),
-                              ("Save", "Save svg + pdf + png + json (Ctrl+S)", self.save_figure),
-                              ("Export...", "Choose name and place (Ctrl+Shift+S)", self.export_dialog)):
+                              ("Save", "Save the figure as one .ncdl file: figure + data (Ctrl+S)", self.save_figure),
+                              ("Export...", "Save as PNG, SVG or PDF (Ctrl+Shift+S)", self.export_dialog)):
             b = QPushButton(text)
             b.setToolTip(tip)
             b.clicked.connect(fn)
@@ -927,14 +951,27 @@ class MainWindow(QMainWindow):
     def on_figure(self):
         self.push_undo()
         fp = self.figure_panel
+        fp.status.setText("")
         try:
             if fp.mode.currentData() == "page":
-                self.session.set_page((fp.cw.value(), fp.ch.value()), (fp.fw.value(), fp.fh.value()),
-                                      fp.fl.value(), fp.ft.value())
+                cw, ch, fw, fh, fl, ft = (fp.cw.value(), fp.ch.value(), fp.fw.value(), fp.fh.value(),
+                                          fp.fl.value(), fp.ft.value())
+                if fl + fw > cw or ft + fh > ch:
+                    # F-019: a canvas smaller than the frame shrinks the frame (offsets and the far margins kept)
+                    old = self.session.size
+                    rm, bm = ((old.margins_mm[1], old.margins_mm[2]) if old.mode == "canvas" and old.margins_mm
+                              else (5.0, 12.0))
+                    fl, ft = min(fl, cw * 0.3), min(ft, ch * 0.3)
+                    nfw, nfh = max(5.0, min(fw, cw - fl - max(rm, 2.0))), max(5.0, min(fh, ch - ft - max(bm, 2.0)))
+                    fp.set_quiet([(fp.fw, nfw), (fp.fh, nfh), (fp.fl, fl), (fp.ft, ft)])
+                    fp.status.setText(f"Frame made {nfw:.1f} x {nfh:.1f} mm to fit the {cw:g} x {ch:g} mm canvas.")
+                    fw, fh = nfw, nfh
+                self.session.set_page((cw, ch), (fw, fh), fl, ft)
                 self.session.size = self.session.size.model_copy(update={"base_pt": fp.base.value()})
             else:
                 self.session.set_frame_mode((fp.fw.value(), fp.fh.value()), fp.base.value())
         except ValueError as e:
+            fp.status.setText(f"⚠ {e}")
             self.messages.clear()
             self.messages.addItem(f"⚠ {e}")
             return
@@ -1016,7 +1053,17 @@ class MainWindow(QMainWindow):
         self.axes.show_auto("x", spec.x, res.limits.get("x"))
         self.axes.show_auto("y", spec.y, res.limits.get("y"))
         self.axes.show_auto("y2", spec.y2, res.limits.get("y2"))
-        self.figure_panel.show_auto_canvas(res.canvas_mm, res.frame_mm)
+        try:
+            pos = res.ax.get_position()                 # frame position in figure fractions
+            offs = (pos.x0 * res.canvas_mm[0], (1 - pos.y1) * res.canvas_mm[1])
+        except Exception:  # noqa: BLE001
+            offs = None
+        self.figure_panel.show_auto_canvas(res.canvas_mm, res.frame_mm, offs)
+        clipped = [w for w in res.warnings if "outside the canvas" in w]
+        if clipped and self.figure_panel.mode.currentData() == "page":
+            self.figure_panel.status.setText("⚠ " + "; ".join(clipped))
+        elif self.figure_panel.status.text().startswith("⚠"):
+            self.figure_panel.status.setText("")
         if structure or self.plots.rowCount() != len(spec.series):
             self.populate_plots()
         self._building = True
@@ -1048,6 +1095,17 @@ class MainWindow(QMainWindow):
         if self.session.result is None:
             return
         png = self.session.png(600)
+        if sys.platform == "win32":     # F-024: EMF + PNG + DIB through the Win32 API (what PowerPoint pastes)
+            try:
+                from .clipboard_win import copy_figure as win_copy
+                got = win_copy(png, 600, tuple(self.session.result.canvas_mm))
+                self.messages.addItem(f"copied to clipboard ({', '.join(got)}, "
+                                      f"{self.session.result.canvas_mm[0]:.1f} x {self.session.result.canvas_mm[1]:.1f} mm)"
+                                      " - paste in PowerPoint with Ctrl+V")
+                self.statusBar().showMessage("figure copied - paste in PowerPoint with Ctrl+V", 5000)
+                return got
+            except Exception as e:  # noqa: BLE001  fall back to Qt below
+                self.messages.addItem(f"⚠ Windows clipboard: {e}; using Qt clipboard")
         img = QImage.fromData(png, "PNG")
         dpm = round(600 / 0.0254)          # 600 dpi so PowerPoint can size it physically
         img.setDotsPerMeterX(dpm)
@@ -1055,28 +1113,47 @@ class MainWindow(QMainWindow):
         md = QMimeData()
         md.setImageData(img)
         md.setData("image/png", QByteArray(png))
-        md.setData("image/svg+xml", QByteArray(self.session.svg()))
         QApplication.clipboard().setMimeData(md)
-        self.messages.addItem("copied to clipboard (PNG 600 dpi + SVG)")
+        self.messages.addItem("copied to clipboard (PNG 600 dpi)")
+        return ["Qt image", "image/png"]
+
+    EXPORT_FILTERS = [("PNG image, 600 dpi (*.png)", ("png",)), ("SVG vector (*.svg)", ("svg",)),
+                      ("PDF vector (*.pdf)", ("pdf",)), ("SVG + PDF + PNG (*.svg)", ("svg", "pdf", "png"))]
 
     def save_figure(self):
+        """F-025: Save = the figure as one .ncdl file (figure + data + measured file); images go via Export."""
         if self.session.path is None:
-            return
+            return None
         if getattr(self, "ncdl_path", None):        # opened or saved as one file: Ctrl+S keeps it one file
             return self.save_ncdl(self.ncdl_path)
-        if self.save_base is None:
-            return self.export_dialog()
-        files = self.session.export(self.save_base.parent, basename=self.save_base.stem)
-        self.messages.addItem("saved: " + ", ".join(f.name for f in files))
+        return self.save_ncdl_dialog()
 
     def export_dialog(self):
+        """F-025: pick the format in the dialog's file type list; the extension follows it."""
         if self.session.path is None:
-            return
-        start = str(self.save_base or self.session.path.with_suffix(""))
-        p, _ = QFileDialog.getSaveFileName(self, "Export (svg + pdf + png + json)", start, "Figure base name (*)")
-        if p:
-            self.save_base = Path(p).with_suffix("")
-            self.save_figure()
+            return None
+        start = str((self.save_base or self.session.path.with_suffix("")).with_suffix(".png"))
+        filters = ";;".join(f for f, _ in self.EXPORT_FILTERS)
+        p, chosen = QFileDialog.getSaveFileName(self, "Export figure", start, filters)
+        if not p:
+            return None
+        return self.export_to(p, dict(self.EXPORT_FILTERS).get(chosen))
+
+    def export_to(self, path, formats=None):
+        path = Path(path)
+        if not formats:                               # typed an extension: that format
+            ext = path.suffix.lower().lstrip(".")
+            formats = (ext,) if ext in ("png", "svg", "pdf") else ("png",)
+        self.save_base = path.with_suffix("")
+        try:
+            files = self.session.export(path.parent, basename=path.stem, formats=formats)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "Cannot export", str(e))
+            return None
+        images = [f for f in files if f.suffix.lower() in (".png", ".svg", ".pdf")]
+        self.messages.addItem("exported: " + ", ".join(f.name for f in images) + f"  ({path.parent})")
+        self.statusBar().showMessage("exported " + ", ".join(f.name for f in images), 6000)
+        return files
 
     def batch_dialog(self):
         """B-018: pick files and a folder; each file is drawn with the current settings."""
@@ -1251,8 +1328,31 @@ class MainWindow(QMainWindow):
         self.file_label.setText(f"<b>{name}</b>{pr}{hm}")
 
 
+def apply_light_theme(app) -> None:
+    """F-023: Windows dark mode gave dialogs (colour picker) dark backgrounds with dark text. The program uses
+    one light look everywhere: Fusion style and a light palette, whatever the system theme."""
+    from PySide6.QtGui import QPalette
+    try:
+        app.styleHints().setColorScheme(Qt.ColorScheme.Light)     # Qt >= 6.8
+    except Exception:  # noqa: BLE001
+        pass
+    app.setStyle("Fusion")
+    p = QPalette()
+    for role, col in ((QPalette.Window, "#F3F3F3"), (QPalette.WindowText, "#1A1A1A"), (QPalette.Base, "#FFFFFF"),
+                      (QPalette.AlternateBase, "#F7F7F7"), (QPalette.Text, "#1A1A1A"), (QPalette.Button, "#F0F0F0"),
+                      (QPalette.ButtonText, "#1A1A1A"), (QPalette.ToolTipBase, "#FFFFE1"),
+                      (QPalette.ToolTipText, "#1A1A1A"), (QPalette.Highlight, "#2F6FD0"),
+                      (QPalette.HighlightedText, "#FFFFFF"), (QPalette.PlaceholderText, "#7A7A7A"),
+                      (QPalette.BrightText, "#C00000"), (QPalette.Link, "#1F5FBF")):
+        p.setColor(role, QColor(col))
+    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
+        p.setColor(QPalette.Disabled, role, QColor("#A0A0A0"))
+    app.setPalette(p)
+
+
 def main(argv=None) -> int:
     app = QApplication.instance() or QApplication(sys.argv if argv is None else argv)
+    apply_light_theme(app)
     w = MainWindow()
     args = sys.argv[1:] if argv is None else argv[1:]
     if args:

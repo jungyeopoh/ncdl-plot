@@ -5,6 +5,7 @@ it, loads the file, renders the figure and writes the PNG, so a build that misse
 gets it. Dialogs the program would show are written to `<out.png>.log` instead of waiting for a click, and so is
 any error, so the workflow can report what went wrong.
 """
+import os
 import sys
 import traceback
 
@@ -21,14 +22,23 @@ def selftest(data: str, out: str) -> int:
 
         for name in ("warning", "critical", "information", "question"):
             setattr(QMessageBox, name, staticmethod(no_dialog))
-        from ncdlplot.gui.main_window import MainWindow
+        from ncdlplot.gui.main_window import MainWindow, apply_light_theme
         app = QApplication.instance() or QApplication(sys.argv[:1])
+        apply_light_theme(app)
         w = MainWindow()
         w.load_file(data)
         png = w.session.png()
         with open(out, "wb") as f:
             f.write(png)
         log.write(f"ok: {len(png)} bytes, {len(w.session.spec.series)} series\n")
+        if sys.platform == "win32":          # F-024: what PowerPoint will find on the clipboard
+            got = w.copy_figure()
+            from ncdlplot.gui.clipboard_win import formats_on_clipboard
+            log.write(f"clipboard written: {got}; on clipboard: {formats_on_clipboard()}\n")
+        files = w.export_to(os.path.join(os.path.dirname(os.path.abspath(out)), "selftest_export.svg"), ("svg", "png"))
+        log.write(f"export: {[os.path.basename(str(f)) for f in files or []]}\n")
+        nc = w.save_ncdl(os.path.join(os.path.dirname(os.path.abspath(out)), "selftest.ncdl"))
+        log.write(f"save .ncdl: {os.path.basename(str(nc)) if nc else None}\n")
         w.close()
         app.processEvents()
         return 0 if png[:4] == b"\x89PNG" else 1

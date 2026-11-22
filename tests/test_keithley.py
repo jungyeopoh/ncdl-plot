@@ -19,11 +19,13 @@ def test_transfer_runs_and_fet_symbols():
     assert keithley.is_keithley(p)
     kf = keithley.read_keithley(p)
     assert [n for n, _ in kf.runs] == ["Data", "Append1"] and kf.run_kind == "Run"
-    assert kf.default_x == "GateV" and kf.default_y == ["DrainI"]      # gate leakage not drawn by default
+    assert kf.default_x == "GateV" and kf.default_y == ["DrainI", "GateI"]   # F-017: gate leakage drawn too
     spec = auto_spec(p)
-    assert spec.series[0].x == "GateV" and {s.y for s in spec.series} == {"DrainI"}
-    assert [s.label for s in spec.series] == ["Run 1", "Run 2"]
-    assert (spec.x.title, spec.y.title, spec.y.scale) == ("V_{G} (V)", "I_{D} (A)", "log")
+    assert spec.series[0].x == "GateV" and [s.y for s in spec.series] == ["DrainI", "GateI"] * 2
+    assert [s.label for s in spec.series] == ["I_{D}, Run 1", "I_{G}, Run 1", "I_{D}, Run 2", "I_{G}, Run 2"]
+    ig = spec.series[1]
+    assert ig.line_style == "dash" and ig.marker == "none" and ig.color == spec.series[0].color and ig.abs_y
+    assert (spec.x.title, spec.y.title, spec.y.scale) == ("V_{G} (V)", "I_{D}, I_{G} (A)", "log")
     render(spec, ROOT)
 
 

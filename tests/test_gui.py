@@ -90,14 +90,14 @@ def test_window_loads_and_reacts(app, tmp_path):
     assert abs(w.session.result.canvas_mm[0] - 100) < 0.01
     w.copy_figure()
     from PySide6.QtWidgets import QApplication
-    assert QApplication.clipboard().mimeData().hasFormat("image/svg+xml")
+    assert QApplication.clipboard().mimeData().hasFormat("image/png")      # F-024: no SVG on the clipboard
     w.close()
 
 
 def test_line_symbol_default_abs_toggle_custom_quantity():
     from ncdlplot.io.detect import auto_spec
     sp = auto_spec(SYN / "transfer_keithley_like.csv")
-    assert sp.series[0].kind == "line+symbol" and sp.series[0].every > 1          # F-009
+    assert sp.series[0].kind == "line+symbol" and sp.series[0].every == 1         # F-009, F-018: every point
     assert auto_spec(SYN / "raman.csv").series[0].kind == "line"
     s = Session()
     s.load(SYN / "output_long.csv")
@@ -229,10 +229,10 @@ def test_keithley_run_picker(app):
     w.load_file(str(SYN / "keithley_transfer_like.xls"))
     items = [w.sheet_combo.itemText(i) for i in range(w.sheet_combo.count())]
     assert items == ["All runs", "Latest run", "Data", "Append1"]
-    assert w.sheet_combo.currentText() == "All runs" and len(w.session.spec.series) == 2
+    assert w.sheet_combo.currentText() == "All runs" and len(w.session.spec.series) == 4   # I_D + I_G per run
     w.sheet_combo.setCurrentText("Latest run")
     w.on_sheet()
-    assert len(w.session.spec.series) == 1 and w.session.spec.data["d"].sheet == "Latest run"
+    assert len(w.session.spec.series) == 2 and w.session.spec.data["d"].sheet == "Latest run"
     assert w.sheet_combo.currentText() == "Latest run"
     w.close()
 
@@ -270,3 +270,48 @@ def test_new_features_survive_save_and_reopen(tmp_path, monkeypatch):
     t.load_figure(str(tmp_path / "ppf.json"))
     r2 = t.render()
     assert t.spec.series[0].fit == "double_exp" and r2.fits and r.limits == r2.limits
+
+
+def test_round1_feedback_figure_axes_export(app, tmp_path):
+    """F-019..F-026 (PI 2026-11-23): page mode applies, a small canvas shrinks the frame, cut-off text is named,
+    one typed axis end works, the Quantity column is hidden, Export writes the chosen format."""
+    from ncdlplot.gui.main_window import MainWindow, apply_light_theme
+    apply_light_theme(app)
+    w = MainWindow()
+    w.load_file(str(SYN / "keithley_transfer_like.xls"))
+    assert w.table.isColumnHidden(1)                                   # F-022
+    w.refresh()                                                         # the preview shows the auto layout
+    fp = w.figure_panel
+    fp.mode.setCurrentIndex(fp.mode.findData("page"))                   # starts from the auto layout: fits
+    w.on_figure()
+    w.refresh()
+    assert not [x for x in w.session.result.warnings if "outside the canvas" in x]
+    fp.set_quiet([(fp.cw, 50.0), (fp.ch, 50.0)])
+    fp.apply_btn.click()                                                # F-019: Apply
+    w.refresh()
+    assert abs(w.session.result.canvas_mm[0] - 50) < 0.01 and abs(w.session.result.canvas_mm[1] - 50) < 0.01
+    assert "to fit the 50 x 50 mm canvas" in fp.status.text() and w.session.result.frame_mm[0] < 50
+    fp.set_quiet([(fp.cw, 80.0), (fp.ch, 70.0), (fp.fw, 70.0), (fp.fh, 56.0), (fp.fl, 2.0), (fp.ft, 2.0)])
+    fp.apply_btn.click()
+    w.refresh()
+    assert any("outside the canvas" in x for x in w.session.result.warnings)          # F-026 named
+    assert fp.status.text().startswith("⚠")
+    d = w.axes.w["x"]                                                   # F-020: only "From" typed
+    d["from"].setText("-10")
+    w.on_axis("x", w.axes.values("x"))
+    w.refresh()
+    assert w.session.spec.x.range == (-10.0, 20.0)
+    files = w.export_to(tmp_path / "fig.pdf", ("pdf",))                 # F-025
+    assert (tmp_path / "fig.pdf").exists() and not (tmp_path / "fig.png").exists()
+    files = w.export_to(tmp_path / "fig2.png")
+    assert (tmp_path / "fig2.png").exists()
+    assert w.save_ncdl(str(tmp_path / "fig.ncdl")).exists()
+    assert app.palette().color(app.palette().ColorRole.Window).name().lower() == "#f3f3f3"   # F-023
+    w.close()
+
+
+def test_all_presets_share_the_canvas_height():
+    # F-021 (PI): widths may differ, heights are the same
+    from ncdlplot.core import preset as presets
+    hs = {p.name: p.size.canvas_mm[1] for p, _, builtin in presets.available() if builtin and p.size}
+    assert len(hs) >= 13 and set(hs.values()) == {83.36}

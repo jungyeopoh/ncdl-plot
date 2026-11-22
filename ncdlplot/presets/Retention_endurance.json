@@ -7,10 +7,31 @@
   "palette": "origin",
   "axis": {
     "x": {
-      "scale": "log"
+      "scale": "log",
+      "title_offset_mm": 9.7
     },
     "y": {
-      "scale": "log"
+      "scale": "log",
+      "title_offset_mm": 12.2
     }
+  },
+  "size": {
+    "mode": "canvas",
+    "canvas_mm": [
+      111.52,
+      83.36
+    ],
+    "margins_mm": [
+      22.0,
+      15.41,
+      14.11,
+      9.6
+    ],
+    "base_pt": 11.0
+  },
+  "frame": {
+    "major_len": 3.6,
+    "minor_len": 1.6,
+    "tick_dir": "in"
   }
 }

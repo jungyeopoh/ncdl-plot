@@ -253,6 +253,7 @@ def _classify(kf: KeithleyFile) -> None:
     sensing = {t for t, a in amp.items() if a == 0}
     forcing = {t for t, a in amp.items() if a}
     fet = any(k.lower() in FET_TERMINALS for k in _terminal_names(kf))
+    gate: list[str] = []
     for c, m in kf.meta.items():
         if c == x or m.get("skip") or m.get("kind") not in ("smu", "pmu"):
             continue
@@ -269,9 +270,11 @@ def _classify(kf: KeithleyFile) -> None:
             ys.append(c)
         elif _forced(info) != q:
             if fet and q == "I" and term.lower() == "gate":
-                continue          # gate leakage: available, not drawn by default (I_D is the transfer curve)
+                m["secondary"] = True     # F-017 (PI): gate leakage drawn too, |I_G| dashed on the I_D axis
+                gate.append(c)
+                continue
             ys.append(c)
-    kf.default_y = ys
+    kf.default_y = ys + gate          # primary (I_D) first: it sets the axis and the colours
 
 
 def settings_lines(kf: KeithleyFile) -> list[str]:
