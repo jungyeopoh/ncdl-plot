@@ -58,6 +58,11 @@ Data columns의 **ƒ(x) Formula columns…**: 한 줄에 하나씩 `이름 = 식
 파일 여러 개 선택 → 저장 폴더 선택. 열은 물리량으로 맞추므로 열 이름이 달라도 됩니다. 읽지 못한 파일은 Checks에 표시.
 명령줄: `ncdlplot batch data\*.xls --preset "Transfer (log)" -o figs`
 
+## 5-3. 그림 하나 = 파일 하나 (.ncdl)
+**File → Save as one file (.ncdl)** (Ctrl+Alt+S): 그림 설정, 불러온 데이터 전체(보이는 범위 밖, 안 그린 곡선 포함),
+원본 측정 파일(20 MB 이하), 미리보기를 파일 하나에 담습니다. 창에 끌어다 놓으면 그대로 다시 편집. 한 번 이렇게 열거나 저장하면
+그 뒤 Ctrl+S도 그 파일 하나에만 저장합니다. 그림 파일(PNG/SVG/PDF)이 필요하면 Export.
+
 ## 6. 다시 고치기
 저장한 `.json`을 창에 끌어다 놓거나 File → Open figure. 같은 데이터, 같은 모양으로 열립니다. Ctrl+Z / Ctrl+Y로 되돌리기.
 

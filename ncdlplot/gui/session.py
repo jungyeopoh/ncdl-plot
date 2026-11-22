@@ -465,6 +465,18 @@ class Session:
         self.render()
         return self.png(dpi)
 
+    def save_ncdl(self, out) -> Path:
+        """F-016: the figure, its whole data and the measured file in one .ncdl file."""
+        from ..io.bundle import save_bundle
+        spec = self.build()
+        raw = read_table(self.path, self.sheet)       # before formulas (they live in the spec)
+        res = self.result or self.render()
+        return save_bundle(spec, self.path, raw.to_csv(index=False), Path(out), png=self.png(300) if res else None)
+
+    def open_ncdl(self, path) -> None:
+        from ..io.bundle import open_bundle
+        self.load_figure(open_bundle(Path(path)))
+
     def device_numbers(self) -> list[tuple[str, str]]:
         """B-041: on/off ratio and SS for every current-vs-voltage curve (Checks tab)."""
         from ..core.extract import describe, transfer_numbers

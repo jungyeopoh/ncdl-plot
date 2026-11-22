@@ -477,6 +477,7 @@ class MainWindow(QMainWindow):
         for text, key, fn in (("Open data...", QKeySequence.Open, self.open_dialog),
                               ("Open figure (.json)...", QKeySequence("Ctrl+Shift+O"), self.open_figure_dialog),
                               ("Save figure", QKeySequence.Save, self.save_figure),
+                              ("Save as one file (.ncdl)...", QKeySequence("Ctrl+Alt+S"), self.save_ncdl_dialog),
                               ("Export as...", QKeySequence("Ctrl+Shift+S"), self.export_dialog),
                               ("Copy figure to clipboard", QKeySequence.Copy, self.copy_figure)):
             a = QAction(text, self)
@@ -674,6 +675,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Cannot read file", f"{Path(path).name}\n\n{e}")
             return
         self.save_base = None
+        self.ncdl_path = None
         self.undo_stack.clear()
         self.redo_stack.clear()
         sheets = self.session.df.attrs.get("sheets", [])
@@ -698,7 +700,7 @@ class MainWindow(QMainWindow):
         urls = e.mimeData().urls()
         if urls:
             p = urls[0].toLocalFile()
-            self.load_figure(p) if p.lower().endswith(".json") else self.load_file(p)
+            self.load_figure(p) if p.lower().endswith((".json", ".ncdl")) else self.load_file(p)
         elif e.mimeData().hasText():          # cells dragged out of Excel
             self.paste_data(e.mimeData().text())
 
@@ -1060,6 +1062,8 @@ class MainWindow(QMainWindow):
     def save_figure(self):
         if self.session.path is None:
             return
+        if getattr(self, "ncdl_path", None):        # opened or saved as one file: Ctrl+S keeps it one file
+            return self.save_ncdl(self.ncdl_path)
         if self.save_base is None:
             return self.export_dialog()
         files = self.session.export(self.save_base.parent, basename=self.save_base.stem)
@@ -1177,17 +1181,39 @@ class MainWindow(QMainWindow):
         self._building = False
 
     def open_figure_dialog(self):
-        p, _ = QFileDialog.getOpenFileName(self, "Open saved figure", "", "Figure (*.json)")
+        p, _ = QFileDialog.getOpenFileName(self, "Open saved figure", "", "Figure (*.ncdl *.json)")
         if p:
             self.load_figure(p)
 
+    def save_ncdl_dialog(self):
+        """F-016: one file with the figure, all its data and the measured file."""
+        if self.session.path is None:
+            return None
+        start = str((self.save_base or self.session.path.with_suffix("")).with_suffix(".ncdl"))
+        p, _ = QFileDialog.getSaveFileName(self, "Save as one file", start, "NCDL figure (*.ncdl)")
+        return self.save_ncdl(p) if p else None
+
+    def save_ncdl(self, path):
+        try:
+            out = self.session.save_ncdl(path)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "Cannot save", str(e))
+            return None
+        self.ncdl_path = out
+        self.messages.addItem(f"saved: {out.name} (figure + all data + measured file in one file)")
+        return out
+
     def load_figure(self, path):
         try:
-            self.session.load_figure(path)
+            if str(path).lower().endswith(".ncdl"):
+                self.session.open_ncdl(path)
+            else:
+                self.session.load_figure(path)
         except Exception as e:  # say why; keep the window usable
             QMessageBox.warning(self, "Cannot open figure", f"{Path(path).name}\n\n{e}")
             return
         self.save_base = Path(path).with_suffix("")
+        self.ncdl_path = Path(path) if str(path).lower().endswith(".ncdl") else None
         self.undo_stack.clear()
         self.redo_stack.clear()
         self.update_file_label()

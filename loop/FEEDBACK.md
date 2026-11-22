@@ -23,3 +23,8 @@ Example:
   but 3 drawn), in one file, not many small files. Two save options: image only, image + data file. Later: projects
   that open many figure windows at once (Origin project). For now keep working; when idle, draft how to do it with
   the PI and make it concrete together.
+- 2026-11-22 09:13 (chat): "알아서 해, 그냥." -> Claude decided the F-016 questions: (a) order .ncdl file ->
+  images that carry it -> .pptx round trip -> projects -> OLE double-click later; (b) the measured file goes inside
+  up to 20 MB; (c) extension .ncdl; (d) Ctrl+C images also carry the data; whether PowerPoint keeps it on paste is
+  checked on Windows (insert-picture keeps it). P-6 / P-7 (default style values) are NOT changed on this basis:
+  CLAUDE.md asks for explicit PI approval; asked again in the summary.
