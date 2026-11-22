@@ -5,7 +5,6 @@ import numpy as np
 from matplotlib.legend import Legend as MplLegend
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
-from matplotlib.text import Text
 from matplotlib.transforms import Bbox, ScaledTranslation
 
 MM = 1.0 / 25.4

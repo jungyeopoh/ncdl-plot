@@ -5,7 +5,7 @@ the reference (5.4 x 4.4 in canvas, fixed margins); a frame-mode copy goes to th
 """
 from pathlib import Path
 
-from ncdlplot.core.spec import (Axis, Condition, DataSource, Export, FigureSpec, Legend, LegendEntry, RefLine,
+from ncdlplot.core.spec import (Axis, Condition, DataSource, FigureSpec, Legend, LegendEntry, RefLine,
                                 Segment, Series, Shade, Size, Text)
 
 OUT = Path(__file__).resolve().parents[1] / "examples" / "R7a"

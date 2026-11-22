@@ -328,7 +328,6 @@ def auto_spec(path: str | Path, sheet=None, x: str | None = None, y: list[str] |
         if not c.unit and c.quantity in ("voltage", "current"):
             c.unit = QUANTITIES[c.quantity][1]  # instrument names (GateV, Id) are in SI base units
     assign_roles(cols, x=x, y=y, group=group, y2=y2)
-    byname = {c.name: c for c in cols}
     xc = next(c for c in cols if c.role == "x")
     ycs = [c for c in cols if c.role == "y"]
     gc = next((c for c in cols if c.role == "group"), None)
