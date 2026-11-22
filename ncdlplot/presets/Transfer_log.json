@@ -1,8 +1,13 @@
 {
+  "schema_version": 1,
   "name": "Transfer (log)",
-  "description": "I_D-V_G with |I| on a log axis, line + symbols; I_D black, I_G red",
-  "x_quantity": "voltage",
-  "y_quantity": "current",
+  "description": "I_D-V_G with |I| on a log axis, line + symbols; |I_G| dashed in the I_D colour",
+  "x": {
+    "quantity": "voltage"
+  },
+  "y": {
+    "quantity": "current"
+  },
   "kind": "line+symbol",
   "palette": "origin",
   "axis": {
@@ -14,6 +19,11 @@
     "x": {
       "title_offset_mm": 9.7
     }
+  },
+  "frame": {
+    "major_len": 3.6,
+    "minor_len": 1.6,
+    "tick_dir": "in"
   },
   "size": {
     "mode": "canvas",
@@ -28,10 +38,5 @@
       9.6
     ],
     "base_pt": 11.0
-  },
-  "frame": {
-    "major_len": 3.6,
-    "minor_len": 1.6,
-    "tick_dir": "in"
   }
 }

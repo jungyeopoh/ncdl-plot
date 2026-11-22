@@ -409,6 +409,11 @@ class PresetPanel(QGroupBox):
         self.desc.setWordWrap(True)
         self.desc.setStyleSheet("color: #555;")
         v.addWidget(self.desc)
+        self.problems = QLabel()                  # preset files that could not be used, with the reason
+        self.problems.setWordWrap(True)
+        self.problems.setStyleSheet("color: #8a4b00;")
+        self.problems.setVisible(False)
+        v.addWidget(self.problems)
         for text, fn in (("Save current as...", self._save), ("Update selected", self._update),
                          ("Delete selected", self._delete), ("Open preset folder", self._open)):
             b = QPushButton(text)
@@ -422,6 +427,9 @@ class PresetPanel(QGroupBox):
         self.list.blockSignals(True)
         self.list.clear()
         self.items = [(None, None, True)] + presets.available()
+        bad = presets.problems()
+        self.problems.setText("⚠ not used: " + "\n".join(bad) if bad else "")
+        self.problems.setVisible(bool(bad))
         self.list.addItem("(automatic, no preset)")
         for pr, _, builtin in self.items[1:]:
             self.list.addItem(pr.name + ("" if not builtin else "  \u2022"))

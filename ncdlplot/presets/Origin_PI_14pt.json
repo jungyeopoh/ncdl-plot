@@ -1,6 +1,20 @@
 {
+  "schema_version": 1,
   "name": "Origin PI 14 pt labels (frame 74 x 60 mm)",
   "description": "F-008: same Origin page and frame size, tick labels = titles = 14.2 pt, frame at 22.2 / 5.8 mm (2022 AIS PUF, 2025 AM BN Mem sets)",
+  "axis": {
+    "x": {
+      "title_offset_mm": 13.3
+    },
+    "y": {
+      "title_offset_mm": 13.7
+    }
+  },
+  "frame": {
+    "major_len": 3.5,
+    "minor_len": 1.6,
+    "tick_dir": "in"
+  },
   "size": {
     "mode": "canvas",
     "canvas_mm": [
@@ -14,18 +28,5 @@
       5.76
     ],
     "base_pt": 14.2
-  },
-  "frame": {
-    "major_len": 3.5,
-    "minor_len": 1.6,
-    "tick_dir": "in"
-  },
-  "axis": {
-    "x": {
-      "title_offset_mm": 13.3
-    },
-    "y": {
-      "title_offset_mm": 13.7
-    }
   }
 }

@@ -1,8 +1,13 @@
 {
+  "schema_version": 1,
   "name": "Transfer (linear)",
   "description": "I_D-V_G on a linear axis, line + symbols",
-  "x_quantity": "voltage",
-  "y_quantity": "current",
+  "x": {
+    "quantity": "voltage"
+  },
+  "y": {
+    "quantity": "current"
+  },
   "kind": "line+symbol",
   "palette": "origin",
   "axis": {
@@ -13,6 +18,11 @@
     "x": {
       "title_offset_mm": 9.7
     }
+  },
+  "frame": {
+    "major_len": 3.6,
+    "minor_len": 1.6,
+    "tick_dir": "in"
   },
   "size": {
     "mode": "canvas",
@@ -27,10 +37,5 @@
       9.6
     ],
     "base_pt": 11.0
-  },
-  "frame": {
-    "major_len": 3.6,
-    "minor_len": 1.6,
-    "tick_dir": "in"
   }
 }

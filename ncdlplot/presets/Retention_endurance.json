@@ -1,8 +1,13 @@
 {
+  "schema_version": 1,
   "name": "Retention / endurance",
   "description": "HRS/LRS vs time or cycles, log-log, symbols",
-  "x_quantity": "time",
-  "y_quantity": "resistance",
+  "x": {
+    "quantity": "time"
+  },
+  "y": {
+    "quantity": "resistance"
+  },
   "kind": "scatter",
   "palette": "origin",
   "axis": {
@@ -14,6 +19,11 @@
       "scale": "log",
       "title_offset_mm": 12.2
     }
+  },
+  "frame": {
+    "major_len": 3.6,
+    "minor_len": 1.6,
+    "tick_dir": "in"
   },
   "size": {
     "mode": "canvas",
@@ -28,10 +38,5 @@
       9.6
     ],
     "base_pt": 11.0
-  },
-  "frame": {
-    "major_len": 3.6,
-    "minor_len": 1.6,
-    "tick_dir": "in"
   }
 }

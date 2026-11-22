@@ -1,10 +1,28 @@
 {
+  "schema_version": 1,
   "name": "Raman / PL spectrum",
   "description": "intensity (a.u.) vs shift, line, no y tick labels",
-  "x_quantity": "wavenumber",
-  "y_quantity": "intensity",
+  "x": {
+    "quantity": "wavenumber"
+  },
+  "y": {
+    "quantity": "intensity"
+  },
   "kind": "line",
   "palette": "single",
+  "axis": {
+    "x": {
+      "title_offset_mm": 9.7
+    },
+    "y": {
+      "title_offset_mm": 9.6
+    }
+  },
+  "frame": {
+    "major_len": 3.6,
+    "minor_len": 1.6,
+    "tick_dir": "in"
+  },
   "size": {
     "mode": "canvas",
     "canvas_mm": [
@@ -18,18 +36,5 @@
       9.6
     ],
     "base_pt": 11.0
-  },
-  "frame": {
-    "major_len": 3.6,
-    "minor_len": 1.6,
-    "tick_dir": "in"
-  },
-  "axis": {
-    "x": {
-      "title_offset_mm": 9.7
-    },
-    "y": {
-      "title_offset_mm": 9.6
-    }
   }
 }

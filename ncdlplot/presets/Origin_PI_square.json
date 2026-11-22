@@ -1,6 +1,17 @@
 {
+  "schema_version": 1,
   "name": "Origin PI square (frame 55 x 58 mm)",
   "description": "F-008: Origin page 81.3 x 81.3 mm, frame 55.2 x 58.2 mm at 14.5 / 9.4 mm, labels 10 pt (2025 ACS AMI set)",
+  "axis": {
+    "x": {
+      "title_offset_mm": 8.7
+    }
+  },
+  "frame": {
+    "major_len": 3.3,
+    "minor_len": 1.7,
+    "tick_dir": "in"
+  },
   "size": {
     "mode": "canvas",
     "canvas_mm": [
@@ -12,17 +23,6 @@
       11.55,
       15.79,
       9.38
-    ],
-    "base_pt": 10.0
-  },
-  "frame": {
-    "major_len": 3.3,
-    "minor_len": 1.7,
-    "tick_dir": "in"
-  },
-  "axis": {
-    "x": {
-      "title_offset_mm": 8.7
-    }
+    ]
   }
 }

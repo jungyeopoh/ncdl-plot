@@ -18,6 +18,7 @@ from ..common.units import best_prefix, split_header, unit_base
 from ..formats.dataset import ColumnInfo, DataSet
 from ..formats.vocabulary import QUANTITIES, X_PREFERENCE, Y_PREFERENCE
 from . import theme
+from .recipe import leakage_look
 from .spec import Axis, Condition, DataSource, FigureSpec, Heatmap, Legend, Series, Size
 
 
@@ -215,9 +216,10 @@ def auto_spec(ds: DataSet, x: str | None = None, y: list[str] | None = None,
                 label = param_label(c.label) or axis_symbol(c)
                 where = []
             if secondary:
-                series.append(Series(data="d", x=pair_x(c.name), y=c.name, label=label if n_series > 1 else None,
-                                     kind="line", color=colors[gi], marker="none", line_style="dash", where=where,
-                                     x_factor=xf, y_factor=yf, abs_y=bool(ylog), arrows="none"))
+                series.append(leakage_look(Series(data="d", x=pair_x(c.name), y=c.name,
+                                                  label=label if n_series > 1 else None, where=where,
+                                                  x_factor=xf, y_factor=yf, abs_y=bool(ylog), arrows="none"),
+                                           colors[gi]))
                 continue
             series.append(Series(data="d", x=pair_x(c.name), y=c.name, label=label if n_series > 1 else None,
                                  kind=kind, color=colors[i], marker=markers[i], where=where, marker_size=msize,

@@ -310,8 +310,9 @@ def test_round1_feedback_figure_axes_export(app, tmp_path):
     assert w.session.spec.x.range == (-10.0, 20.0)
     files = w.export_to(tmp_path / "fig.pdf", ("pdf",))                 # F-025
     assert (tmp_path / "fig.pdf").exists() and not (tmp_path / "fig.png").exists()
+    assert any(f.suffix == ".pdf" for f in files)
     files = w.export_to(tmp_path / "fig2.png")
-    assert (tmp_path / "fig2.png").exists()
+    assert (tmp_path / "fig2.png").exists() and any(f.suffix == ".png" for f in files)
     assert w.save_ncdl(str(tmp_path / "fig.ncdl")).exists()
     assert app.palette().color(app.palette().ColorRole.Window).name().lower() == "#f3f3f3"   # F-023
     w.close()
