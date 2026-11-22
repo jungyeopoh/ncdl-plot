@@ -56,6 +56,25 @@ def selftest(data: str, out: str) -> int:
                 except Exception as e:  # noqa: BLE001
                     bad.append(name)
                     log.write(f"read {name}: FAILED {type(e).__name__}: {e}\n")
+        # a user's importer file (~/.ncdlplot/importers) must load in the frozen program too
+        import tempfile
+        from ncdlplot.io import importers
+        tmpdir = tempfile.mkdtemp()
+        with open(os.path.join(tmpdir, "selftest_importer.py"), "w", encoding="utf-8") as f:
+            f.write("import pandas as pd\nNAME = 'selftest importer'\n"
+                    "def matches(p):\n    return str(p).endswith('.selftest')\n"
+                    "def read(p, sheet=None):\n"
+                    "    return pd.DataFrame({'Vg (V)': [0.0, 1.0, 2.0, 3.0], 'Id (A)': [1e-9, 1e-8, 1e-7, 1e-6]})\n")
+        probe = os.path.join(tmpdir, "x.selftest")
+        open(probe, "w").close()
+        try:
+            ds = importers.read_dataset(probe, user_dir=tmpdir)
+            log.write(f"user importer: {ds.info.get('importer')} -> {ds.validate() or 'valid'}\n")
+            if ds.validate():
+                bad.append("user importer")
+        except Exception as e:  # noqa: BLE001
+            bad.append("user importer")
+            log.write(f"user importer: FAILED {type(e).__name__}: {e} {importers.problems(tmpdir)}\n")
         missing = [e for e in ("svg", "pdf", "png") if f"selftest_export.{e}" not in names] + bad
         if missing or not nc:                    # F-025: Export / Save must work in the built exe too
             log.write(f"FAILED: missing {missing}, .ncdl {'ok' if nc else 'missing'}\n")
