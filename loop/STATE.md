@@ -9,7 +9,8 @@
   `samples/private/RawData/**.xls` (280 Keithley 4200 exports). If the container was reset, stage them again from
   the connected folder `_General/ncdl_plot_Example` (device_stage_files) and copy into samples/private/.
 - Gates: 120 tests pass (incl. headless GUI, private Keithley check when samples/private exists); bench 28/28 clean;
-  Windows build green on GitHub Actions (artifact NCDLPlot-windows-nightly).
+  Windows build: tests green; exe self-test (CAU) found builds before 2b21360 missed ncdlplot.gui; fixed 09:12,
+  use artifacts from 2b21360 or later.
 - Fonts here: Liberation Sans Bold (Arial not installed in the workspace; Windows PCs have Arial).
 
 ## Done today by the home chat (cycles 10-31)
