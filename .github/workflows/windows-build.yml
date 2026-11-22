@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: python -m pip install -e ".[gui,dev]" pyinstaller
+        run: python -m pip install ".[gui,dev]" pyinstaller   # not editable: PyInstaller cannot see editable packages
       - name: Tests (image-diff tests are tuned for Liberation Sans, skipped here)
         env:
           QT_QPA_PLATFORM: offscreen
@@ -25,7 +25,7 @@ jobs:
           exit $LASTEXITCODE
       - name: Build NCDLPlot.exe (one folder)
         run: >
-          pyinstaller --noconfirm --windowed --name NCDLPlot
+          pyinstaller --noconfirm --windowed --name NCDLPlot --paths .
           --add-data "ncdlplot/presets;ncdlplot/presets"
           --collect-submodules ncdlplot
           packaging/launch.py
