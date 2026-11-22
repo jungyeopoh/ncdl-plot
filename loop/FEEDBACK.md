@@ -35,3 +35,11 @@ Example:
   Copy (button and File menu) does not paste into PPT; Save dialog only "Figure base name", saving does not work;
   axis From/To look locked in auto; Figure box has no apply; x title cut. Asked: can he show problems by video
   (answer: yes, mp4 into the chat or the folder). "action items first, then fix".
+- 2026-11-23 02:22-02:28 (chat, long-term model -> B-043..B-045, decision record): the skeleton must be right now, while
+  everything can still change. Plan: finish v1, distribute, use it, collect requests -> v2 -> v3; versions are handed
+  to other users who adapt it themselves. Users mostly edit PRESETS (input presets will grow a lot); deeper users
+  touch the graph module lightly; the PI collects requests and updates the graph module (new plotting techniques,
+  e.g. dashed line-by-line connections, effects) and fine-tunes the output module. Input -> graph and graph -> output
+  need fixed formats (hierarchy) so updates and debugging stay local. Conversation logs are kept so another
+  person's Claude can add presets / features without problems. PI agreed with Claude's layered-contracts verdict
+  and asked to re-think it for this model.
