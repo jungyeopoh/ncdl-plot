@@ -53,6 +53,44 @@ def save_bundle(spec: FigureSpec, source: Path, table_csv: str, out: Path, png: 
     return out
 
 
+PNG_KEY = "ncdlplot"               # F-016 step 2: PNG text chunk holding the whole .ncdl (base64 zip)
+
+
+def embed_in_png(png_path: Path, ncdl_path: Path) -> None:
+    """Rewrite a PNG so it carries the .ncdl: the image file alone re-opens the editable figure."""
+    import base64
+
+    from PIL import Image, PngImagePlugin
+    png_path = Path(png_path)
+    im = Image.open(png_path)
+    im.load()
+    info = PngImagePlugin.PngInfo()
+    for k, v in (im.text or {}).items():
+        if k != PNG_KEY:
+            info.add_text(k, v)
+    info.add_text(PNG_KEY, base64.b64encode(Path(ncdl_path).read_bytes()).decode("ascii"), zip=True)
+    kw = {"dpi": im.info["dpi"]} if "dpi" in im.info else {}
+    im.save(png_path, "PNG", pnginfo=info, **kw)
+
+
+def ncdl_from_png(png_path: Path, folder: Path | None = None) -> Path | None:
+    """The .ncdl hidden in a PNG written by NCDL Plot, saved next to the opened copies; None if absent."""
+    import base64
+
+    from PIL import Image
+    im = Image.open(png_path)
+    im.load()
+    data = (im.text or {}).get(PNG_KEY)
+    if not data:
+        return None
+    raw = base64.b64decode(data)
+    dest = (folder or OPEN_DIR)
+    dest.mkdir(parents=True, exist_ok=True)
+    out = dest / f"{Path(png_path).stem}_{hashlib.sha256(raw).hexdigest()[:16]}.ncdl"
+    out.write_bytes(raw)
+    return out
+
+
 def open_bundle(path: Path, folder: Path | None = None) -> Path:
     """Extract a .ncdl and return the path of its figure.json (ready for Session.load_figure)."""
     path = Path(path)

@@ -85,3 +85,21 @@ def test_gui_ctrl_s_keeps_one_file(tmp_path):
     w.save_figure()                                                  # Ctrl+S
     assert sorted(p.name for p in tmp_path.iterdir() if p.is_file()) == ["ret.ncdl"]
     w.close()
+
+
+def test_exported_png_reopens(tmp_path):
+    from PIL import Image
+    s = Session()
+    s.load(str(SYN / "output_long.csv"))
+    r = s.render()
+    files = s.export(tmp_path / "out", "fig", ("png",))
+    png = next(f for f in files if f.suffix == ".png")
+    im = Image.open(png)
+    assert round(im.info["dpi"][0]) == 600                       # still a 600 dpi picture
+    t = Session()
+    t.open_ncdl(png)
+    assert t.render().limits == r.limits and len(t.df) == len(s.df)
+    plain = tmp_path / "plain.png"
+    Image.new("RGB", (10, 10)).save(plain)
+    with pytest.raises(ValueError):
+        Session().open_ncdl(plain)

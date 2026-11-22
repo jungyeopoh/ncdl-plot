@@ -54,3 +54,4 @@
 | 2026-11-22 09:13 | 42 | wrap-up: report/state note that exe builds before 2b21360 lacked ncdlplot.gui (CAU self-test found and fixed it) | committed | 120 tests | home runner ends; CAU continues |
 | 2026-11-22 09:15 | 43 | F-016 step 1: .ncdl one-file figures (save, open, drop, Ctrl+S) | committed | 128 tests, bench 28/28 | PI delegated the design choices at 09:13 |
 | 2026-11-22 09:15 | CAU-7 | Windows exe did not start (ncdlplot missing from the bundle) | committed | Actions self-test OK, 213 MB | found by the new self-test; non-editable install + --paths . ; hung runs of the old step cancelled |
+| 2026-11-22 09:17 | 44 | F-016 step 2 (PNG): exported PNG carries the .ncdl; drop PNG to re-open | committed | 129 tests, bench 28/28 | 600 dpi kept |

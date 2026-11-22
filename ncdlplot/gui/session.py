@@ -474,8 +474,14 @@ class Session:
         return save_bundle(spec, self.path, raw.to_csv(index=False), Path(out), png=self.png(300) if res else None)
 
     def open_ncdl(self, path) -> None:
-        from ..io.bundle import open_bundle
-        self.load_figure(open_bundle(Path(path)))
+        from ..io.bundle import ncdl_from_png, open_bundle
+        path = Path(path)
+        if path.suffix.lower() == ".png":            # an image exported by NCDL Plot carries its .ncdl
+            inner = ncdl_from_png(path)
+            if inner is None:
+                raise ValueError(f"{path.name} has no NCDL figure inside (only images exported by NCDL Plot do)")
+            path = inner
+        self.load_figure(open_bundle(path))
 
     def device_numbers(self) -> list[tuple[str, str]]:
         """B-041: on/off ratio and SS for every current-vs-voltage curve (Checks tab)."""
@@ -503,9 +509,22 @@ class Session:
                 out.append((s.label or s.y, describe(n)))
         return out
 
-    def export(self, out_dir, basename: str | None = None, formats=("svg", "pdf", "png")) -> list[Path]:
+    def export(self, out_dir, basename: str | None = None, formats=("svg", "pdf", "png"),
+               carry_data: bool = True) -> list[Path]:
+        """Images (+ spec .json). carry_data: the PNG also holds the whole .ncdl (F-016 step 2), so dropping
+        that PNG back on the window re-opens the editable figure."""
         res = self.result or self.render()
-        return save(res, out_dir, basename=basename or self.path.stem, formats=list(formats))
+        files = save(res, out_dir, basename=basename or self.path.stem, formats=list(formats))
+        pngs = [f for f in files if str(f).lower().endswith(".png")]
+        if carry_data and pngs:
+            import tempfile
+
+            from ..io.bundle import embed_in_png
+            with tempfile.TemporaryDirectory() as td:
+                nc = self.save_ncdl(Path(td) / "figure.ncdl")
+                for f in pngs:
+                    embed_in_png(f, nc)
+        return files
 
     # ------------------------------------------------------------ templates (size + frame + legend style)
     def template_dict(self) -> dict:

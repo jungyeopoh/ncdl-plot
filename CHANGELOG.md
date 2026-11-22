@@ -23,6 +23,7 @@
 - Long-format files with a device-name column (B-042): one series per device (names in the legend).
 - One file per figure (F-016 step 1): File > Save as one file (.ncdl) keeps the spec, the whole table, the
   measured file (<= 20 MB) and a preview in one zip; open or drop it to edit again; Ctrl+S then keeps it one file.
+  Exported PNGs carry the same .ncdl (step 2): drop the PNG on the window to edit the figure again.
 - Error bars (B-035): a "<Y> std" / "Std" / "error" column next to a Y column draws ± bars (black over filled bars).
 - CI: Windows build green (Qt teardown crash after passing tests fixed); artifact NCDLPlot-windows-nightly.
 

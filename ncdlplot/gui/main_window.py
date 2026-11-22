@@ -700,7 +700,7 @@ class MainWindow(QMainWindow):
         urls = e.mimeData().urls()
         if urls:
             p = urls[0].toLocalFile()
-            self.load_figure(p) if p.lower().endswith((".json", ".ncdl")) else self.load_file(p)
+            self.load_figure(p) if p.lower().endswith((".json", ".ncdl", ".png")) else self.load_file(p)
         elif e.mimeData().hasText():          # cells dragged out of Excel
             self.paste_data(e.mimeData().text())
 
@@ -1181,7 +1181,7 @@ class MainWindow(QMainWindow):
         self._building = False
 
     def open_figure_dialog(self):
-        p, _ = QFileDialog.getOpenFileName(self, "Open saved figure", "", "Figure (*.ncdl *.json)")
+        p, _ = QFileDialog.getOpenFileName(self, "Open saved figure", "", "Figure (*.ncdl *.png *.json)")
         if p:
             self.load_figure(p)
 
@@ -1205,7 +1205,7 @@ class MainWindow(QMainWindow):
 
     def load_figure(self, path):
         try:
-            if str(path).lower().endswith(".ncdl"):
+            if str(path).lower().endswith((".ncdl", ".png")):
                 self.session.open_ncdl(path)
             else:
                 self.session.load_figure(path)

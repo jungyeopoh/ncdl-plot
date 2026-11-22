@@ -8,7 +8,7 @@
 - PI files (never committed): `samples/private/FigureSet/*.pptx` (8 figure sets, 573 Origin graph objects) and
   `samples/private/RawData/**.xls` (280 Keithley 4200 exports). If the container was reset, stage them again from
   the connected folder `_General/ncdl_plot_Example` (device_stage_files) and copy into samples/private/.
-- Gates: 127 tests pass (incl. headless GUI, private Keithley check when samples/private exists); bench 28/28 clean;
+- Gates: 128 tests pass (incl. headless GUI, private Keithley check when samples/private exists); bench 28/28 clean;
   Windows build: tests green; exe self-test (CAU) found builds before 2b21360 missed ncdlplot.gui; fixed 09:12,
   use artifacts from 2b21360 or later.
 - Fonts here: Liberation Sans Bold (Arial not installed in the workspace; Windows PCs have Arial).
@@ -25,6 +25,5 @@ CI fix, Korean manual. B-024 dropped (PI adds arrows in PPT). Default style valu
 2. B-030 endurance / pulse-read recipes (CAU).
 3. PI checks: run the Windows build (B-017), PPT paste size (B-027), weekly review nightly -> main.
 4. F-016 (one file per figure): PI delegated the choices (09:13). Step 1 .ncdl done (ncdlplot/io/bundle.py);
-   next step 2: PNG/SVG exports carrying the .ncdl (PNG text chunk "ncdlplot", base64 zip; prototype +10 % size)
-   and dropping such an image re-opens it; step 3: .pptx round trip (find NCDL images in ppt/media, edit, write a
+   step 2 done for PNG (Session.export embeds the .ncdl; dropping the PNG re-opens it); left: SVG, clipboard copy; step 3: .pptx round trip (find NCDL images in ppt/media, edit, write a
    new .pptx with the image replaced); step 4: projects with several figures.
