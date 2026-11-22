@@ -23,3 +23,5 @@ CI fix, Korean manual. B-024 dropped (PI adds arrows in PPT). Default style valu
 1. F-008 part 2 (CAU): per-recipe Origin templates, title gaps (R-AXIS-09), BOS 100x80 family; PI decisions P-6, P-7.
 2. B-030 endurance / pulse-read recipes (CAU).
 3. PI checks: run the Windows build (B-017), PPT paste size (B-027), weekly review nightly -> main.
+4. F-016 (PI idea 09:00, one file per figure): design with the PI first (plan doc section "아이디어 초안"), then
+   step 1 .ncdl save/open.

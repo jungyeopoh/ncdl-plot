@@ -18,3 +18,8 @@ Example:
   getting heavy; |y| (absolute value) on/off per axis; quantity must not be a fixed list (derived quantities
   from arithmetic on columns); presets: a left-side list of named presets (Transfer, Output, ...), pick one,
   drop an Excel file, curve appears; preset folder, save/update presets; presets from raw data + a target figure.
+- 2026-11-22 09:00 (chat, -> F-016, design first): like Origin (Ctrl+J into PPT, double-click to edit), saving should
+  keep the image and the figure's information together: all data (e.g. measured 1-5 V but shown 2-3 V; 5 curves
+  but 3 drawn), in one file, not many small files. Two save options: image only, image + data file. Later: projects
+  that open many figure windows at once (Origin project). For now keep working; when idle, draft how to do it with
+  the PI and make it concrete together.
