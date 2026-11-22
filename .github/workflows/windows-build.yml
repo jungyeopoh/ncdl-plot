@@ -51,6 +51,17 @@ jobs:
           } else { Write-Host "::error::no selftest log (the exe did not reach Python)" }
           if (-not $done -or $p.ExitCode -ne 0 -or -not (Test-Path selftest.png)) {
             Write-Host "::error::self-test failed (exit $($p.ExitCode))"; exit 1 }
+      - name: Size breakdown (one annotation per folder level)
+        shell: pwsh
+        run: |
+          function Sizes($root) {
+            Get-ChildItem $root | ForEach-Object {
+              $b = if ($_.PSIsContainer) { (Get-ChildItem $_.FullName -Recurse -File | Measure-Object Length -Sum).Sum } else { $_.Length }
+              [pscustomobject]@{ N = $_.Name; MB = [math]::Round($b / 1MB, 1) } } |
+              Sort-Object MB -Descending | Select-Object -First 14 | ForEach-Object { "$($_.N) $($_.MB)" }
+          }
+          Write-Host ("::notice::sizes _internal (MB): " + ((Sizes dist/NCDLPlot/_internal) -join "; "))
+          Write-Host ("::notice::sizes PySide6 (MB): " + ((Sizes dist/NCDLPlot/_internal/PySide6) -join "; "))
       - uses: actions/upload-artifact@v4
         with:
           name: NCDLPlot-windows-${{ github.ref_name }}
