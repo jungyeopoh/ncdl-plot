@@ -215,3 +215,20 @@ def test_transfer_numbers():
     s.load(str(SYN / "memristor_iv.txt"))
     s.render()
     assert s.device_numbers() == []                                      # not a gate sweep
+
+
+def test_preset_keeps_cdf_type(tmp_path):
+    from ncdlplot.core import preset as presets
+    from ncdlplot.gui.session import Session, series_key
+    s = Session()
+    s.load(str(SYN / "switching_variation.csv"))
+    s.build()
+    for se in s.spec.series:
+        s.set_series(series_key(se), kind="line+symbol", stat="cdf")
+    p = s.preset_from_current("Vset CDF")
+    path = presets.save(p, tmp_path)
+    t = Session()
+    t.apply_preset(presets.load(path))
+    t.load(str(SYN / "switching_variation.csv"))
+    t.render()
+    assert all(x.stat == "cdf" for x in t.spec.series) and t.spec.y.title == "Cumulative probability (%)"

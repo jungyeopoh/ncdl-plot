@@ -18,7 +18,7 @@ from .spec import Size
 BUILTIN_DIR = Path(__file__).resolve().parents[1] / "presets"
 USER_DIR = Path.home() / ".ncdlplot" / "presets"
 SERIES_STYLE_KEYS = ("kind", "color", "marker", "marker_fill", "marker_size", "marker_edge_width",
-                     "line_style", "line_width", "fit", "fit_text")
+                     "line_style", "line_width", "fit", "fit_text", "stat", "bins", "bar_width")
 
 
 class Preset(BaseModel):

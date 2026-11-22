@@ -50,3 +50,4 @@
 | 2026-11-22 09:00 | CAU-6 | Windows build self-test (PI wants to try the program after 09:30) | committed | local selftest OK | workflow runs the built exe off screen on a Keithley file; artifact download from the workspace is blocked (blob storage), PI downloads from GitHub |
 | 2026-11-22 09:00 | 39 | GUI: heatmap view says how to switch to curves | committed | 119 tests, bench 28/28 | found in screenshot review (roles table looked active in heatmap view) |
 | 2026-11-22 09:03 | 40 | F-016 design draft (PI idea 09:00): one file per figure, image carrying the data, PPT round trip, projects | plan doc + backlog | - | prototype only (not committed): PNG +10 % with spec, full table and original file inside |
+| 2026-11-22 09:06 | 41 | presets keep CDF / histogram type, bins, bar width; pyflakes cleanup | committed | 121 tests | a saved 'Vset CDF' preset re-opened as a plain scatter before |
