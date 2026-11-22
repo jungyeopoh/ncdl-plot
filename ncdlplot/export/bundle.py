@@ -101,8 +101,11 @@ def open_bundle(path: Path, folder: Path | None = None) -> Path:
         if "figure.json" not in names or "manifest.json" not in names:
             raise ValueError(f"{path.name} is not an NCDL figure file")
         manifest = json.loads(z.read("manifest.json"))
-        if not str(manifest.get("format", "")).startswith("ncdl-figure/"):
+        fmt = str(manifest.get("format", ""))
+        if not fmt.startswith("ncdl-figure/"):
             raise ValueError(f"{path.name}: unknown format {manifest.get('format')}")
+        if not fmt.split("/")[-1].isdigit() or int(fmt.split("/")[-1]) > int(FORMAT.split("/")[-1]):
+            raise ValueError(f"{path.name} was saved by a newer NCDL Plot ({fmt}); update the program")
         for n in names:            # no absolute paths or '..' from a file someone sent
             if n.startswith("/") or ".." in Path(n).parts:
                 raise ValueError(f"{path.name}: unsafe entry {n}")

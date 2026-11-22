@@ -22,6 +22,8 @@ error bars from std columns, fits (linear, exp, double exp, saturation, power), 
 heatmaps (confusion matrices), stacked spectra, names written next to their curves. Presets on the left of the
 window (built-in and your own in `~/.ncdlplot/presets`).
 
+- Structure (read first when changing code): `docs/ARCHITECTURE.md`; decisions: `docs/decisions/`.
+- Your own file types: an importer `.py` in `~/.ncdlplot/importers` (example: `examples/importers/`).
 - Korean user manual: `docs/manual_ko.md`.
 - Rules: `docs/STYLE_RULES_v0.1.md` (rule IDs are cited in the code).
 - Brief: `docs/PROJECT_BRIEF.md`. Improvement loop: `loop/PROTOCOL.md`, state in `loop/STATE.md`.

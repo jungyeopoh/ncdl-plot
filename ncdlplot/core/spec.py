@@ -188,8 +188,25 @@ class Heatmap(Strict):
     colorbar_title: str = ""
 
 
+SPEC_SCHEMA = "0.1"      # bump when FigureSpec changes shape, and add the conversion step to migrate_spec()
+
+
+def migrate_spec(d: dict) -> dict:
+    """A saved figure (dict) from any older program -> the current FigureSpec shape. Figures from a newer
+    program are refused with a message rather than misread. Add one `if` per format change here."""
+    v = str(d.get("schema_version", "0.1"))
+    try:
+        newer = tuple(int(x) for x in v.split(".")) > tuple(int(x) for x in SPEC_SCHEMA.split("."))
+    except ValueError:
+        raise ValueError(f"figure file: unreadable schema_version '{v}'") from None
+    if newer:
+        raise ValueError(f"figure made by a newer NCDL Plot (figure format {v}, this program reads up to "
+                         f"{SPEC_SCHEMA}); update the program")
+    return d
+
+
 class FigureSpec(Strict):
-    schema_version: str = "0.1"
+    schema_version: str = SPEC_SCHEMA
     rules_version: str = RULES_VERSION
     program_version: str = __version__
     name: str = "figure"
@@ -211,7 +228,7 @@ class FigureSpec(Strict):
     # ---------------------------------------------------------------- io
     @classmethod
     def load(cls, path: str | Path) -> "FigureSpec":
-        return cls.model_validate_json(Path(path).read_text(encoding="utf-8"))
+        return cls.model_validate(migrate_spec(json.loads(Path(path).read_text(encoding="utf-8"))))
 
     def dump(self, path: str | Path) -> None:
         Path(path).write_text(self.to_json(), encoding="utf-8")

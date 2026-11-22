@@ -100,3 +100,19 @@ def test_saved_preset_remembers_terminals(tmp_path):
     pr = s.preset_from_current("Mine")
     d = json.loads(presets.save(pr, tmp_path).read_text())
     assert d["schema_version"] == 1 and d["x"] == {"quantity": "voltage", "terminal": "gate"}
+
+
+def test_figures_and_ncdl_files_from_a_newer_program_are_refused_with_a_message(tmp_path):
+    import zipfile
+    from ncdlplot.core.spec import FigureSpec
+    from ncdlplot.export import bundle
+    f = tmp_path / "fig.json"
+    f.write_text(json.dumps({"schema_version": "7.0", "name": "x"}))
+    with pytest.raises(ValueError, match="newer NCDL Plot"):
+        FigureSpec.load(f)
+    n = tmp_path / "fig.ncdl"
+    with zipfile.ZipFile(n, "w") as z:
+        z.writestr("manifest.json", json.dumps({"format": "ncdl-figure/3"}))
+        z.writestr("figure.json", "{}")
+    with pytest.raises(ValueError, match="newer NCDL Plot"):
+        bundle.open_bundle(n, tmp_path / "open")
