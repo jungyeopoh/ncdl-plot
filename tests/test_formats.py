@@ -135,3 +135,10 @@ def test_a_format_file_reads_a_new_csv_without_code(tmp_path):
     other = tmp_path / "plain.csv"                  # first line differs: the format file does not claim it
     other.write_text("Vgs[V],Ids[A]\n0,1e-9\n1,1e-8\n2,1e-7\n")
     assert importers.importer_for(other, folder).origin == "built-in"
+
+
+def test_doubled_carriage_returns_keep_the_header(tmp_path):
+    from ncdlplot.io.loaders import read_table
+    p = tmp_path / "crcrlf.csv"
+    p.write_bytes(b"Vg (V),Id (A)\r\r\n0,1e-9\r\r\n1,1e-8\r\r\n2,1e-7\r\r\n3,1e-6\r\r\n")
+    assert list(read_table(p).columns) == ["Vg (V)", "Id (A)"]

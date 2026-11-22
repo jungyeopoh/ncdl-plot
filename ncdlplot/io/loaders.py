@@ -57,7 +57,9 @@ def _read_text(path: Path) -> str:
 
 def read_text_table(path: str | Path) -> pd.DataFrame:
     path = Path(path)
-    lines = [ln.rstrip("\r\n") for ln in _read_text(path).splitlines()]
+    # "\r\r\n": a Windows file written through a text-mode writer a second time; splitlines() would put an
+    # empty line after every row and the table would lose its header (found by the Windows CI run)
+    lines = [ln.rstrip("\r\n") for ln in _read_text(path).replace("\r\r\n", "\n").splitlines()]
     # Keysight/Agilent EasyEXPERT export: rows tagged "DataName, ..." / "DataValue, ..." (expected layout)
     if any(_TAGGED.match(ln) and ln.lstrip().startswith("DataValue") for ln in lines[:500]):
         lines = [_TAGGED.sub("", ln) if _TAGGED.match(ln) else ln for ln in lines]
