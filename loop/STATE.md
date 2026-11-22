@@ -20,6 +20,8 @@ spectra (B-013), names at the curves (B-010), paste from Excel (B-011), batch ex
 side-by-side XY pairs fix (B-038), clock times (B-039), transfer on/off + SS (B-041), device-name series (B-042), unit and confidence fixes (B-021, B-033, B-034), 1080p (B-028),
 CI fix, Korean manual. B-024 dropped (PI adds arrows in PPT). Default style values unchanged.
 
+- Loop PAUSED 09:34 (PI trying the Windows build: Actions run 44966423106, commit 373d398).
+
 ## Next 3
 1. F-008 part 2 (CAU): per-recipe Origin templates, title gaps (R-AXIS-09), BOS 100x80 family; PI decisions P-6, P-7.
 2. B-030 endurance / pulse-read recipes (CAU).

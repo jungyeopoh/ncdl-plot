@@ -55,3 +55,4 @@
 | 2026-11-22 09:15 | 43 | F-016 step 1: .ncdl one-file figures (save, open, drop, Ctrl+S) | committed | 128 tests, bench 28/28 | PI delegated the design choices at 09:13 |
 | 2026-11-22 09:15 | CAU-7 | Windows exe did not start (ncdlplot missing from the bundle) | committed | Actions self-test OK, 213 MB | found by the new self-test; non-editable install + --paths . ; hung runs of the old step cancelled |
 | 2026-11-22 09:17 | 44 | F-016 step 2 (PNG): exported PNG carries the .ncdl; drop PNG to re-open | committed | 129 tests, bench 28/28 | 600 dpi kept |
+| 2026-11-22 09:34 | - | loop paused; Windows build handed to the PI | - | Actions run 44966423106 (373d398) self-test ok, 213 MB | PI asked 08:57: build after 09:30 and stop |
