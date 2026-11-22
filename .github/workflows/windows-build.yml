@@ -34,6 +34,19 @@ jobs:
         run: |
           Copy-Item -Recurse samples/synthetic dist/NCDLPlot/examples_synthetic
           Copy-Item docs/manual_ko.md dist/NCDLPlot/
+      - name: Self-test the built exe (opens the window off screen, loads a Keithley file, writes a PNG)
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $size = (Get-ChildItem dist/NCDLPlot -Recurse | Measure-Object Length -Sum).Sum / 1MB
+          Write-Host ("dist/NCDLPlot: {0:N0} MB" -f $size)
+          if ($size -lt 60) { Write-Error "build too small ($size MB): libraries missing?"; exit 1 }
+          $p = Start-Process -FilePath dist/NCDLPlot/NCDLPlot.exe -Wait -PassThru `
+               -ArgumentList '--selftest', 'dist/NCDLPlot/examples_synthetic/keithley_transfer_like.xls', 'selftest.png'
+          Write-Host "exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0 -or -not (Test-Path selftest.png) -or (Get-Item selftest.png).Length -lt 10000) {
+            Write-Error "self-test failed"; exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: NCDLPlot-windows-${{ github.ref_name }}
