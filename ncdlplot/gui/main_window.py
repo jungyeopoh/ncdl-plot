@@ -522,6 +522,10 @@ class MainWindow(QMainWindow):
         b.triggered.connect(self.batch_dialog)
         f.addAction(b)
         self.addAction(b)
+        u = QAction("Open my folder (presets, importers, formats)", self)
+        u.setToolTip("~/.ncdlplot: your presets, importer .py files and format .json files; kept on updates")
+        u.triggered.connect(self.open_user_folder)
+        f.addAction(u)
         f.addSeparator()
         q = QAction("Quit", self)
         q.setShortcut(QKeySequence.Quit)
@@ -1168,6 +1172,24 @@ class MainWindow(QMainWindow):
         self.messages.addItem("exported: " + ", ".join(f.name for f in images) + f"  ({path.parent})")
         self.statusBar().showMessage("exported " + ", ".join(f.name for f in images), 6000)
         return files
+
+    def open_user_folder(self):
+        """~/.ncdlplot with its three sub-folders and a note on what goes where (examples ship with the program)."""
+        from ..io import importers
+        root = presets.USER_DIR.parent
+        for d in (presets.USER_DIR, importers.USER_DIR, importers.FORMATS_DIR):
+            d.mkdir(parents=True, exist_ok=True)
+        note = root / "README.txt"
+        if not note.exists():
+            note.write_text(
+                "NCDL Plot - your folder (program updates never touch it)\n\n"
+                "presets/    figure presets (.json, schema v1). Save them from the window or edit a copy.\n"
+                "importers/  your own file readers (.py). Example: examples_importers next to NCDLPlot.exe.\n"
+                "formats/    no-code readers (.json): which files, what each column means.\n"
+                "            Example: examples_formats next to NCDLPlot.exe.\n"
+                "Problems with a file are shown in the window (preset list, Checks tab) instead of stopping it.\n",
+                encoding="utf-8")
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(root)))
 
     def batch_dialog(self):
         """B-018: pick files and a folder; each file is drawn with the current settings."""

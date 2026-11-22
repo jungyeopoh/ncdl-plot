@@ -1,4 +1,5 @@
 """Format 1 (formats/dataset.py): every importer's answer follows it, and the graph module needs nothing else."""
+import json
 from pathlib import Path
 
 import numpy as np
@@ -112,3 +113,25 @@ def test_an_importer_may_return_a_data_set(tmp_path):
     f.write_text("x")
     ds = importers.read_dataset(f, user_dir=folder)
     assert ds.validate() == [] and ds.column("G").quantity == "conductance" and ds.info.get("importer")
+
+
+def test_a_format_file_reads_a_new_csv_without_code(tmp_path):
+    from ncdlplot.io import importers
+    (tmp_path / "formats").mkdir()
+    (tmp_path / "formats" / "probe.json").write_text((ROOT / "examples" / "formats" / "probe_station.json").read_text())
+    (tmp_path / "formats" / "bad.json").write_text(json.dumps({"schema_version": 1, "name": "Bad", "match": {},
+                                                               "columns": {"V": {"quantity": "volts"}}}))
+    folder = tmp_path / "importers"                 # format files live next to it: tmp_path/formats
+    data = _probe_csv(tmp_path)
+    imp = importers.importer_for(data, folder)
+    assert imp.name.startswith("NCDL probe station CSV (example format")
+    assert any("bad.json" in m and "volts" in m for m in importers.problems(folder))
+    ds = importers.read_dataset(data, user_dir=folder)
+    assert ds.validate() == []
+    assert [(c.symbol, c.terminal) for c in ds.columns] == [("V_{GS}", "gate"), ("I_{D}", "drain"), ("I_{G}", "gate")]
+    assert ds.info["info"]["instrument"] == "probe station (example)"
+    spec = auto.auto_spec(ds)
+    assert spec.x.title.startswith("V_{GS}") and any(s.line_style == "dash" for s in spec.series)
+    other = tmp_path / "plain.csv"                  # first line differs: the format file does not claim it
+    other.write_text("Vgs[V],Ids[A]\n0,1e-9\n1,1e-8\n2,1e-7\n")
+    assert importers.importer_for(other, folder).origin == "built-in"

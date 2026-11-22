@@ -40,6 +40,7 @@ jobs:
           Copy-Item -Recurse samples/synthetic dist/NCDLPlot/examples_synthetic
           Copy-Item docs/manual_ko.md dist/NCDLPlot/
           Copy-Item -Recurse examples/importers dist/NCDLPlot/examples_importers
+          Copy-Item -Recurse examples/formats dist/NCDLPlot/examples_formats
       - name: "Self-test the built exe (window not shown; Keithley file, PNG, clipboard, Export SVG/PDF/PNG, .ncdl)"
         shell: pwsh
         timeout-minutes: 6

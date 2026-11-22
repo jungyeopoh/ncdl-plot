@@ -27,7 +27,7 @@ Who changes what (PI's long-term model, 2026-11-23):
 
 | who | changes | form | survives a program update |
 |---|---|---|---|
-| users | figure presets, their own importers | JSON in `~/.ncdlplot/presets`, `.py` in `~/.ncdlplot/importers` | yes (user folder) |
+| users | figure presets, their own importers | JSON in `~/.ncdlplot/presets`; `.py` in `~/.ncdlplot/importers` or no-code `.json` in `~/.ncdlplot/formats` | yes (user folder) |
 | deeper users | small graph-module changes | code | via the PI's next version |
 | maintainer (PI) | graph and output modules, the formats | code | - |
 
@@ -64,7 +64,7 @@ those words. Add words at the end of `formats/vocabulary.py`; never rename or re
 
 | change | place | check |
 |---|---|---|
-| a new file type / instrument | a user importer (`examples/importers/probe_station_csv.py`), or a built-in in `io/` registered in `io/importers.py` | `tests/test_formats.py`: output validates |
+| a new file type / instrument | a format file (`examples/formats/probe_station.json`, no code) or a user importer (`examples/importers/probe_station_csv.py`), or a built-in in `io/` registered in `io/importers.py` | `tests/test_formats.py`: output validates |
 | better column recognition | `io/columns.py` (words, units, terminals) | `tests/test_detect.py` |
 | a new figure recipe | a preset JSON (schema v1, `core/preset.py` docstring) | load it in the window; `presets.problems()` empty |
 | automatic plotting choices | `core/auto.py` (format 1 -> FigureSpec) | `tests/test_detect.py`, gallery |
@@ -79,6 +79,7 @@ those words. Add words at the end of `formats/vocabulary.py`; never rename or re
 | stored thing | version field | reader |
 |---|---|---|
 | preset JSON | `schema_version` (1) | `core/preset.py migrate()` converts older, refuses newer |
+| format file JSON | `schema_version` (1) | `io/importers.py _load_format_file()` refuses newer |
 | figure spec JSON | `schema_version` ("0.1") | `core/spec.py migrate_spec()` |
 | .ncdl figure file | manifest `format` ("ncdl-figure/1") | `export/bundle.py open_bundle()` refuses newer |
 | data set | `DataSet.format_version` ("1") | in memory only |

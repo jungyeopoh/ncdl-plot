@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "name": "NCDL probe station CSV (example format file)",
+  "match": {
+    "extension": ".csv",
+    "first_line": "# NCDL probe station",
+    "header_has": ["Vgs[V]", "Ids[A]"]
+  },
+  "columns": {
+    "Vgs[V]": {"quantity": "voltage", "unit": "V", "symbol": "V_{GS}", "terminal": "gate", "x": true},
+    "Ids[A]": {"quantity": "current", "unit": "A", "symbol": "I_{D}", "terminal": "drain", "y": true},
+    "Igs[A]": {"quantity": "current", "unit": "A", "symbol": "I_{G}", "terminal": "gate", "y": true, "secondary": true},
+    "re:^Vds": {"quantity": "voltage", "unit": "V", "symbol": "V_{DS}", "terminal": "drain"}
+  },
+  "info": {"instrument": "probe station (example)"}
+}
