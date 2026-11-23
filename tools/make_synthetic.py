@@ -166,6 +166,12 @@ def main():
     rng_ly = np.random.default_rng(19)
     write("layer_current.csv", pd.DataFrame({f"{n} Layer (nA)": np.round(rng_ly.normal(10, sd, 80), 3)
                                              for n, sd in (("1st", 2.6), ("2nd", 1.2), ("3rd", 1.3), ("4th", 1.4))}))
+    # 20. PUF response bits, 48 challenges x 8 cells (O-004 black / white map)
+    rng_bit = np.random.default_rng(20)
+    with open(OUT / "puf_bits.csv", "w", encoding="utf-8") as f:     # a bare matrix, no header (as exported)
+        f.write(TAG + "\n")
+        for row in rng_bit.integers(0, 2, (48, 8)):
+            f.write(",".join(str(v) for v in row) + "\n")
     print("wrote", sorted(q.name for q in OUT.iterdir()))
 
 

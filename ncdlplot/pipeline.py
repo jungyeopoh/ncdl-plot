@@ -47,6 +47,11 @@ def auto_spec(path, sheet=None, x: str | None = None, y: list[str] | None = None
                           quantities=quantities, size=size, y2=y2, y2log=y2log, formulas=formulas)
 
 
+def matrix_spec(path, sheet=None, size: Size | None = None) -> FigureSpec:
+    """A whole table as a colour map (cells = values)."""
+    return auto.matrix_spec(read_dataset(path, sheet), size)
+
+
 def describe(path, sheet=None) -> str:
     """One line per column: what it is and the role the automatic recipe gives it (command line `describe`)."""
     df = read_table(path, sheet)

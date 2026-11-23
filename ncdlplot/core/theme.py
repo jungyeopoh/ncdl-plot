@@ -64,6 +64,8 @@ LAB_GRADIENT = ["#1B5E20", "#5B7F1F", "#A3A322", "#E0B020", "#F59A23",
 LAB_GRADIENT_EXTRAP = ["#F25050", "#F57878", "#F8A0A0"]
 # R-COLOR-03: intensity order within one hue
 REDS3 = ["#F08080", "#E01818", "#8C0000"]
+GREY = "#A0A0A0"                # O-004: the many curves behind a highlighted one
+HIGHLIGHT = "#E00000"
 # R-COLOR-04: single model line + measured points
 SINGLE_LINE = "#404040"
 SINGLE_POINTS = "#FF2020"

@@ -21,6 +21,14 @@ def leakage_look(s: Series, color: str) -> Series:
     return s.model_copy(update={"kind": "line", "color": color, "marker": "none", "line_style": "dash"})
 
 
+def rainbow(i: int, n: int) -> str:
+    """Colour i of n from violet to red (matplotlib 'rainbow', ends trimmed so both stay readable)."""
+    import matplotlib
+    import matplotlib.colors as mc
+    t = 0.0 if n <= 1 else i / (n - 1)
+    return mc.to_hex(matplotlib.colormaps["rainbow"](0.02 + 0.96 * t))
+
+
 # ---------------------------------------------------------------- columns
 def pick_columns(pick: ColumnPick, columns: list[ColumnInfo], quantity_of: Callable[[str], str],
                  exclude: set, usable: Callable[[ColumnInfo], bool]) -> list[ColumnInfo]:
@@ -127,6 +135,10 @@ def style_series(series: list[Series], p: Preset | None, columns: list[ColumnInf
             upd["color"] = theme.REDS3[i % 3]
         elif p.palette == "single":
             upd["color"] = p.single_color
+        elif p.palette == "rainbow":          # O-004: Origin's rainbow, violet (first) to red (last)
+            upd["color"] = rainbow(i, n)
+        elif p.palette == "grey_highlight":   # O-004: many cycles in grey, the last one in red
+            upd["color"] = theme.HIGHLIGHT if i == n - 1 else theme.GREY
         if p.series_styles:
             upd.update({k: v for k, v in p.series_styles[i % len(p.series_styles)].items()
                         if k in SERIES_STYLE_KEYS})

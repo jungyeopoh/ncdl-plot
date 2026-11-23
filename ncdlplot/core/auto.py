@@ -126,7 +126,7 @@ def auto_spec(ds: DataSet, x: str | None = None, y: list[str] | None = None,
     recorded in the spec so the figure re-computes them from the raw file."""
     path, sheet, df = Path(ds.source or "data"), ds.sheet, ds.table
     if x is None and y is None and not formulas and ds.kind == "matrix":
-        return _heatmap_spec(ds, size)
+        return matrix_spec(ds, size)
     cols = ds.copy_columns()
     for c in cols:  # user corrections from the column panel
         if quantities and c.name in quantities:
@@ -347,6 +347,25 @@ def _heatmap_spec(ds: DataSet, size: Size | None) -> FigureSpec:
     return FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=sheet, sha256=ds.sha256)},
                       series=[], x=Axis(title=xtitle), y=Axis(title=ytitle), heatmap=hm, legends=[],
                       size=size or Size())
+
+
+def matrix_spec(ds: DataSet, size: Size | None = None) -> FigureSpec:
+    """O-004: any table as a colour map (PUF bit maps, arrays): every numeric column is a matrix column;
+    a first text column names the rows, otherwise rows are numbered from 1."""
+    path, df = Path(ds.source or "data"), ds.table
+    first = df.columns[0]
+    rest = list(df.columns[1:])
+    if len(df) == len(rest) and [_norm_label(v) for v in df[first]] == [_norm_label(c) for c in rest]:
+        return _heatmap_spec(ds, size)            # confusion matrix: names on both axes
+    rows = str(first) if not pd.api.types.is_numeric_dtype(df[first]) else None
+    cols = [str(c) for c in df.columns if str(c) != rows and pd.api.types.is_numeric_dtype(df[c])]
+    vals = df[cols].to_numpy(dtype=float)
+    bits = bool(np.isin(vals[np.isfinite(vals)], (0.0, 1.0)).all())
+    small = len(cols) <= 16 and len(df) <= 16      # numbers only fit in large cells
+    hm = Heatmap(data="d", columns=cols, row_labels=rows, values=small and not bits,
+                 cmap="Greys" if bits else "Blues", colorbar=not bits)   # 0/1 maps: black / white, no bar
+    return FigureSpec(name=path.stem, data={"d": DataSource(path=str(path), sheet=ds.sheet, sha256=ds.sha256)},
+                      series=[], x=Axis(title=""), y=Axis(title=""), heatmap=hm, legends=[], size=size or Size())
 
 
 def _category_spec(ds: DataSet, xc: ColumnInfo, ycs: list[ColumnInfo],

@@ -24,7 +24,7 @@ from ..formats.vocabulary import QUANTITIES
 from ..io.columns import analyze, is_matrix
 from ..io.formulas import apply_formulas
 from ..io.importers import read_table
-from ..pipeline import auto_spec, render
+from ..pipeline import auto_spec, matrix_spec, render
 
 ROLES = ["x", "y", "y2", "group", "yerr", "none"]
 ROLE_LABELS = {"x": "X", "y": "Y", "y2": "Y (right)", "group": "Series by", "yerr": "Y error (±)", "none": "—"}
@@ -68,6 +68,8 @@ class Session:
         self.heatmap = False
         self.stack: bool | None = None       # B-013: None = automatic (spectra stacked), True / False forced
         self.heatmap_norm = "none"           # B-019: none | row | all
+        self.heatmap_opts: dict = {}         # O-004: cmap, values, colorbar, colorbar_title; force = any table
+        self.palette: str | None = None      # O-004: window colour set (auto, origin, rainbow, grey_highlight ...)
         self.legend: dict = {}               # visible + LEGEND_KEYS
         self.kind: str | None = None          # None = automatic (applies to all series)
         self.size = Size()
@@ -91,6 +93,8 @@ class Session:
         self.heatmap = is_matrix(self.df)      # B-019: confusion-matrix tables open as a heatmap
         self.stack = None
         self.heatmap_norm = "none"
+        self.heatmap_opts = {}
+        self.palette = None
         self.quantities = {}
         self.axis = {"x": {}, "y": {}, "y2": {}}
         self.series_style = {}
@@ -182,7 +186,7 @@ class Session:
 
     # ------------------------------------------------------------ undo / redo (B-025)
     STATE = ("roles", "quantities", "axis", "series_style", "legend", "kind", "size", "frame", "preset", "fixed",
-             "heatmap", "stack", "heatmap_norm", "annotations")
+             "heatmap", "stack", "heatmap_norm", "annotations", "heatmap_opts", "palette")
 
     def snapshot(self) -> dict:
         return {k: copy.deepcopy(getattr(self, k)) for k in self.STATE} | {"formulas": dict(self.formulas)}
@@ -234,7 +238,10 @@ class Session:
                       size=self.size)
 
     def _preset_series(self, series: list[Series]) -> list[Series]:
-        return recipe.style_series(series, self.preset, self.columns)
+        out = recipe.style_series(series, self.preset, self.columns)
+        if self.palette and self.palette != "auto":   # the window's colour set wins over the preset's
+            out = recipe.style_series(out, Preset(name="window colours", palette=self.palette), self.columns)
+        return out
 
     def set_formulas(self, formulas: dict[str, str]) -> None:
         """F-013: replace the formula columns; new ones start unused, removed ones lose their role."""
@@ -254,6 +261,7 @@ class Session:
     # ------------------------------------------------------------ corrections (column panel)
     def set_role(self, col: str, role: str) -> None:
         self.heatmap = False        # choosing columns by hand leaves the heatmap view
+        self.heatmap_opts.pop("force", None)
         if role == "x":
             was = self.roles.get(col)
             others_y = [k for k, v in self.roles.items() if v == "y" and k != col]
@@ -346,9 +354,14 @@ class Session:
             self.spec = self._build_fixed()
             return self.spec
         if getattr(self, "heatmap", False):
-            spec = auto_spec(self.path, self.sheet, size=self.size)
+            spec = matrix_spec(self.path, self.sheet, size=self.size) if self.heatmap_opts.get("force") else \
+                auto_spec(self.path, self.sheet, size=self.size)
             if spec.heatmap is not None and self.heatmap_norm != "none":
                 spec.heatmap = spec.heatmap.model_copy(update={"normalize": self.heatmap_norm})
+            if spec.heatmap is not None:
+                upd = {k: v for k, v in self.heatmap_opts.items() if k in ("cmap", "values", "colorbar",
+                                                                           "colorbar_title")}
+                spec.heatmap = spec.heatmap.model_copy(update=upd)
             for which in ("x", "y"):
                 upd = {k: v for k, v in self.axis[which].items() if k == "title"}
                 if upd:

@@ -44,6 +44,11 @@ FITS = [("—", ""), ("Linear", "linear"), ("Exp", "exp"), ("2-Exp", "double_exp
 LINES = [("Solid", "solid"), ("Dash", "dash"), ("Dot", "dot"), ("Dash-dot", "dashdot"), ("None", "none")]
 LEGEND_LOCS = ["auto", "upper left", "upper center", "upper right", "center left", "center", "center right",
                "lower left", "lower center", "lower right", "curves", "custom (mm)"]
+PALETTES = [("colours: auto", "auto"), ("colours: Origin", "origin"), ("colours: rainbow", "rainbow"),
+            ("colours: grey + last red", "grey_highlight"), ("colours: green-to-red", "gradient"),
+            ("colours: reds", "reds")]
+CMAPS = [("map: blues", "Blues"), ("map: black / white", "Greys"), ("map: blue-white-red", "bwr"),
+         ("map: reds", "Reds"), ("map: viridis", "viridis"), ("map: rainbow", "jet")]
 LEGEND_FILLS = [("fill: auto", None), ("fill: white", "#ffffff"), ("fill: none", "none"),
                 ("fill: light grey", "#f0f0f0"), ("fill: colour...", "pick")]
 
@@ -783,6 +788,20 @@ class MainWindow(QMainWindow):
         self.norm_box.setToolTip("heatmap numbers: as in the file, % of each row (true class), or % of the total")
         self.norm_box.currentIndexChanged.connect(self.on_norm)
         self.norm_box.setVisible(False)
+        self.palette_box = _combo(PALETTES)
+        self.palette_box.setToolTip("one colour set for all curves (your own colour per curve: Colour column)")
+        self.palette_box.currentIndexChanged.connect(self.on_palette)
+        self.matrix_box = QCheckBox("heatmap (whole table)")
+        self.matrix_box.setToolTip("show the table as a colour map: every number is a cell (PUF bit maps, arrays)")
+        self.matrix_box.toggled.connect(self.on_matrix)
+        self.cmap_box = _combo(CMAPS)
+        self.cmap_box.currentIndexChanged.connect(self.on_heatmap_opts)
+        self.cell_values = QCheckBox("numbers")
+        self.cell_values.toggled.connect(self.on_heatmap_opts)
+        self.cbar_box = QCheckBox("colour bar")
+        self.cbar_box.toggled.connect(self.on_heatmap_opts)
+        for w in (self.cmap_box, self.cell_values, self.cbar_box):
+            w.setVisible(False)
         self.stack_box = QCheckBox("stack curves")
         self.stack_box.setToolTip("offset each curve above the previous one (spectra); y numbers hidden")
         self.stack_box.toggled.connect(self.on_stack)
@@ -795,6 +814,11 @@ class MainWindow(QMainWindow):
             leg2.addWidget(w)
         leg2.addStretch()
         pb.addLayout(leg2)
+        leg3 = QHBoxLayout()
+        for w in (self.palette_box, self.matrix_box, self.cmap_box, self.cell_values, self.cbar_box):
+            leg3.addWidget(w)
+        leg3.addStretch()
+        pb.addLayout(leg3)
         pb.addStretch()
         self.leg_show.currentIndexChanged.connect(self.on_legend)
         self.leg_loc.currentIndexChanged.connect(self.on_legend)
@@ -1208,6 +1232,38 @@ class MainWindow(QMainWindow):
         self.session.heatmap_norm = self.norm_box.currentData()
         self.timer.start()
 
+    def on_palette(self, *_):
+        """O-004: one colour set for every curve; colours picked per curve before are dropped."""
+        if self._building:
+            return
+        self.push_undo()
+        pal = self.palette_box.currentData()
+        self.session.palette = None if pal == "auto" else pal
+        for st in self.session.series_style.values():
+            st.pop("color", None)
+        self.refresh(structure=True)
+
+    def on_matrix(self, on):
+        if self._building:
+            return
+        self.push_undo()
+        self.session.heatmap = bool(on)
+        if on:
+            self.session.heatmap_opts["force"] = True
+        else:
+            self.session.heatmap_opts.pop("force", None)
+            self.session.fixed = None
+        self.update_file_label()
+        self.refresh(structure=True)
+
+    def on_heatmap_opts(self, *_):
+        if self._building:
+            return
+        self.push_undo()
+        self.session.heatmap_opts.update(cmap=self.cmap_box.currentData(), values=self.cell_values.isChecked(),
+                                         colorbar=self.cbar_box.isChecked())
+        self.timer.start()
+
     def on_stack(self, on):
         if self._building:
             return
@@ -1392,10 +1448,22 @@ class MainWindow(QMainWindow):
         self.stack_box.setChecked(any(s.y_offset for s in spec.series))
         hm = spec.heatmap is not None
         self.norm_box.setVisible(hm)
-        for w in (self.leg_show, self.leg_loc, self.leg_x, self.leg_y, self.leg_frame, self.leg_fill, self.stack_box):
+        for w in (self.leg_show, self.leg_loc, self.leg_x, self.leg_y, self.leg_frame, self.leg_fill, self.stack_box,
+                  self.palette_box):
             w.setVisible(not hm)
+        for w in (self.cmap_box, self.cell_values, self.cbar_box):
+            w.setVisible(hm)
+        self.matrix_box.setChecked(hm)
+        self.palette_box.setCurrentIndex(max(0, self.palette_box.findData(self.session.palette or "auto")))
         if hm:
             self.norm_box.setCurrentIndex(self.norm_box.findData(spec.heatmap.normalize))
+            i = self.cmap_box.findData(spec.heatmap.cmap)
+            if i < 0:
+                self.cmap_box.addItem(f"map: {spec.heatmap.cmap}", spec.heatmap.cmap)
+                i = self.cmap_box.count() - 1
+            self.cmap_box.setCurrentIndex(i)
+            self.cell_values.setChecked(spec.heatmap.values)
+            self.cbar_box.setChecked(spec.heatmap.colorbar)
         else:
             self._sync_legend_controls(spec, res)
         self._building = False

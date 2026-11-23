@@ -717,12 +717,27 @@ def _label(v) -> str:
 def heatmap_matrix(h, df: pd.DataFrame) -> tuple[np.ndarray, list[str], list[str]]:
     cols = h.columns or [c for c in df.columns if c != h.row_labels and pd.api.types.is_numeric_dtype(df[c])]
     m = df[cols].to_numpy(dtype=float)
-    rows = [_label(v) for v in df[h.row_labels]] if h.row_labels else [str(i) for i in range(m.shape[0])]
+    rows = [_label(v) for v in df[h.row_labels]] if h.row_labels else [str(i + 1) for i in range(m.shape[0])]
     if h.normalize == "row":
         m = m / np.where(m.sum(axis=1, keepdims=True) == 0, 1, m.sum(axis=1, keepdims=True)) * 100
     elif h.normalize == "all":
         m = m / (m.sum() or 1) * 100
-    return m, rows, [str(c) for c in cols]
+    names = [str(c) for c in cols]
+    if all(re.fullmatch(r"col\d+", n) for n in names):     # a bare matrix (no header): columns 1, 2, 3 ...
+        names = [n[3:] for n in names]
+    return m, rows, names
+
+
+def _thin_number_labels(labels: list[str], most: int = 12) -> list[int]:
+    """Every row named when there are few; a long run of row numbers (1..48) labelled every 5 / 10 / 20."""
+    if len(labels) <= most:
+        return list(range(len(labels)))
+    try:
+        nums = [float(t) for t in labels]
+    except ValueError:
+        return list(range(len(labels)))
+    step = next(s for s in (2, 5, 10, 20, 50, 100, 200, 500, 1000, 10 ** 9) if len(labels) / s <= most)
+    return [i for i, v in enumerate(nums) if v == round(v) and round(v) % step == 0] or [0]
 
 
 def _render_heatmap(spec: FigureSpec, tables, fig, ax, res: RenderResult, base: float, k: float) -> RenderResult:
@@ -736,8 +751,9 @@ def _render_heatmap(spec: FigureSpec, tables, fig, ax, res: RenderResult, base: 
     ax.set_xlim(-0.5, m.shape[1] - 0.5)
     ax.set_ylim(m.shape[0] - 0.5, -0.5)          # first row on top, as in the table
     for axis, labels in ((ax.xaxis, cols), (ax.yaxis, rows)):
-        axis.set_major_locator(FixedLocator(range(len(labels))))
-        axis.set_major_formatter(FixedFormatter([to_mathtext(t) for t in labels]))
+        idx = _thin_number_labels(labels)
+        axis.set_major_locator(FixedLocator(idx))
+        axis.set_major_formatter(FixedFormatter([to_mathtext(labels[i]) for i in idx]))
         axis.set_minor_locator(FixedLocator([]))
     ax.set_xlabel(to_mathtext(spec.x.title))
     ax.set_ylabel(to_mathtext(spec.y.title))

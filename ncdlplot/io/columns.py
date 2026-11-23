@@ -139,10 +139,28 @@ def terminal_of(c: ColumnInfo) -> str | None:
 
 
 def is_matrix(df: pd.DataFrame) -> bool:
-    """B-019: first column = row names, the other column names are the same names (confusion matrix)."""
+    """B-019: first column = row names, the other column names are the same names (confusion matrix);
+    O-004: or a bare matrix without a header (bit maps, arrays) in which no column is an X."""
+    if is_bare_matrix(df):
+        return True
     if df.shape[1] < 4 or df.shape[0] != df.shape[1] - 1:
         return False
     rest = df.columns[1:]
     if not all(pd.api.types.is_numeric_dtype(df[c]) for c in rest):
         return False
     return [_norm_label(v) for v in df.iloc[:, 0]] == [_norm_label(c) for c in rest]
+
+
+def is_bare_matrix(df: pd.DataFrame) -> bool:
+    """No header (columns col1, col2 ...), at least 4 numeric columns and 3 rows, and no column that sweeps
+    or rises steadily (that would be an X: a headerless curve table stays a curve table)."""
+    names = [str(c) for c in df.columns]
+    if len(names) < 4 or len(df) < 3 or not all(re.fullmatch(r"col\d+", n) for n in names):
+        return False
+    if not all(pd.api.types.is_numeric_dtype(df[c]) for c in df.columns):
+        return False
+    for c in df.columns:
+        f = features(df[c].to_numpy(dtype=float))
+        if f.get("monotonic") or f.get("sweep"):
+            return False
+    return True

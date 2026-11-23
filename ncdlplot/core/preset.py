@@ -8,6 +8,7 @@ A preset is a JSON file that says, for ANY data set in format 1 (formats/dataset
     words from formats/vocabulary.py. A terminal is a preference: if no column has it, any column of that
     quantity is used.
   - how the curves look: "kind" (line / scatter / line+symbol), "palette" (auto / origin / gradient / reds /
+    rainbow (violet -> red, e.g. pulse amplitudes) / grey_highlight (all grey, the last curve red) /
     single + "single_color"), "series_styles" (a style per curve, in order), and "styles": rules by meaning,
         {"when": {"terminal": "gate", "quantity": "current"}, "set": {"line_style": "dash", "color": "group"}}
     "when" keys: quantity, terminal, secondary, axis (left/right), column (regular expression on the name);
@@ -84,7 +85,7 @@ class Preset(BaseModel):
     y: Optional[ColumnPick] = None
     y2: Optional[ColumnPick] = None
     kind: Optional[Literal["line", "scatter", "line+symbol"]] = None
-    palette: Literal["auto", "origin", "gradient", "reds", "single"] = "auto"
+    palette: Literal["auto", "origin", "gradient", "reds", "single", "rainbow", "grey_highlight"] = "auto"
     single_color: str = "#000000"
     series_styles: list[dict] = []                 # explicit style per series, used in order (cycled)
     styles: list[StyleRule] = []                   # style rules by meaning, applied last
