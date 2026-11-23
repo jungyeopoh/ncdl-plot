@@ -414,11 +414,24 @@ def draw(spec: FigureSpec, tables: dict[str, pd.DataFrame]) -> RenderResult:
             else:
                 edges = np.histogram_bin_edges(v, bins=s.bins or "auto") if v.size else np.array([0.0, 1.0])
             counts, edges = np.histogram(v, bins=edges)
+            counts = counts.astype(float) * {"count": 1.0, "percent": 100.0 / max(v.size, 1),
+                                             "fraction": 1.0 / max(v.size, 1)}[s.hist_norm]
             for r in target.bar(edges[:-1], counts, width=np.diff(edges), align="edge",
                                 zorder=s.z if s.z is not None else 2.5, **_bar_kw(s, k)):
                 r.set_gid("ncdl-bar")
             xs.append(edges)
-            (ys2 if target is ax2 else ys).append(np.append(counts.astype(float), 0.0))
+            (ys2 if target is ax2 else ys).append(np.append(counts, 0.0))
+            if s.fit == "gauss" and v.size:       # O-001: normal distribution curve over the bars
+                try:
+                    r = F.normal_curve(v, edges, s.hist_norm)
+                    target.plot(r.xfit, r.yfit, color=_darker(s.color), lw=lw, zorder=4.5)
+                    (ys2 if target is ax2 else ys).append(r.yfit)
+                    res.fits.append(dict(series=si, label=s.label or s.y, color=_darker(s.color), model=r.model,
+                                         params=r.params, r2=r.r2, n=r.n, equation=r.equation, text=s.fit_text))
+                except ValueError as e:
+                    res.warnings.append(f"normal curve of '{s.label or s.y}': {e}")
+            elif s.fit:
+                res.warnings.append(f"'{s.fit}' fit is not used on a histogram; choose Gauss (normal curve)")
             continue
         if cats and is_categorical(tables[s.data], s.x) and s.stat == "none":   # shared category axis
             own = categories(tables[s.data], s.x)
@@ -803,6 +816,13 @@ def _draw_errors(target, s: Series, df: pd.DataFrame, x, y, k: float, ms: float)
     target.errorbar(x[ok], y[ok], yerr=e[ok], fmt="none", ecolor=color, elinewidth=w, capthick=w,
                     capsize=0.6 * ms, zorder=z)
     return np.concatenate([y[ok] - e[ok], y[ok] + e[ok]])
+
+
+def _darker(color: str, f: float = 0.65) -> str:
+    """The same hue, darker: a curve drawn over bars of that colour (Origin draws the normal curve darker)."""
+    import matplotlib.colors as mc
+    r, g, b = mc.to_rgb(color)
+    return mc.to_hex((r * f, g * f, b * f)) if (r, g, b) != (0, 0, 0) else "#000000"
 
 
 def _draw_fit(target, s: Series, si: int, x, y, lw: float, res: RenderResult) -> None:

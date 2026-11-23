@@ -150,6 +150,11 @@ def main():
         for name, a, sa, b, sb in (("MNIST", 98.1, 0.2, 96.9, 0.6), ("Fashion-MNIST", 89.5, 0.5, 86.2, 1.1),
                                    ("CIFAR-10", 81.3, 0.9, 74.8, 1.8)):
             f.write(f"{name},{a},{sa},{b},{sb}\n")
+    # 17. PUF inter-chip Hamming distance and uniformity of 600 response pairs (O-001 histogram + normal curve)
+    rng_hd = np.random.default_rng(17)
+    write("puf_hamming_distance.csv", pd.DataFrame({
+        "Inter Hamming Distance (%)": np.round(np.clip(rng_hd.normal(49.9, 7.2, 600), 0, 100), 2),
+        "Uniformity (%)": np.round(np.clip(rng_hd.normal(49.2, 5.3, 600), 0, 100), 2)}))
     print("wrote", sorted(q.name for q in OUT.iterdir()))
 
 

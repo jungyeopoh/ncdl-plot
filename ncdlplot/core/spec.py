@@ -75,7 +75,8 @@ class Series(Strict):
     y_offset: float = 0.0                             # B-013: stacked spectra (added after factor and |y|)
     stat: Literal["none", "cdf", "hist"] = "none"     # B-015: distribution of the y values (x column unused)
     bins: Optional[int] = None                        # histogram bins (None = numpy 'auto')
-    fit: Optional[Literal["linear", "exp", "double_exp", "saturation", "power"]] = None   # B-014
+    fit: Optional[Literal["linear", "exp", "double_exp", "saturation", "power", "gauss"]] = None   # B-014; gauss on a histogram = normal curve (O-001)
+    hist_norm: Literal["count", "percent", "fraction"] = "count"   # histogram bar height (O-001)
     fit_range: Optional[tuple[float, float]] = None   # x range used and drawn (plotted units)
     fit_text: bool = False                            # parameter box on the figure
 

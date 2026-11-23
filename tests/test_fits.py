@@ -43,7 +43,7 @@ def test_fit_range_and_errors():
     with pytest.raises(ValueError):
         fit(x[:3], y[:3], "double_exp")
     with pytest.raises(ValueError):
-        fit(x, y, "gauss")
+        fit(x, y, "lorentz")
 
 
 def test_format_params_units():
@@ -232,3 +232,33 @@ def test_preset_keeps_cdf_type(tmp_path):
     t.load(str(SYN / "switching_variation.csv"))
     t.render()
     assert all(x.stat == "cdf" for x in t.spec.series) and t.spec.y.title == "Cumulative probability (%)"
+
+
+def test_gauss_peak_fit_finds_centre_and_width():
+    import numpy as np
+    from ncdlplot.core import fits as F
+    x = np.linspace(380, 420, 161)
+    y = 5 + 100 * np.exp(-((x - 401.3) ** 2) / (2 * 2.2 ** 2)) + np.random.default_rng(0).normal(0, 1, x.size)
+    r = F.fit(x, y, "gauss")
+    assert abs(r.params["xc"] - 401.3) < 0.1 and abs(r.params["w"] - 2.2) < 0.1 and r.r2 > 0.99
+    assert abs(r.params["FWHM"] - 2.35482 * r.params["w"]) < 1e-4
+    assert F.format_params(r, "cm^{-1}", key_only=True) == [f"x_{{c}} = {r.params['xc']:.3g} cm^{{-1}}",
+                                                             f"FWHM = {r.params['FWHM']:.3g} cm^{{-1}}"]
+
+
+def test_histogram_with_normal_curve_and_percent_bars():
+    from ncdlplot.core.spec import Axis, DataSource, FigureSpec, Series
+    from ncdlplot.pipeline import render
+    p = Path(__file__).resolve().parents[1] / "samples" / "synthetic" / "puf_hamming_distance.csv"
+    s = Series(data="d", x="Inter Hamming Distance (%)", y="Inter Hamming Distance (%)", kind="bar", stat="hist",
+               hist_norm="percent", fit="gauss", fit_text=True, color="#C080FF")
+    spec = FigureSpec(name="hd", data={"d": DataSource(path=str(p))}, series=[s],
+                      x=Axis(title="Inter Hamming Distance (%)"), y=Axis(title="Frequency (%)"))
+    res = render(spec)
+    f = res.fits[0]
+    assert f["model"] == "normal" and abs(f["params"]["mean"] - 49.9) < 1.0 and abs(f["params"]["sd"] - 7.2) < 0.6
+    texts = [t.get_text() for lg in res.ax.artists for t in getattr(lg, "get_texts", lambda: [])()]
+    assert any(t.startswith("Mean: ") and t.endswith("%") for t in texts)
+    assert any(t.startswith("Standard deviation: ") for t in texts)
+    bars = [r.get_height() for r in res.ax.patches if r.get_gid() == "ncdl-bar"]
+    assert abs(sum(bars) - 100.0) < 1e-6                     # percent bars add up to 100 %

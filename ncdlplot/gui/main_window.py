@@ -29,13 +29,15 @@ from .session import QUANTITY_LABELS, ROLE_LABELS, ROLES, Session, series_key
 
 DATA_FILTER = "Data (*.csv *.txt *.tsv *.dat *.xlsx *.xls);;All files (*)"
 KINDS = [("Line", "line"), ("Scatter", "scatter"), ("Line+Sym", "line+symbol"), ("Bar", "bar"),
-         ("CDF", "cdf"), ("Histogram", "hist")]
-STAT_KINDS = {"cdf": ("line+symbol", "cdf"), "hist": ("bar", "hist")}   # B-015: type = kind + statistic
+         ("CDF", "cdf"), ("Histogram", "hist"), ("Histogram %", "hist%")]
+# B-015: type = kind + statistic (+ histogram bar height, O-001)
+STAT_KINDS = {"cdf": ("line+symbol", "cdf", None), "hist": ("bar", "hist", "count"),
+              "hist%": ("bar", "hist", "percent")}
 MARKERS = [("○", "o"), ("□", "s"), ("△", "^"), ("▽", "v"),
            ("◇", "D"), ("+", "+"), ("×", "x"), ("none", "none")]
 FILLS = [("Hollow", "white"), ("Filled", "filled")]
 FITS = [("—", ""), ("Linear", "linear"), ("Exp", "exp"), ("2-Exp", "double_exp"),
-        ("Satur.", "saturation"), ("Power", "power")]
+        ("Satur.", "saturation"), ("Power", "power"), ("Gauss", "gauss")]
 LINES = [("Solid", "solid"), ("Dash", "dash"), ("Dot", "dot"), ("Dash-dot", "dashdot"), ("None", "none")]
 LEGEND_LOCS = ["auto", "upper left", "upper center", "upper right", "center left", "center", "center right",
                "lower left", "lower center", "lower right", "curves", "custom (mm)"]
@@ -908,7 +910,8 @@ class MainWindow(QMainWindow):
             item.setToolTip(f"{key}{'  (right axis)' if s.axis == 'right' else ''}\n"
                             "double-click to edit the legend text, e.g. V_{G} = 1 V")
             self.plots.setItem(i, 1, item)
-            kind = _combo(KINDS, s.stat if s.stat != "none" else s.kind)
+            kind = _combo(KINDS, ("hist%" if s.stat == "hist" and s.hist_norm == "percent" else s.stat)
+                          if s.stat != "none" else s.kind)
             kind.currentIndexChanged.connect(lambda _=0, k=key, w=kind: self.on_kind(k, w.currentData()))
             self.plots.setCellWidget(i, 2, kind)
             col = ColorButton(s.color, allow_auto=False)
@@ -958,9 +961,9 @@ class MainWindow(QMainWindow):
         self.timer.start()
 
     def on_kind(self, key, value):
-        kind, stat = STAT_KINDS.get(value, (value, None))
+        kind, stat, norm = STAT_KINDS.get(value, (value, None, None))
         was_stat = any(s.stat != "none" for s in self.session.spec.series) if self.session.spec else False
-        self.on_series(key, kind=kind, stat=stat)
+        self.on_series(key, kind=kind, stat=stat, **({"hist_norm": norm} if norm else {}))
         if stat or was_stat:     # axes swap meaning: rebuild titles and the plots table
             self.refresh(structure=True)
 

@@ -33,7 +33,8 @@ LEGEND_KEYS = ("loc", "frame", "pos_mm", "fill", "frame_color", "frame_width")  
 AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals", "color", "absolute",
              "title_offset_mm")
 SERIES_KEYS = ("visible", "kind", "color", "marker", "marker_size", "marker_edge_width", "marker_fill",
-               "line_style", "line_width", "axis", "label", "fit", "fit_range", "fit_text", "stat", "bins")
+               "line_style", "line_width", "axis", "label", "fit", "fit_range", "fit_text", "stat", "bins",
+               "hist_norm")
 TEMPLATE_DIR = Path.home() / ".ncdlplot" / "templates"
 
 
@@ -377,8 +378,9 @@ class Session:
             cdf = all(s.stat == "cdf" for s in shown)
             xs = self.axis["x"].get("scale") or spec.y.scale
             spec.x = Axis(title=spec.y.title, scale=xs)
+            norm = shown[0].hist_norm
             spec.y = Axis(title="Cumulative probability (%)", range=(0, 100), major=20) if cdf else \
-                Axis(title="Count")
+                Axis(title={"count": "Count", "percent": "Frequency (%)", "fraction": "Frequency"}[norm])
             if not cdf:
                 spec.legends = spec.legends if len(shown) > 1 else []
         if any(s.axis == "right" for s in series) and spec.y2 is None:
