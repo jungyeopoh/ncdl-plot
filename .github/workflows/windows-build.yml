@@ -1,5 +1,7 @@
 name: Windows build
 
+# Every push: Windows tests. The program itself (PyInstaller, exe self-test, release zip) is built only when
+# asked (PI 11/23 18:44: builds on request): run the workflow by hand, or put [build] in the commit message.
 on:
   workflow_dispatch:
   push:
@@ -27,6 +29,7 @@ jobs:
           Write-Host "pytest exit code: $LASTEXITCODE"
           exit $LASTEXITCODE
       - name: Build NCDLPlot.exe (one folder)
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
         run: >
           pyinstaller --noconfirm --windowed --name NCDLPlot --paths .
           --add-data "ncdlplot/presets;ncdlplot/presets"
@@ -35,6 +38,7 @@ jobs:
           --hidden-import openpyxl --hidden-import xlrd
           packaging/launch.py
       - name: Add examples
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
         shell: pwsh
         run: |
           Copy-Item -Recurse samples/synthetic dist/NCDLPlot/examples_synthetic
@@ -42,6 +46,7 @@ jobs:
           Copy-Item -Recurse examples/importers dist/NCDLPlot/examples_importers
           Copy-Item -Recurse examples/formats dist/NCDLPlot/examples_formats
       - name: "Self-test the built exe (window not shown; Keithley file, PNG, clipboard, Export SVG/PDF/PNG, .ncdl)"
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
         shell: pwsh
         timeout-minutes: 6
         run: |
@@ -59,6 +64,7 @@ jobs:
           if (-not $done -or $p.ExitCode -ne 0 -or -not (Test-Path selftest.png)) {
             Write-Host "::error::self-test failed (exit $($p.ExitCode))"; exit 1 }
       - name: Size breakdown (one annotation per folder level)
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
         shell: pwsh
         run: |
           function Sizes($root) {
@@ -70,11 +76,13 @@ jobs:
           Write-Host ("::notice::sizes _internal (MB): " + ((Sizes dist/NCDLPlot/_internal) -join "; "))
           Write-Host ("::notice::sizes PySide6 (MB): " + ((Sizes dist/NCDLPlot/_internal/PySide6) -join "; "))
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
         with:
           name: NCDLPlot-windows-${{ github.ref_name }}
           path: dist/NCDLPlot
           retention-days: 14
       - name: Publish the zip as release "${{ github.ref_name }}-build" (Claude fetches it and drops it in the PI's folder)
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
