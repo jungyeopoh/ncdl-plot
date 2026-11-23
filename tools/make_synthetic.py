@@ -155,6 +155,17 @@ def main():
     write("puf_hamming_distance.csv", pd.DataFrame({
         "Inter Hamming Distance (%)": np.round(np.clip(rng_hd.normal(49.9, 7.2, 600), 0, 100), 2),
         "Uniformity (%)": np.round(np.clip(rng_hd.normal(49.2, 5.3, 600), 0, 100), 2)}))
+    # 18. LRS / HRS conductance of 20 devices x 30 cycles, long table (O-002 box per device)
+    rng_dev = np.random.default_rng(18)
+    dev = np.repeat(np.arange(1, 21), 30)
+    lrs = 2800 + 120 * rng_dev.standard_normal(20)[dev - 1] + 90 * rng_dev.standard_normal(dev.size)
+    hrs = 850 + 70 * rng_dev.standard_normal(20)[dev - 1] + 60 * rng_dev.standard_normal(dev.size)
+    write("device_lrs_hrs.csv", pd.DataFrame({"Device Number": dev, "LRS (uS)": np.round(lrs, 1),
+                                              "HRS (uS)": np.round(hrs, 1)}))
+    # 19. summation current of four network layers, one column per layer (O-002 box per column + points)
+    rng_ly = np.random.default_rng(19)
+    write("layer_current.csv", pd.DataFrame({f"{n} Layer (nA)": np.round(rng_ly.normal(10, sd, 80), 3)
+                                             for n, sd in (("1st", 2.6), ("2nd", 1.2), ("3rd", 1.3), ("4th", 1.4))}))
     print("wrote", sorted(q.name for q in OUT.iterdir()))
 
 

@@ -29,7 +29,9 @@ from .session import QUANTITY_LABELS, ROLE_LABELS, ROLES, Session, series_key
 
 DATA_FILTER = "Data (*.csv *.txt *.tsv *.dat *.xlsx *.xls);;All files (*)"
 KINDS = [("Line", "line"), ("Scatter", "scatter"), ("Line+Sym", "line+symbol"), ("Bar", "bar"),
-         ("CDF", "cdf"), ("Histogram", "hist"), ("Histogram %", "hist%")]
+         ("CDF", "cdf"), ("Histogram", "hist"), ("Histogram %", "hist%"), ("Box", "box"),
+         ("Box + points", "box+pts"), ("Box per column", "box-col")]
+BOX_KINDS = {"box": ("x", False), "box+pts": ("x", True), "box-col": ("series", True)}   # O-002
 # B-015: type = kind + statistic (+ histogram bar height, O-001)
 STAT_KINDS = {"cdf": ("line+symbol", "cdf", None), "hist": ("bar", "hist", "count"),
               "hist%": ("bar", "hist", "percent")}
@@ -910,8 +912,11 @@ class MainWindow(QMainWindow):
             item.setToolTip(f"{key}{'  (right axis)' if s.axis == 'right' else ''}\n"
                             "double-click to edit the legend text, e.g. V_{G} = 1 V")
             self.plots.setItem(i, 1, item)
+            shown_kind = s.kind
+            if s.kind == "box":
+                shown_kind = "box-col" if s.box_group == "series" else ("box+pts" if s.box_points else "box")
             kind = _combo(KINDS, ("hist%" if s.stat == "hist" and s.hist_norm == "percent" else s.stat)
-                          if s.stat != "none" else s.kind)
+                          if s.stat != "none" else shown_kind)
             kind.currentIndexChanged.connect(lambda _=0, k=key, w=kind: self.on_kind(k, w.currentData()))
             self.plots.setCellWidget(i, 2, kind)
             col = ColorButton(s.color, allow_auto=False)
@@ -965,6 +970,11 @@ class MainWindow(QMainWindow):
         self.timer.start()
 
     def on_kind(self, key, value):
+        if value in BOX_KINDS:
+            group, pts = BOX_KINDS[value]
+            self.on_series(key, kind="box", stat=None, box_group=group, box_points=pts)
+            self.refresh(structure=True)
+            return
         kind, stat, norm = STAT_KINDS.get(value, (value, None, None))
         was_stat = any(s.stat != "none" for s in self.session.spec.series) if self.session.spec else False
         self.on_series(key, kind=kind, stat=stat, **({"hist_norm": norm} if norm else {}))

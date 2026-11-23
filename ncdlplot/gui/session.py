@@ -29,12 +29,13 @@ from ..pipeline import auto_spec, render
 ROLES = ["x", "y", "y2", "group", "yerr", "none"]
 ROLE_LABELS = {"x": "X", "y": "Y", "y2": "Y (right)", "group": "Series by", "yerr": "Y error (±)", "none": "—"}
 QUANTITY_LABELS = {k: k.capitalize() for k in QUANTITIES} | {"category": "Category (names)"}
+ROW_COLUMN = "Row number"   # X when no column is chosen as X (box per column, values in file order)
 LEGEND_KEYS = ("loc", "frame", "pos_mm", "fill", "frame_color", "frame_width")  # legend settings the window and presets keep
 AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals", "color", "absolute",
              "title_offset_mm")
 SERIES_KEYS = ("visible", "kind", "color", "marker", "marker_size", "marker_edge_width", "marker_fill",
                "line_style", "line_width", "axis", "label", "fit", "fit_range", "fit_text", "stat", "bins",
-               "hist_norm")
+               "hist_norm", "box_group", "box_points")
 TEMPLATE_DIR = Path.home() / ".ncdlplot" / "templates"
 
 
@@ -342,6 +343,10 @@ class Session:
         ys = [k for k, v in self.roles.items() if v == "y"]
         group = next((k for k, v in self.roles.items() if v == "group"), None)
         y2 = [k for k, v in self.roles.items() if v == "y2"]
+        formulas = dict(self.formulas or {})
+        if not x and ys:                          # no X: plot against the row number (Origin does the same)
+            x = ROW_COLUMN
+            formulas[ROW_COLUMN] = "row"
         if not x or not ys:
             raise ValueError("Choose one X column and at least one Y column")
 
@@ -351,7 +356,7 @@ class Session:
 
         spec = auto_spec(self.path, self.sheet, x=x, y=ys, group=group, xlog=log_of("x"), ylog=log_of("y"),
                          quantities=self.quantities or None, size=self.size, y2=y2, y2log=log_of("y2"),
-                         formulas=self.formulas or None)
+                         formulas=formulas or None)
         errs = {k for k, v in self.roles.items() if v == "yerr"}
         cols = list(self.df.columns)
         for i, s in enumerate(spec.series):        # error bars only from columns marked "Y error"
@@ -383,6 +388,10 @@ class Session:
                 Axis(title={"count": "Count", "percent": "Frequency (%)", "fraction": "Frequency"}[norm])
             if not cdf:
                 spec.legends = spec.legends if len(shown) > 1 else []
+        if shown and all(s.kind == "box" and s.box_group == "series" for s in shown):
+            # O-002: one box per column - the column names under the boxes say it all
+            spec.x = spec.x.model_copy(update={"title": ""})
+            spec.legends = []
         if any(s.axis == "right" for s in series) and spec.y2 is None:
             spec.y2 = Axis()
         for which in ("x", "y", "y2"):

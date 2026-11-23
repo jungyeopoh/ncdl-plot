@@ -4,7 +4,8 @@ Names you can use in an expression, for a column called `Id (A)`:
   Id          the header without its unit
   Id_A        the whole header with non-letters turned into _
   col("Id (A)")  any column by its exact header
-Functions: abs sqrt exp log (= ln) log10 sin cos tan grad(y, x) diff cumsum mean median min max where clip; pi, e.
+Functions: abs sqrt exp log (= ln) log10 sin cos tan grad(y, x) diff cumsum mean median min max where clip; pi, e;
+row = 1, 2, 3 ... (the row number, Origin's i).
 Examples:  Id/Vd    abs(Id)*1e6    log10(abs(Id))    grad(Id, Vg)    Id/(W/L)
 Formulas are applied in order, so a formula can use an earlier one. They are stored in the spec
 (DataSource.formulas), so a saved figure re-computes them from the raw file.
@@ -51,6 +52,7 @@ def env_for(df: pd.DataFrame) -> dict:
         for ident in identifiers(c):
             env.setdefault(ident, v)
     env["col"] = lambda name: df[name].to_numpy(dtype=float)
+    env.setdefault("row", np.arange(1, len(df) + 1, dtype=float))   # a real column called "row" wins
     return env
 
 

@@ -106,8 +106,14 @@ def _sizes(item, k):
 
 
 def _bar_kw(item, k) -> dict:
-    """Filled bars: colour face with a black outline; white bars: coloured outline (R-DATA style)."""
+    """Filled bars: colour face with a black outline; white bars: coloured outline (R-DATA style).
+    Boxes (O-002): filled = light tint of the colour with a colour outline, so the median line shows."""
     ew = item.line_width if item.line_width is not None else theme.AT15["ref_w"] * k
+    if item.kind == "box":
+        lw = max(ew, theme.AT15["marker_edge"] * k * 0.8)
+        if item.marker_fill == "filled":
+            return dict(facecolor=_lighter(item.color), edgecolor=item.color, linewidth=lw)
+        return dict(facecolor="white" if item.marker_fill == "white" else "none", edgecolor=item.color, linewidth=lw)
     if item.marker_fill == "filled":
         return dict(facecolor=item.color, edgecolor="#000000", linewidth=ew)
     if item.marker_fill == "white":
@@ -117,7 +123,7 @@ def _bar_kw(item, k) -> dict:
 
 def legend_handle(item, k):
     lw, ms, mew = _sizes(item, k)
-    if item.kind == "bar":
+    if item.kind in ("bar", "box"):
         return Patch(**_bar_kw(item, k))
     if item.kind == "scatter":
         return Line2D([], [], ls="None", **_marker_kw(item.color, item.marker, ms, mew, item.marker_fill))
@@ -134,8 +140,8 @@ def auto_entries(spec: FigureSpec) -> list[LegendEntry]:
         if not s.label or not s.visible:
             continue
         e = entries.setdefault(s.label, {"label": s.label, "color": s.color, "has_line": False, "has_mark": False})
-        if s.kind == "bar":
-            e.update(bar=True, marker_fill=s.marker_fill, line_width=s.line_width, color=s.color)
+        if s.kind in ("bar", "box"):
+            e.update(bar=s.kind, marker_fill=s.marker_fill, line_width=s.line_width, color=s.color)
             continue
         if s.kind in ("line", "line+symbol"):
             e.update(has_line=True, line_style=s.line_style if not s.segments else s.segments[0].line_style,
@@ -147,8 +153,9 @@ def auto_entries(spec: FigureSpec) -> list[LegendEntry]:
     out = []
     for e in entries.values():
         kind = "line+symbol" if e["has_line"] and e["has_mark"] else ("line" if e["has_line"] else "scatter")
-        if e.pop("bar", False):
-            kind = "bar"
+        bar = e.pop("bar", False)
+        if bar:
+            kind = bar
         kw = {k: v for k, v in e.items() if k in LegendEntry.model_fields and v is not None}
         out.append(LegendEntry(kind=kind, **kw))
     return out
@@ -390,7 +397,12 @@ def draw(spec: FigureSpec, tables: dict[str, pd.DataFrame]) -> RenderResult:
     xs, ys, ys2, scatter_artists = [], [], [], []
     bars = [i for i, s in enumerate(spec.series) if s.visible and s.kind == "bar" and s.stat != "hist"]
     cats: list[str] = []
+    for s in spec.series:   # O-002: one box per column -> the column names are the categories
+        if s.visible and s.kind == "box" and s.box_group == "series" and (s.label or s.y) not in cats:
+            cats.append(s.label or s.y)
     for s in spec.series:   # B-012: one category axis shared by every series with a text X column
+        if s.visible and s.kind == "box" and s.box_group == "series":
+            continue
         if s.visible and s.stat == "none" and is_categorical(tables[s.data], s.x):
             cats += [c for c in categories(tables[s.data], s.x) if c not in cats]
     for si, s in enumerate(spec.series):
@@ -436,6 +448,15 @@ def draw(spec: FigureSpec, tables: dict[str, pd.DataFrame]) -> RenderResult:
         if cats and is_categorical(tables[s.data], s.x) and s.stat == "none":   # shared category axis
             own = categories(tables[s.data], s.x)
             x = np.array([cats.index(own[int(v)]) if np.isfinite(v) else np.nan for v in x])
+        if s.kind == "box":   # O-002
+            pos_vals = _box_groups(s, x, y, cats)
+            if not pos_vals:
+                res.warnings.append(f"box of '{s.label or s.y}': no values")
+                continue
+            xb, yb = _draw_boxes(target, s, si, pos_vals, k, ms, lw)
+            xs.append(xb)
+            (ys2 if target is ax2 else ys).append(yb)
+            continue
         if s.kind == "bar":   # grouped side by side when several bar series share the x positions
             ux = np.unique(x[np.isfinite(x)])
             spacing = float(np.min(np.diff(ux))) if ux.size > 1 else 1.0
@@ -816,6 +837,56 @@ def _draw_errors(target, s: Series, df: pd.DataFrame, x, y, k: float, ms: float)
     target.errorbar(x[ok], y[ok], yerr=e[ok], fmt="none", ecolor=color, elinewidth=w, capthick=w,
                     capsize=0.6 * ms, zorder=z)
     return np.concatenate([y[ok] - e[ok], y[ok] + e[ok]])
+
+
+def _box_groups(s: Series, x, y, cats: list[str]) -> list[tuple[float, np.ndarray]]:
+    """(position, values) per box: one per X value, or one for the whole column at its category slot."""
+    if s.box_group == "series":
+        v = y[np.isfinite(y)]
+        return [(float(cats.index(s.label or s.y)), v)] if v.size else []
+    ok = np.isfinite(x) & np.isfinite(y)
+    return [(float(u), y[ok & (x == u)]) for u in np.unique(x[ok])]
+
+
+def _draw_boxes(ax, s: Series, si: int, pos_vals, k: float, ms: float, lw: float):
+    """Origin's default box chart: box 25-75 %, whiskers 1.5 IQR, median line, mean as a small square,
+    outliers as open symbols; optional data points beside each box (Origin 'Box + data')."""
+    from matplotlib import cbook
+    slot = np.array([p for p, _ in pos_vals])
+    spacing = float(np.min(np.diff(np.unique(slot)))) if np.unique(slot).size > 1 else 1.0
+    w = s.bar_width * spacing * (0.55 if s.box_points else 1.0)
+    pos = slot - (0.5 * w + 0.02 * spacing if s.box_points else 0.0)   # box + points share the slot
+    stats = [cbook.boxplot_stats(v, whis=1.5)[0] for _, v in pos_vals]
+    style = _bar_kw(s, k)
+    edge = s.color
+    lwb = style["linewidth"]
+    z = s.z if s.z is not None else 2.5
+    ax.bxp(stats, positions=pos, widths=w, patch_artist=True, showmeans=True, manage_ticks=False, zorder=z,
+           boxprops=dict(facecolor=style["facecolor"], edgecolor=edge, linewidth=lwb),
+           medianprops=dict(color=edge, linewidth=lwb), whiskerprops=dict(color=edge, linewidth=lwb),
+           capprops=dict(color=edge, linewidth=lwb),
+           meanprops=dict(marker="s", markerfacecolor="white", markeredgecolor=edge, markersize=ms * 0.55,
+                          markeredgewidth=lwb),
+           flierprops=dict(marker="o", markerfacecolor="none", markeredgecolor=s.color, markersize=ms * 0.55,
+                           markeredgewidth=lwb * 0.8))
+    for b in ax.patches[-len(stats):]:
+        b.set_gid("ncdl-bar")                     # legend placement treats boxes as data
+    xb, yb = [pos - w / 2, pos + w / 2], [np.concatenate([v for _, v in pos_vals])]
+    if s.box_points:                              # values beside the box, spread so they do not pile up
+        rng = np.random.default_rng(1000 + si)
+        for p, v in pos_vals:
+            xj = p + 0.5 * w * 0.9 + 0.04 * spacing + rng.uniform(-0.5, 0.5, v.size) * 0.7 * w
+            ax.plot(xj, v, ls="None", zorder=z + 0.5, **_marker_kw(s.color, s.marker if s.marker != "none" else "o",
+                                                                    ms * 0.6, lw * 0.4, s.marker_fill))
+            xb.append(xj)
+    return np.concatenate(xb), np.concatenate(yb)
+
+
+def _lighter(color: str, f: float = 0.55) -> str:
+    """A tint of the colour (mixed with white): box faces under a median line of the full colour."""
+    import matplotlib.colors as mc
+    r, g, b = mc.to_rgb(color)
+    return mc.to_hex((r + (1 - r) * f, g + (1 - g) * f, b + (1 - b) * f))
 
 
 def _darker(color: str, f: float = 0.65) -> str:
