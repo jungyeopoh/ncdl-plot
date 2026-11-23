@@ -43,3 +43,9 @@ Example:
   need fixed formats (hierarchy) so updates and debugging stay local. Conversation logs are kept so another
   person's Claude can add presets / features without problems. PI agreed with Claude's layered-contracts verdict
   and asked to re-think it for this model.
+- 2026-11-23 18:44 (chat -> F-027, F-028, O-001..O-012): builds only when the PI asks; in between Claude updates on
+  its own. Line/scatter features common in Origin and in the PI's papers must all exist: check the figure sets
+  (when the PI asks) for missing functions and UI inconveniences and fix them. Legend: Origin lets you move it,
+  remove its border, fill it white or another colour -> exact position (mm), border, fill (F-027). Instead of
+  builds, show the changes as screenshots of the window (F-028). "Old open items: just decide" - the PI did not
+  know what P-6/P-7 were; default style values stay unchanged until he picks from the before/after image.
