@@ -149,7 +149,13 @@ class Legend(Strict):
     entries: Union[Literal["auto"], list[LegendEntry]] = "auto"
     loc: LegendLoc = "auto"
     anchor: Optional[tuple[float, float]] = None
-    frame: bool = True
+    # exact place: the legend box's top-left corner, in mm from the frame's top-left corner (x right, y down);
+    # overrides loc / anchor. Negative or larger than the frame puts the legend outside the frame.
+    pos_mm: Optional[tuple[float, float]] = None
+    frame: bool = True                       # border line
+    frame_color: Optional[str] = None        # border colour (None = axis colour)
+    frame_width: Optional[float] = None      # border width in pt (None = axis line width)
+    fill: Optional[str] = None               # background: None = white with a border, none without; "none" = transparent
     ncol: int = 1
     title: Optional[str] = None
     size: FontSize = "legend"

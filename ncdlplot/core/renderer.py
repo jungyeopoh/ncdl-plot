@@ -44,6 +44,7 @@ class RenderResult:
     limits: dict = field(default_factory=dict)
     overlaps: list[str] = field(default_factory=list)
     fits: list[dict] = field(default_factory=list)      # B-014: model, params, R², per fitted series
+    legends_mm: list[tuple] = field(default_factory=list)  # (x, y, w, h) of each legend, mm from the frame's top-left
 
 
 # ---------------------------------------------------------------- data
@@ -579,17 +580,28 @@ def draw(spec: FigureSpec, tables: dict[str, pd.DataFrame]) -> RenderResult:
             continue
         handles = [legend_handle(e, k) for e in entries]
         labels = [to_mathtext(e.label) for e in entries]
-        kw = dict(ncol=L.ncol, frameon=L.frame, fontsize=theme.font_size(L.size, base),
+        box = L.frame or L.fill not in (None, "none")
+        kw = dict(ncol=L.ncol, frameon=box, fontsize=theme.font_size(L.size, base),
                   title=to_mathtext(L.title) if L.title else None,
                   title_fontsize=theme.font_size(L.size, base), alignment="left")
         top_ax = ax  # the left axes is the top layer (also with a twin axis)
-        if L.loc == "auto" and L.anchor is None:
+        anchor = L.anchor
+        if L.pos_mm is not None:      # exact place; re-anchored to the final frame size after layout
+            loc, kw["borderaxespad"] = "upper left", 0.0
+            anchor = layout.anchor_from_mm(L.pos_mm, layout.frame_mm_estimate(spec.size))
+        elif L.loc == "auto" and L.anchor is None:
             loc = layout.best_legend_loc(fig, top_ax, handles, labels, kw, legends, res)
         else:
             loc = "upper left" if L.loc == "auto" else L.loc
-        leg = MplLegend(top_ax, handles, labels, loc=loc, bbox_to_anchor=L.anchor, **kw)
+        leg = MplLegend(top_ax, handles, labels, loc=loc, bbox_to_anchor=anchor, **kw)
         leg.set_zorder(6)
-        leg.get_frame().set_edgecolor(theme.FRAME_COLOR)
+        fr = leg.get_frame()
+        fr.set_edgecolor((L.frame_color or theme.FRAME_COLOR) if L.frame else "none")
+        if L.fill is not None:
+            fr.set_facecolor("none" if L.fill == "none" else L.fill)
+        if L.frame_width is not None:
+            fr.set_linewidth(L.frame_width)
+        leg._ncdl_pos_mm = L.pos_mm
         top_ax.add_artist(leg)
         legends.append(leg)
 
@@ -617,6 +629,10 @@ def draw(spec: FigureSpec, tables: dict[str, pd.DataFrame]) -> RenderResult:
         legends.append(leg)
 
     layout.apply_size(fig, ax, spec.size, res)
+    for leg in legends:
+        if getattr(leg, "_ncdl_pos_mm", None) is not None:
+            leg.set_bbox_to_anchor(layout.anchor_from_mm(leg._ncdl_pos_mm, res.frame_mm), transform=ax.transAxes)
+    res.legends_mm = layout.legend_boxes_mm(fig, ax, legends)
     res.overlaps = layout.overlap_report(fig, ax, legends)
     if spec.size.mode == "canvas":
         res.warnings.extend(layout.outside_canvas(fig, [ax, ax2]))

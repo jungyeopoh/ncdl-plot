@@ -59,6 +59,37 @@ def apply_size(fig, ax, size, res) -> None:
     res.canvas_mm = (W / MM, H / MM)
 
 
+def frame_mm_estimate(size) -> tuple[float, float]:
+    """Frame size before layout: exact in frame mode and in canvas mode with margins; a guess otherwise."""
+    if size.mode == "canvas" and size.canvas_mm and size.margins_mm:
+        l, r, b, t = size.margins_mm
+        return (max(size.canvas_mm[0] - l - r, 1.0), max(size.canvas_mm[1] - b - t, 1.0))
+    if size.mode == "canvas" and size.canvas_mm:
+        return (max(size.canvas_mm[0] * 0.7, 1.0), max(size.canvas_mm[1] * 0.7, 1.0))
+    return tuple(size.frame_mm)
+
+
+def anchor_from_mm(pos_mm, frame_mm) -> tuple[float, float]:
+    """Legend top-left in mm from the frame's top-left -> axes fraction (matplotlib bbox_to_anchor)."""
+    return (pos_mm[0] / frame_mm[0], 1.0 - pos_mm[1] / frame_mm[1])
+
+
+def legend_boxes_mm(fig, ax, legends) -> list[tuple]:
+    """(x, y, w, h) of each legend box in mm from the frame's top-left corner (x right, y down)."""
+    if not legends:
+        return []
+    fig.draw_without_rendering()
+    r = fig.canvas.get_renderer()
+    a = ax.get_window_extent(r)
+    k = 25.4 / fig.dpi
+    out = []
+    for lg in legends:
+        b = lg.get_frame().get_window_extent(r) if lg.get_frame_on() else lg.get_window_extent(r)
+        out.append(tuple(round(float(v), 2) for v in ((b.x0 - a.x0) * k, (a.y1 - b.y1) * k, b.width * k,
+                                                       b.height * k)))
+    return out
+
+
 # ---------------------------------------------------------------- data geometry
 def data_points_display(ax, max_per_line: int = 4000) -> np.ndarray:
     """Display coordinates of every plotted point, with lines densified so a legend

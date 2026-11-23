@@ -29,6 +29,7 @@ from ..pipeline import auto_spec, render
 ROLES = ["x", "y", "y2", "group", "yerr", "none"]
 ROLE_LABELS = {"x": "X", "y": "Y", "y2": "Y (right)", "group": "Series by", "yerr": "Y error (±)", "none": "—"}
 QUANTITY_LABELS = {k: k.capitalize() for k in QUANTITIES} | {"category": "Category (names)"}
+LEGEND_KEYS = ("loc", "frame", "pos_mm", "fill", "frame_color", "frame_width")  # legend settings the window and presets keep
 AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals", "color", "absolute",
              "title_offset_mm")
 SERIES_KEYS = ("visible", "kind", "color", "marker", "marker_size", "marker_edge_width", "marker_fill",
@@ -58,7 +59,7 @@ class Session:
         self.heatmap = False
         self.stack: bool | None = None       # B-013: None = automatic (spectra stacked), True / False forced
         self.heatmap_norm = "none"           # B-019: none | row | all
-        self.legend: dict = {}               # visible, loc, frame
+        self.legend: dict = {}               # visible + LEGEND_KEYS
         self.kind: str | None = None          # None = automatic (applies to all series)
         self.size = Size()
         self.frame: dict = {}                 # FrameStyle overrides
@@ -149,7 +150,7 @@ class Session:
                 spec.legends = []
             else:
                 first = spec.legends[0] if spec.legends else Legend()
-                upd = {k: self.legend[k] for k in ("loc", "frame") if k in self.legend}
+                upd = {k: self.legend[k] for k in LEGEND_KEYS if k in self.legend}
                 spec.legends = [first.model_copy(update=upd)] + spec.legends[1:]
         spec.frame = FrameStyle(**self.frame)
         spec.size = self.size
@@ -391,8 +392,7 @@ class Session:
                 setattr(spec, which, cur.model_copy(update=upd))
         if self.legend:
             vis = self.legend.get("visible", bool(spec.legends))
-            spec.legends = [Legend(loc=self.legend.get("loc", "auto"), frame=self.legend.get("frame", True))] \
-                if vis else []
+            spec.legends = [Legend(**{k: self.legend[k] for k in LEGEND_KEYS if k in self.legend})] if vis else []
         if self.frame:
             spec.frame = FrameStyle(**self.frame)
         self.spec = FigureSpec.model_validate(spec.model_dump())

@@ -38,7 +38,9 @@ FITS = [("—", ""), ("Linear", "linear"), ("Exp", "exp"), ("2-Exp", "double_exp
         ("Satur.", "saturation"), ("Power", "power")]
 LINES = [("Solid", "solid"), ("Dash", "dash"), ("Dot", "dot"), ("Dash-dot", "dashdot"), ("None", "none")]
 LEGEND_LOCS = ["auto", "upper left", "upper center", "upper right", "center left", "center", "center right",
-               "lower left", "lower center", "lower right", "curves"]
+               "lower left", "lower center", "lower right", "curves", "custom (mm)"]
+LEGEND_FILLS = [("fill: auto", None), ("fill: white", "#ffffff"), ("fill: none", "none"),
+                ("fill: light grey", "#f0f0f0"), ("fill: colour...", "pick")]
 
 
 def _num(text: str):
@@ -620,9 +622,24 @@ class MainWindow(QMainWindow):
         pb.addWidget(self.plots)
         leg = QHBoxLayout()
         self.leg_show = _combo([("Legend: auto", None), ("Legend: on", True), ("Legend: off", False)])
-        self.leg_loc = _combo([(x, x) for x in LEGEND_LOCS])
-        self.leg_frame = QCheckBox("frame")
+        self.leg_loc = _combo([(x, "custom" if x.startswith("custom") else x) for x in LEGEND_LOCS])
+        self.leg_loc.setToolTip("where the legend goes; 'custom (mm)' places its top-left corner at X, Y")
+        self.leg_x, self.leg_y = QDoubleSpinBox(), QDoubleSpinBox()
+        for sb, name in ((self.leg_x, "X"), (self.leg_y, "Y")):
+            sb.setRange(-300.0, 300.0)
+            sb.setDecimals(1)
+            sb.setSingleStep(0.5)
+            sb.setPrefix(f"{name} ")
+            sb.setSuffix(" mm")
+            sb.setKeyboardTracking(False)
+            sb.setToolTip("legend box top-left corner, mm from the frame's top-left corner (X right, Y down); "
+                          "shows the current place, editable with 'custom (mm)'")
+            sb.valueChanged.connect(self.on_legend)
+        self.leg_frame = QCheckBox("border")
         self.leg_frame.setChecked(True)
+        self.leg_fill = _combo(LEGEND_FILLS)
+        self.leg_fill.setToolTip("legend background: auto = white with a border, none without; none = transparent")
+        self.leg_fill.currentIndexChanged.connect(self.on_legend)
         self.norm_box = _combo([("cells: counts", "none"), ("cells: row %", "row"), ("cells: % of all", "all")])
         self.norm_box.setToolTip("heatmap numbers: as in the file, % of each row (true class), or % of the total")
         self.norm_box.currentIndexChanged.connect(self.on_norm)
@@ -630,10 +647,15 @@ class MainWindow(QMainWindow):
         self.stack_box = QCheckBox("stack curves")
         self.stack_box.setToolTip("offset each curve above the previous one (spectra); y numbers hidden")
         self.stack_box.toggled.connect(self.on_stack)
-        for w in (self.leg_show, self.leg_loc, self.leg_frame, self.stack_box, self.norm_box):
+        for w in (self.leg_show, self.leg_loc, self.leg_x, self.leg_y):
             leg.addWidget(w)
         leg.addStretch()
         pb.addLayout(leg)
+        leg2 = QHBoxLayout()
+        for w in (self.leg_frame, self.leg_fill, self.stack_box, self.norm_box):
+            leg2.addWidget(w)
+        leg2.addStretch()
+        pb.addLayout(leg2)
         pb.addStretch()
         self.leg_show.currentIndexChanged.connect(self.on_legend)
         self.leg_loc.currentIndexChanged.connect(self.on_legend)
@@ -1024,14 +1046,69 @@ class MainWindow(QMainWindow):
         self.timer.start()
 
     def on_legend(self, *_):
+        if self._building:
+            return
         self.push_undo()
-        vis = self.leg_show.currentData()
-        self.session.legend = {} if vis is None and self.leg_loc.currentData() == "auto" and \
-            self.leg_frame.isChecked() else {"visible": True if vis is None else vis,
-                                             "loc": self.leg_loc.currentData(), "frame": self.leg_frame.isChecked()}
-        if vis is None and self.session.legend:
-            self.session.legend.pop("visible")
+        vis, loc = self.leg_show.currentData(), self.leg_loc.currentData()
+        fill = self.leg_fill.currentData()
+        if fill == "pick":                       # a colour of one's own -> becomes an entry of the list
+            c = QColorDialog.getColor(QColor("#ffffff"), self, "Legend background")
+            self._building = True
+            if c.isValid():
+                fill = c.name()
+                self.leg_fill.insertItem(self.leg_fill.count() - 1, f"fill: {fill}", fill)
+                self.leg_fill.setCurrentIndex(self.leg_fill.count() - 2)
+            else:
+                fill = self.session.legend.get("fill")
+                self.leg_fill.setCurrentIndex(max(0, self.leg_fill.findData(fill)))
+            self._building = False
+        if loc == "custom" and self.sender() is self.leg_loc:
+            boxes = self.session.result.legends_mm if self.session.result else []
+            if boxes:                             # start from where the legend is now
+                self._building = True
+                self.leg_x.setValue(boxes[0][0])
+                self.leg_y.setValue(boxes[0][1])
+                self._building = False
+        d = {}
+        if vis is not None:
+            d["visible"] = vis
+        if loc == "custom":
+            d["pos_mm"] = (round(self.leg_x.value(), 2), round(self.leg_y.value(), 2))
+        elif loc != "auto":
+            d["loc"] = loc
+        if not self.leg_frame.isChecked():
+            d["frame"] = False
+        if fill is not None:
+            d["fill"] = fill
+        for k in ("frame_color", "frame_width"):  # kept from a preset / figure file
+            if k in self.session.legend:
+                d[k] = self.session.legend[k]
+        self.session.legend = d
         self.timer.start()
+
+    def _sync_legend_controls(self, spec, res):
+        """Legend widgets show the figure's legend (also after a preset or a figure file)."""
+        L = spec.legends[0] if spec.legends else None
+        lg = self.session.legend
+        self.leg_show.setCurrentIndex(self.leg_show.findData(lg["visible"]) if "visible" in lg else 0)
+        custom = L is not None and L.pos_mm is not None
+        self.leg_loc.setCurrentIndex(self.leg_loc.findData("custom" if custom else (L.loc if L else "auto")))
+        box = res.legends_mm[0] if res.legends_mm else None
+        if custom:
+            self.leg_x.setValue(L.pos_mm[0])
+            self.leg_y.setValue(L.pos_mm[1])
+        elif box:
+            self.leg_x.setValue(box[0])
+            self.leg_y.setValue(box[1])
+        for sb in (self.leg_x, self.leg_y):
+            sb.setEnabled(custom)
+        self.leg_frame.setChecked(L.frame if L else True)
+        fill = L.fill if L else None
+        i = self.leg_fill.findData(fill)
+        if i < 0:
+            self.leg_fill.insertItem(self.leg_fill.count() - 1, f"fill: {fill}", fill)
+            i = self.leg_fill.count() - 2
+        self.leg_fill.setCurrentIndex(i)
 
     # ------------------------------------------------------------ render
     def preview_dpi(self) -> float:
@@ -1088,10 +1165,12 @@ class MainWindow(QMainWindow):
         self.stack_box.setChecked(any(s.y_offset for s in spec.series))
         hm = spec.heatmap is not None
         self.norm_box.setVisible(hm)
-        for w in (self.leg_show, self.leg_loc, self.leg_frame, self.stack_box):
+        for w in (self.leg_show, self.leg_loc, self.leg_x, self.leg_y, self.leg_frame, self.leg_fill, self.stack_box):
             w.setVisible(not hm)
         if hm:
             self.norm_box.setCurrentIndex(self.norm_box.findData(spec.heatmap.normalize))
+        else:
+            self._sync_legend_controls(spec, res)
         self._building = False
         problems = [w for w in res.warnings if "Arial" not in w] + [f"overlap: {o}" for o in res.overlaps]
         for p in problems:
