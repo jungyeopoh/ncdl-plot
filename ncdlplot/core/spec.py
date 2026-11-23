@@ -125,17 +125,29 @@ class RefLine(Strict):
     color: str = theme.REF_COLOR
     width: Optional[float] = None
     style: LineStyle = [1.0, 2.0]
+    label: Optional[str] = None            # O-003: written at the top end (x = value) or right end (y = value)
 
 
 class Text(Strict):
     text: str
     pos: tuple[float, float]
-    coords: Literal["axes", "data"] = "axes"
+    coords: Literal["axes", "data", "mm"] = "axes"   # mm: from the frame's top-left corner (x right, y down)
     size: FontSize = "label"
     color: str = "#000000"
     ha: Literal["left", "center", "right"] = "left"
     va: Literal["top", "center", "bottom", "baseline"] = "top"
     line_spacing: float = 1.3
+
+
+class Arrow(Strict):
+    """O-003: an arrow from `start` to `end` (the head), with an optional text at the start."""
+    start: tuple[float, float]
+    end: tuple[float, float]
+    coords: Literal["data", "mm", "axes"] = "data"
+    text: Optional[str] = None
+    color: str = "#000000"
+    width: Optional[float] = None          # pt (None = data line width)
+    size: FontSize = "small"
 
 
 class LegendEntry(Strict):
@@ -230,6 +242,7 @@ class FigureSpec(Strict):
     shades: list[Shade] = []
     ref_lines: list[RefLine] = []
     texts: list[Text] = []
+    arrows: list[Arrow] = []
     heatmap: Optional[Heatmap] = None   # B-019: drawn instead of series when set
     legends: list[Legend] = [Legend()]
     frame: FrameStyle = FrameStyle()

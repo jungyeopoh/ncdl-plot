@@ -19,8 +19,9 @@ from PySide6.QtGui import QAction, QColor, QDesktopServices, QImage, QKeySequenc
 from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
                                QMenu, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton,
                                QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
-                               QListWidget, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QSplitter,
-                               QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
+                               QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QSplitter,
+                               QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
+                               QDialog, QDialogButtonBox, QFormLayout)
 
 from .. import __version__
 from ..core import preset as presets
@@ -181,6 +182,140 @@ class NotationBar(QWidget):
 
 
 # ====================================================================== figure panel
+# ---------------------------------------------------------------- annotations (O-003)
+ANN_KINDS = {"texts": "Text", "ref_lines": "Line", "shades": "Shade", "arrows": "Arrow"}
+TEXT_SIZES = [("label size", "label"), ("small", "small"), ("legend size", "legend"), ("title size", "title")]
+REF_STYLES = [("dotted", [1.0, 2.0]), ("dashed", "dash"), ("solid", "solid")]
+
+
+def ann_summary(kind: str, d: dict) -> str:
+    """One line per annotation in the list."""
+    if kind == "texts":
+        where = f"{d['pos'][0]:g}, {d['pos'][1]:g} {'mm' if d.get('coords') == 'mm' else ('data' if d.get('coords') == 'data' else 'frame')}"
+        return f"Text  '{d['text']}'  at {where}"
+    if kind == "ref_lines":
+        lab = f"  '{d['label']}'" if d.get("label") else ""
+        return f"Line  {d.get('axis', 'y')} = {d['value']:g}{lab}"
+    if kind == "shades":
+        lab = f"  '{d['label']}'" if d.get("label") else ""
+        return f"Shade  {d.get('axis', 'x')} {d['range'][0]:g} .. {d['range'][1]:g}{lab}"
+    t = f"  '{d['text']}'" if d.get("text") else ""
+    return (f"Arrow  ({d['start'][0]:g}, {d['start'][1]:g}) -> ({d['end'][0]:g}, {d['end'][1]:g})"
+            f" {d.get('coords', 'data')}{t}")
+
+
+class NumberEdit(QLineEdit):
+    """A number box that accepts 1e-9 style values (log axes) and shows its problem in red."""
+    def __init__(self, value=None):
+        super().__init__("" if value is None else f"{value:g}")
+        self.setMinimumWidth(90)
+
+    def value(self) -> float:
+        try:
+            v = float(self.text().replace(",", "."))
+        except ValueError:
+            self.setStyleSheet("border: 1px solid #c00;")
+            raise ValueError(f"'{self.text()}' is not a number") from None
+        self.setStyleSheet("")
+        return v
+
+
+class AnnotationDialog(QDialog):
+    """Add or edit one annotation: text, reference line, shaded range or arrow."""
+    def __init__(self, kind: str, d: dict | None = None, parent=None):
+        super().__init__(parent)
+        self.kind, d = kind, dict(d or {})
+        self.setWindowTitle(f"{ANN_KINDS[kind]} on the figure")
+        f = QFormLayout(self)
+        self.w = {}
+        if kind == "texts":
+            self.w["text"] = QLineEdit(d.get("text", ""))
+            self.w["text"].setPlaceholderText("e.g. Read @ 0.2 V, V_{G} = 1 V")
+            self.w["coords"] = _combo([("mm from the frame's top-left", "mm"), ("data values", "data"),
+                                       ("frame fraction (0-1)", "axes")], d.get("coords", "mm"))
+            pos = d.get("pos", (5.0, 4.0))
+            self.w["x"], self.w["y"] = NumberEdit(pos[0]), NumberEdit(pos[1])
+            self.w["size"] = _combo(TEXT_SIZES, d.get("size", "label"))
+            self.w["color"] = ColorButton(d.get("color", "#000000"), allow_auto=False)
+            for lab, key in (("Text", "text"), ("Place by", "coords"), ("X", "x"), ("Y", "y"), ("Size", "size"),
+                             ("Colour", "color")):
+                f.addRow(lab, self.w[key])
+        elif kind == "ref_lines":
+            self.w["axis"] = _combo([("vertical (x = value)", "x"), ("horizontal (y = value)", "y")], d.get("axis", "x"))
+            self.w["value"] = NumberEdit(d.get("value", 0.0))
+            self.w["label"] = QLineEdit(d.get("label") or "")
+            self.w["label"].setPlaceholderText("optional, e.g. O1s")
+            st = d.get("style", [1.0, 2.0])
+            self.w["style"] = _combo(REF_STYLES)
+            self.w["style"].setCurrentIndex(next((i for i, (_, v) in enumerate(REF_STYLES) if v == st), 0))
+            self.w["color"] = ColorButton(d.get("color", "#808080"), allow_auto=False)
+            for lab, key in (("Direction", "axis"), ("Value", "value"), ("Label", "label"), ("Line", "style"),
+                             ("Colour", "color")):
+                f.addRow(lab, self.w[key])
+        elif kind == "shades":
+            self.w["axis"] = _combo([("x range (vertical band)", "x"), ("y range (horizontal band)", "y")],
+                                    d.get("axis", "x"))
+            r = d.get("range", (0.0, 1.0))
+            self.w["lo"], self.w["hi"] = NumberEdit(r[0]), NumberEdit(r[1])
+            self.w["label"] = QLineEdit(d.get("label") or "")
+            self.w["color"] = ColorButton(d.get("color", "#DAE3F3"), allow_auto=False)
+            for lab, key in (("Range of", "axis"), ("From", "lo"), ("To", "hi"), ("Label", "label"), ("Colour", "color")):
+                f.addRow(lab, self.w[key])
+        else:
+            self.w["coords"] = _combo([("data values", "data"), ("mm from the frame's top-left", "mm")],
+                                      d.get("coords", "data"))
+            a, b = d.get("start", (0.0, 0.0)), d.get("end", (1.0, 1.0))
+            self.w["x1"], self.w["y1"] = NumberEdit(a[0]), NumberEdit(a[1])
+            self.w["x2"], self.w["y2"] = NumberEdit(b[0]), NumberEdit(b[1])
+            self.w["text"] = QLineEdit(d.get("text") or "")
+            self.w["text"].setPlaceholderText("optional, written at the start, e.g. SET")
+            self.w["color"] = ColorButton(d.get("color", "#000000"), allow_auto=False)
+            for lab, key in (("Place by", "coords"), ("From X", "x1"), ("From Y", "y1"), ("Head X", "x2"),
+                             ("Head Y", "y2"), ("Text", "text"), ("Colour", "color")):
+                f.addRow(lab, self.w[key])
+        self.error = QLabel()
+        self.error.setStyleSheet("color: #c00;")
+        f.addRow(self.error)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self._ok)
+        bb.rejected.connect(self.reject)
+        f.addRow(bb)
+        self.result_dict = None
+
+    def _ok(self):
+        try:
+            self.result_dict = self.values()
+        except ValueError as e:
+            self.error.setText(str(e))
+            return
+        self.accept()
+
+    def values(self) -> dict:
+        w, k = self.w, self.kind
+        if k == "texts":
+            if not w["text"].text().strip():
+                raise ValueError("Write a text")
+            return {"text": w["text"].text(), "pos": (w["x"].value(), w["y"].value()), "coords": w["coords"].currentData(),
+                    "size": w["size"].currentData(), "color": w["color"].color}
+        if k == "ref_lines":
+            d = {"axis": w["axis"].currentData(), "value": w["value"].value(), "style": w["style"].currentData(),
+                 "color": w["color"].color}
+            if w["label"].text().strip():
+                d["label"] = w["label"].text().strip()
+            return d
+        if k == "shades":
+            d = {"axis": w["axis"].currentData(), "range": (w["lo"].value(), w["hi"].value()), "color": w["color"].color}
+            if w["label"].text().strip():
+                d["label"] = w["label"].text().strip()
+            return d
+        d = {"coords": w["coords"].currentData(), "start": (w["x1"].value(), w["y1"].value()),
+             "end": (w["x2"].value(), w["y2"].value()), "color": w["color"].color}
+        if w["text"].text().strip():
+            d["text"] = w["text"].text().strip()
+        return d
+
+
+
 class FigurePanel(QGroupBox):
     """Canvas, frame size/position (Origin page/layer), base font, frame line and ticks."""
     changed = Signal()
@@ -665,6 +800,24 @@ class MainWindow(QMainWindow):
         self.leg_loc.currentIndexChanged.connect(self.on_legend)
         self.leg_frame.toggled.connect(self.on_legend)
         gv.addWidget(plots_box)
+        ann_box = QGroupBox("Annotations (text, reference lines, shaded ranges, arrows)")
+        ab = QVBoxLayout(ann_box)
+        self.ann_list = QListWidget()
+        self.ann_list.setMaximumHeight(110)
+        self.ann_list.itemDoubleClicked.connect(lambda *_: self.edit_annotation())
+        ab.addWidget(self.ann_list)
+        row = QHBoxLayout()
+        for kind, label in ANN_KINDS.items():
+            b = QPushButton(f"+ {label}")
+            b.clicked.connect(lambda _=False, k=kind: self.add_annotation(k))
+            row.addWidget(b)
+        for label, fn in (("Edit", self.edit_annotation), ("Delete", self.delete_annotation)):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        row.addStretch()
+        ab.addLayout(row)
+        gv.addWidget(ann_box)
         gv.addStretch()
         gscroll = QScrollArea()
         gscroll.setWidget(graph)
@@ -1103,6 +1256,61 @@ class MainWindow(QMainWindow):
         self.session.legend = d
         self.timer.start()
 
+    # ------------------------------------------------------------ annotations (O-003)
+    def populate_annotations(self):
+        self.ann_list.clear()
+        for kind in ANN_KINDS:
+            for i, d in enumerate(self.session.annotations.get(kind, [])):
+                it = QListWidgetItem(ann_summary(kind, d))
+                it.setData(Qt.UserRole, (kind, i))
+                self.ann_list.addItem(it)
+
+    def add_annotation(self, kind, d=None):
+        if self.session.path is None:
+            return
+        dlg = AnnotationDialog(kind, d or self._default_annotation(kind), self)
+        if dlg.exec() != QDialog.Accepted or dlg.result_dict is None:
+            return
+        self.push_undo()
+        self.session.annotations.setdefault(kind, []).append(dlg.result_dict)
+        self.populate_annotations()
+        self.refresh()
+
+    def _default_annotation(self, kind) -> dict:
+        """Start values that land inside the current figure."""
+        lim = self.session.result.limits if self.session.result else {}
+        x0, x1 = lim.get("x", (0.0, 1.0))
+        if kind == "ref_lines":
+            return {"axis": "x", "value": round((x0 + x1) / 2, 6)}
+        if kind == "shades":
+            return {"axis": "x", "range": (x0 + 0.4 * (x1 - x0), x0 + 0.6 * (x1 - x0))}
+        if kind == "arrows":
+            return {"coords": "mm", "start": (20.0, 15.0), "end": (30.0, 25.0)}
+        return {"coords": "mm", "pos": (4.0, 3.0)}
+
+    def edit_annotation(self):
+        it = self.ann_list.currentItem()
+        if it is None:
+            return
+        kind, i = it.data(Qt.UserRole)
+        dlg = AnnotationDialog(kind, self.session.annotations[kind][i], self)
+        if dlg.exec() != QDialog.Accepted or dlg.result_dict is None:
+            return
+        self.push_undo()
+        self.session.annotations[kind][i] = dlg.result_dict
+        self.populate_annotations()
+        self.refresh()
+
+    def delete_annotation(self):
+        it = self.ann_list.currentItem()
+        if it is None:
+            return
+        kind, i = it.data(Qt.UserRole)
+        self.push_undo()
+        del self.session.annotations[kind][i]
+        self.populate_annotations()
+        self.refresh()
+
     def _sync_legend_controls(self, spec, res):
         """Legend widgets show the figure's legend (also after a preset or a figure file)."""
         L = spec.legends[0] if spec.legends else None
@@ -1178,6 +1386,8 @@ class MainWindow(QMainWindow):
             self.figure_panel.status.setText("")
         if structure or self.plots.rowCount() != len(spec.series):
             self.populate_plots()
+        if self.ann_list.count() != sum(len(v) for v in self.session.annotations.values()) or structure:
+            self.populate_annotations()
         self._building = True
         self.stack_box.setChecked(any(s.y_offset for s in spec.series))
         hm = spec.heatmap is not None

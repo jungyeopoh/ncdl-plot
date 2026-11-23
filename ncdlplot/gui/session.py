@@ -17,7 +17,7 @@ from ..core import recipe
 from ..core.auto import assign_roles, stack_offsets
 from ..core.preset import ColumnPick, Preset
 from ..core.renderer import RenderResult
-from ..core.spec import Axis, FigureSpec, FrameStyle, Legend, Series, Size
+from ..core.spec import Arrow, Axis, FigureSpec, FrameStyle, Legend, RefLine, Series, Shade, Size, Text
 from ..export.save import save
 from ..formats.dataset import ColumnInfo
 from ..formats.vocabulary import QUANTITIES
@@ -30,6 +30,13 @@ ROLES = ["x", "y", "y2", "group", "yerr", "none"]
 ROLE_LABELS = {"x": "X", "y": "Y", "y2": "Y (right)", "group": "Series by", "yerr": "Y error (±)", "none": "—"}
 QUANTITY_LABELS = {k: k.capitalize() for k in QUANTITIES} | {"category": "Category (names)"}
 ROW_COLUMN = "Row number"   # X when no column is chosen as X (box per column, values in file order)
+ANNOTATION_KEYS = ("texts", "ref_lines", "shades", "arrows")
+
+
+def empty_annotations() -> dict:
+    return {k: [] for k in ANNOTATION_KEYS}
+
+
 LEGEND_KEYS = ("loc", "frame", "pos_mm", "fill", "frame_color", "frame_width")  # legend settings the window and presets keep
 AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals", "color", "absolute",
              "title_offset_mm")
@@ -69,6 +76,7 @@ class Session:
         self.result: RenderResult | None = None
         self.preset: Preset | None = None
         self.fixed: FigureSpec | None = None   # a saved figure being re-edited (B-026)
+        self.annotations: dict = empty_annotations()   # O-003: texts, reference lines, shades, arrows
 
     # ------------------------------------------------------------ data
     def load(self, path, sheet=None) -> None:
@@ -90,6 +98,7 @@ class Session:
         self.kind = None
         self.spec = None
         self.fixed = None
+        self.annotations = empty_annotations()
         if self.preset is not None:
             self.apply_preset(self.preset)
 
@@ -135,6 +144,7 @@ class Session:
             q = Path(d.path)
             data[k] = d.model_copy(update={"path": str(q if q.is_absolute() else (json_path.parent / q).resolve())})
         self.fixed = spec.model_copy(update={"data": data})
+        self.annotations = {k: [x.model_dump(mode="json") for x in getattr(spec, k)] for k in ANNOTATION_KEYS}
 
     def _build_fixed(self) -> FigureSpec:
         spec = self.fixed.model_copy(deep=True)
@@ -156,7 +166,15 @@ class Session:
                 spec.legends = [first.model_copy(update=upd)] + spec.legends[1:]
         spec.frame = FrameStyle(**self.frame)
         spec.size = self.size
+        self._apply_annotations(spec)
         return FigureSpec.model_validate(spec.model_dump())
+
+    def _apply_annotations(self, spec: FigureSpec) -> None:
+        """O-003: the window's annotations replace those of the spec (a re-opened figure starts with its own)."""
+        spec.texts = [Text(**d) for d in self.annotations.get("texts", [])]
+        spec.ref_lines = [RefLine(**d) for d in self.annotations.get("ref_lines", [])]
+        spec.shades = [Shade(**d) for d in self.annotations.get("shades", [])]
+        spec.arrows = [Arrow(**d) for d in self.annotations.get("arrows", [])]
 
     def _structure_changed(self) -> None:
         """Column roles changed: a re-opened figure goes back to automatic building (look is kept)."""
@@ -164,7 +182,7 @@ class Session:
 
     # ------------------------------------------------------------ undo / redo (B-025)
     STATE = ("roles", "quantities", "axis", "series_style", "legend", "kind", "size", "frame", "preset", "fixed",
-             "heatmap", "stack", "heatmap_norm")
+             "heatmap", "stack", "heatmap_norm", "annotations")
 
     def snapshot(self) -> dict:
         return {k: copy.deepcopy(getattr(self, k)) for k in self.STATE} | {"formulas": dict(self.formulas)}
@@ -337,6 +355,7 @@ class Session:
                     setattr(spec, which, getattr(spec, which).model_copy(update=upd))
             if self.frame:
                 spec.frame = FrameStyle(**self.frame)
+            self._apply_annotations(spec)
             self.spec = FigureSpec.model_validate(spec.model_dump())
             return self.spec
         x = next((k for k, v in self.roles.items() if v == "x"), None)
@@ -406,6 +425,7 @@ class Session:
             spec.legends = [Legend(**{k: self.legend[k] for k in LEGEND_KEYS if k in self.legend})] if vis else []
         if self.frame:
             spec.frame = FrameStyle(**self.frame)
+        self._apply_annotations(spec)
         self.spec = FigureSpec.model_validate(spec.model_dump())
         return self.spec
 

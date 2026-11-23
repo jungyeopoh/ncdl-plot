@@ -581,11 +581,40 @@ def draw(spec: FigureSpec, tables: dict[str, pd.DataFrame]) -> RenderResult:
         w = r.width if r.width is not None else theme.AT15["ref_w"] * k
         f = ax.axhline if r.axis == "y" else ax.axvline
         f(r.value, color=r.color, lw=w, ls=mpl_linestyle(r.style), zorder=1)
+        if r.label:               # O-003: "O1s" at the top of a peak line, "G_{0}" at the right end
+            if r.axis == "x":
+                ax.annotate(to_mathtext(r.label), (r.value, 1.0), xycoords=ax.get_xaxis_transform(),
+                            xytext=(2, -2), textcoords="offset points", ha="left", va="top",
+                            fontsize=theme.font_size("small", base), color="#000000", zorder=5)
+            else:
+                ax.annotate(to_mathtext(r.label), (1.0, r.value), xycoords=ax.get_yaxis_transform(),
+                            xytext=(-2, 2), textcoords="offset points", ha="right", va="bottom",
+                            fontsize=theme.font_size("small", base), color="#000000", zorder=5)
 
+    placed_mm = []                # texts / arrows given in mm: re-placed once the frame has its final size
+    est = layout.frame_mm_estimate(spec.size)
     for t in spec.texts:
-        ax.text(*t.pos, to_mathtext(t.text), transform=ax.transAxes if t.coords == "axes" else ax.transData,
-                fontsize=theme.font_size(t.size, base), color=t.color, ha=t.ha, va=t.va,
-                linespacing=t.line_spacing if "\n" in t.text else None, zorder=5)
+        pos, tr = t.pos, ax.transAxes if t.coords in ("axes", "mm") else ax.transData
+        if t.coords == "mm":
+            pos = layout.anchor_from_mm(t.pos, est)
+        art = ax.text(*pos, to_mathtext(t.text), transform=tr,
+                      fontsize=theme.font_size(t.size, base), color=t.color, ha=t.ha, va=t.va,
+                      linespacing=t.line_spacing if "\n" in t.text else None, zorder=5)
+        if t.coords == "mm":
+            placed_mm.append(("text", art, t))
+    for a in spec.arrows:         # O-003
+        mm = a.coords == "mm"
+        cs = "axes fraction" if a.coords in ("axes", "mm") else "data"
+        p0 = layout.anchor_from_mm(a.start, est) if mm else a.start
+        p1 = layout.anchor_from_mm(a.end, est) if mm else a.end
+        w = a.width if a.width is not None else theme.AT15["line_w"] * k * 0.6
+        art = ax.annotate(to_mathtext(a.text) if a.text else "", xy=p1, xycoords=cs, xytext=p0, textcoords=cs,
+                          fontsize=theme.font_size(a.size, base), color=a.color, ha="center", va="center",
+                          zorder=5, annotation_clip=False,
+                          arrowprops=dict(arrowstyle="-|>", color=a.color, lw=w, shrinkA=3 if a.text else 0,
+                                          shrinkB=0, mutation_scale=7 + 3 * w))
+        if mm:
+            placed_mm.append(("arrow", art, a))
 
     # first layout pass: fixes the frame size so legend placement is measured at final size
     layout.place_titles(fig, ax, ax2, spec)            # R-AXIS-09: fixed title distance when the axis sets one
@@ -663,6 +692,12 @@ def draw(spec: FigureSpec, tables: dict[str, pd.DataFrame]) -> RenderResult:
         legends.append(leg)
 
     layout.apply_size(fig, ax, spec.size, res)
+    for kind, art, item in placed_mm:
+        if kind == "text":
+            art.set_position(layout.anchor_from_mm(item.pos, res.frame_mm))
+        else:
+            art.xy = layout.anchor_from_mm(item.end, res.frame_mm)
+            art.set_position(layout.anchor_from_mm(item.start, res.frame_mm))
     for leg in legends:
         if getattr(leg, "_ncdl_pos_mm", None) is not None:
             leg.set_bbox_to_anchor(layout.anchor_from_mm(leg._ncdl_pos_mm, res.frame_mm), transform=ax.transAxes)
