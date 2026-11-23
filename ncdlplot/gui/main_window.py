@@ -715,7 +715,7 @@ class MainWindow(QMainWindow):
         split.addWidget(self.preset_panel)
         split.addWidget(left)
         split.addWidget(right)
-        split.setSizes([210, 680, 800])
+        split.setSizes([200, 760, 740])     # O-012: room for the plots table
         self.setCentralWidget(split)
 
     # ------------------------------------------------------------ file
@@ -949,7 +949,11 @@ class MainWindow(QMainWindow):
                 head = fm.horizontalAdvance(self.plots.horizontalHeaderItem(c).text()) + 14
                 self.plots.setColumnWidth(c, max(max(ws), head))
         self.plots.horizontalHeader().setMinimumSectionSize(28)
-        self.plots.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        # O-012: the curve name must stay readable (it was cut to "I_D, R"): at least 130 px or its text
+        names = [self.plots.item(r, 1).text() for r in range(self.plots.rowCount()) if self.plots.item(r, 1)]
+        need = max([fm.horizontalAdvance(plain(t)) + 16 for t in names] + [130])
+        self.plots.horizontalHeader().setSectionResizeMode(1, QHeaderView.Interactive)
+        self.plots.setColumnWidth(1, min(need, 220))
         self.plots.setFixedHeight(min(28 + 32 * len(spec.series), 330))
         self._building = False
 
