@@ -14,6 +14,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pandas as pd
 from PySide6.QtCore import QByteArray, QMimeData, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QImage, QKeySequence, QPixmap, QTextDocument
 from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
@@ -187,6 +188,37 @@ class NotationBar(QWidget):
 
 
 # ====================================================================== figure panel
+# ---------------------------------------------------------------- column meanings (F-031)
+TERMINAL_WORDS = {"gate": "gate", "drain": "drain", "source": "source", "body": "body", "top": "top electrode",
+                  "bottom": "bottom electrode"}
+
+
+def column_meaning(c, df, is_formula: bool) -> tuple[str, str]:
+    """Plain words for the 'What it is' column and its tooltip (F-031: the PI asked what 'Run' is)."""
+    conf = f"recognised with {c.confidence * 100:.0f}% confidence from the name, unit and values"
+    if is_formula:
+        return "ƒ formula column", "computed from other columns (Formula columns...)"
+    if c.name in ("Run", "Cycle") and c.name in df.columns and df.attrs.get("runs"):
+        n = df[c.name].nunique()
+        word = "measurement repeat" if c.name == "Run" else "cycle of the measurement"
+        return (f"{word} no. (1-{n})",
+                f"The Keithley file holds {n} repeats of this test (sheets Data, Append1, Append2 ...); this column "
+                f"numbers them. Role 'Series by' draws one curve per {c.name.lower()}; the sheet list above the "
+                "table picks one repeat or all.")
+    if c.role == "constant":
+        v = df[c.name].dropna()
+        val = f" {v.iloc[0]:g} {c.unit}".rstrip() if len(v) and pd.api.types.is_numeric_dtype(v) else ""
+        return f"constant{val}", "the same value in every row (e.g. the fixed drain voltage); not plotted by itself"
+    if c.role == "flag":
+        return "0/1 flag", "only 0 and 1 (e.g. compliance hit); not plotted by itself"
+    if c.quantity == "category":
+        return "names (categories)", "text values: used as names on the X axis or as series"
+    q = c.quantity if c.quantity != "unknown" else "unknown quantity"
+    t = TERMINAL_WORDS.get(getattr(c, "terminal", None) or "")
+    unit = f" ({c.unit})" if c.unit else ""
+    return f"{t + ' ' if t else ''}{q}{unit}", conf
+
+
 # ---------------------------------------------------------------- annotations (O-003)
 ANN_KINDS = {"texts": "Text", "ref_lines": "Line", "shades": "Shade", "arrows": "Arrow"}
 TEXT_SIZES = [("label size", "label"), ("small", "small"), ("legend size", "legend"), ("title size", "title")]
@@ -444,13 +476,15 @@ class AxesGrid(QGroupBox):
     """One grid for all axes: rows = property, columns = X | Y | Y right."""
     changed = Signal(str, dict)
 
-    PROPS = ["Title", "Scale", "From / To", "Step / minor", "Dec. / rev. / colour", "|value|"]
+    PROPS = ["Title", "Scale", "From / To", "Step / minor", "Numbers / dec.", "Rev. / colour / gap", "|value|"]
+    FORMATS = [("numbers: auto", None), ("0.001", "decimal"), ("1E−3", "sci"), ("10⁻³", "pow10")]
 
     def __init__(self):
         super().__init__("Axes")
         g = QGridLayout(self)
         g.setHorizontalSpacing(6)
         self.w: dict[str, dict] = {}
+        self._timers: dict[str, QTimer] = {}
         for c, (name, key) in enumerate((("X", "x"), ("Y", "y"), ("Y right", "y2"))):
             g.addWidget(QLabel(f"<b>{name}</b>"), 0, c + 1, alignment=Qt.AlignCenter)
             d = {
@@ -460,13 +494,20 @@ class AxesGrid(QGroupBox):
                 "minor": QSpinBox(), "decimals": QSpinBox(),
                 "reverse": QCheckBox(), "color": ColorButton(None),
                 "absolute": _combo([("auto", None), ("|value| on", True), ("off (signed)", False)]),
+                "format": _combo(self.FORMATS), "numbers": QCheckBox("show"),
+                "gap": _auto_spin(0, 40, 0.5, 1, " mm"),
             }
+            d["numbers"].setChecked(True)
+            d["numbers"].setToolTip("tick numbers on this axis (off: ticks only)")
+            d["format"].setToolTip("tick numbers as 0.001, 1E−3 (Origin's scientific) or 10⁻³; auto = 10ⁿ on log axes")
+            d["gap"].setToolTip("distance from the frame to the axis title, mm (auto = rule value)")
             d["title"].setPlaceholderText("auto")
             for k in ("from", "to", "major"):
                 d[k].setPlaceholderText("auto")
             for k in ("from", "to"):
                 d[k].setToolTip("type a number and press Enter to fix this end; clear it for automatic")
-            d["major"].setToolTip("major tick step (e.g. 1, 10, 100); clear it for automatic")
+            d["major"].setToolTip("major tick step (e.g. 1, 10, 100); on a log axis: decades between "
+                                  "labels (1, 2, 3); clear it for automatic")
             d["minor"].setToolTip("minor ticks between majors")
             d["decimals"].setToolTip("decimals of tick labels")
             d["reverse"].setToolTip("reverse axis")
@@ -484,12 +525,23 @@ class AxesGrid(QGroupBox):
                     h.addWidget(x)
                 return box
             cells = [d["title"], d["scale"], pair(d["from"], d["to"]), pair(d["major"], d["minor"]),
-                     pair(d["decimals"], d["reverse"], d["color"]), d["absolute"]]
+                     pair(d["format"], d["decimals"], d["numbers"]), pair(d["reverse"], d["color"], d["gap"]),
+                     d["absolute"]]
             for r, cell in enumerate(cells):
                 g.addWidget(cell, r + 1, c + 1)
-            d["title"].editingFinished.connect(lambda k=key: self._emit(k))
-            for k2 in ("from", "to", "major"):
-                d[k2].editingFinished.connect(lambda k=key: self._emit(k))
+            # F-029: typed values apply by themselves 0.7 s after the last key (Enter / leaving the box: at once)
+            t = QTimer(self)
+            t.setSingleShot(True)
+            t.setInterval(700)
+            t.timeout.connect(lambda k=key: self._emit(k))
+            self._timers[key] = t
+            for k2 in ("title", "from", "to", "major"):
+                d[k2].textEdited.connect(lambda _=None, tt=t: tt.start())
+                d[k2].editingFinished.connect(lambda k=key, tt=t: (tt.stop(), self._emit(k)))
+            d["format"].currentIndexChanged.connect(lambda _=0, k=key: self._emit(k))
+            d["numbers"].toggled.connect(lambda _=False, k=key: self._emit(k))
+            d["gap"].valueChanged.connect(lambda _=0, k=key: self._emit(k))
+            d["gap"].setKeyboardTracking(False)
             d["scale"].currentIndexChanged.connect(lambda _=0, k=key: self._emit(k))
             d["absolute"].currentIndexChanged.connect(lambda _=0, k=key: self._emit(k))
             d["minor"].valueChanged.connect(lambda _=0, k=key: self._emit(k))
@@ -515,21 +567,62 @@ class AxesGrid(QGroupBox):
     def values(self, key) -> dict:
         d = self.w[key]
         lo, hi = _num(d["from"].text()), _num(d["to"].text())
-        if (lo is None) != (hi is None):   # F-020: one end typed -> the other end keeps its automatic value
-            lo = lo if lo is not None else _num(d["from"].placeholderText())
-            hi = hi if hi is not None else _num(d["to"].placeholderText())
+        # F-020/F-029: one end typed -> the other end stays automatic (it follows the data)
+        rng = None if (lo is None and hi is None) or (lo is not None and lo == hi) else (lo, hi)
         return {"title": d["title"].text().strip() or None,
                 "scale": d["scale"].currentData(),
-                "range": (lo, hi) if lo is not None and hi is not None and lo != hi else None,
+                "range": rng,
                 "major": _num(d["major"].text()),
                 "minor": None if d["minor"].value() < 0 else d["minor"].value(),
                 "decimals": None if d["decimals"].value() < 0 else d["decimals"].value(),
                 "reverse": d["reverse"].isChecked() or None,
                 "color": d["color"].color,
-                "absolute": d["absolute"].currentData()}
+                "absolute": d["absolute"].currentData(),
+                "format": d["format"].currentData(),
+                "tick_labels": None if d["numbers"].isChecked() else False,
+                "title_offset_mm": _auto_value(d["gap"])}
 
     def _emit(self, key):
+        d = self.w[key]
+        bad = False
+        for k in ("from", "to", "major"):        # a number still being typed ("1e-") waits; a wrong one is red
+            txt = d[k].text().strip()
+            wrong = bool(txt) and _num(txt) is None
+            d[k].setStyleSheet("border: 1px solid #c00;" if wrong else "")
+            bad = bad or wrong
+        if bad:
+            return
         self.changed.emit(key, self.values(key))
+
+    def set_values(self, key, a: dict):
+        """F-029: the grid shows the settings in force (yours, a preset's, a re-opened figure's); automatic
+        values stay grey placeholders. A box being typed in is left alone."""
+        d = self.w[key]
+        widgets = [x for x in d.values()]
+        for x in widgets:
+            x.blockSignals(True)
+        try:
+            def put(edit, val):
+                if not edit.hasFocus():
+                    edit.setText("" if val is None else (f"{val:g}" if isinstance(val, (int, float)) else str(val)))
+            put(d["title"], a.get("title") if a.get("title_user") else None)
+            rng = a.get("range")
+            put(d["from"], rng[0] if rng else None)
+            put(d["to"], rng[1] if rng else None)
+            put(d["major"], a.get("major"))
+            d["scale"].setCurrentIndex(max(0, d["scale"].findData(a.get("scale"))))
+            d["absolute"].setCurrentIndex(max(0, d["absolute"].findData(a.get("absolute"))))
+            d["format"].setCurrentIndex(max(0, d["format"].findData(a.get("format"))))
+            d["minor"].setValue(-1 if a.get("minor") is None else int(a["minor"]))
+            d["decimals"].setValue(-1 if a.get("decimals") is None else int(a["decimals"]))
+            d["reverse"].setChecked(bool(a.get("reverse")))
+            d["numbers"].setChecked(a.get("tick_labels") is not False)
+            gap = a.get("title_offset_mm")
+            d["gap"].setValue(d["gap"].minimum() if gap is None else float(gap))
+            d["color"].set_color(a.get("color"))
+        finally:
+            for x in widgets:
+                x.blockSignals(False)
 
     def show_auto(self, key, axis, limits=None):
         """Placeholders show what the renderer chose automatically."""
@@ -567,6 +660,13 @@ class AxesGrid(QGroupBox):
             d["reverse"].setChecked(False)
             d["reverse"].blockSignals(False)
             d["color"].set_color(None)
+            for k, reset in (("format", lambda w: w.setCurrentIndex(0)), ("numbers", lambda w: w.setChecked(True)),
+                             ("gap", lambda w: w.setValue(w.minimum()))):
+                d[k].blockSignals(True)
+                reset(d[k])
+                d[k].blockSignals(False)
+            for k in ("from", "to", "major"):
+                d[k].setStyleSheet("")
 
 
 # ====================================================================== presets panel
@@ -770,11 +870,11 @@ class MainWindow(QMainWindow):
         top.addWidget(self.swap_btn)
         cb.addLayout(top)
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["Column", "Quantity", "Role", "Guess"])
+        self.table.setHorizontalHeaderLabels(["Column", "Quantity", "Role", "What it is"])
         self.table.setColumnHidden(1, True)   # F-022 (PI): quantity stays automatic; changing it confused the plot
         hh = self.table.horizontalHeader()
-        for col, mode in ((0, QHeaderView.Stretch), (1, QHeaderView.Fixed),
-                          (2, QHeaderView.Fixed), (3, QHeaderView.Fixed)):
+        for col, mode in ((0, QHeaderView.Interactive), (1, QHeaderView.Fixed),
+                          (2, QHeaderView.Fixed), (3, QHeaderView.Stretch)):   # F-031: room for "What it is"
             hh.setSectionResizeMode(col, mode)
         self.table.setColumnWidth(1, 118)   # cell widgets are not measured by ResizeToContents
         self.table.setColumnWidth(2, 96)
@@ -788,6 +888,16 @@ class MainWindow(QMainWindow):
         gv.addWidget(self.axes)
         plots_box = QGroupBox("Plots (one row per plotted column)")
         pb = QVBoxLayout(plots_box)
+        scope_row = QHBoxLayout()
+        self.scope_box = _combo([("change: this row only", "row"),
+                                 ("change: same column in every run (e.g. all I_D)", "column"),
+                                 ("change: every curve of the same run (e.g. Run 1)", "run"),
+                                 ("change: all rows", "all")])
+        self.scope_box.setToolTip("F-030: settings changed in one row (show, type, colour, symbol, size, line, "
+                                  "fit, More) go to these rows too; legend texts stay per row")
+        scope_row.addWidget(self.scope_box)
+        scope_row.addStretch()
+        pb.addLayout(scope_row)
         self.plots = QTableWidget(0, 11)
         self.plots.setHorizontalHeaderLabels(["Show", "Plot", "Type", "Colour", "Symbol", "Fill", "Size",
                                               "Line", "Width", "Fit", "More"])
@@ -962,6 +1072,7 @@ class MainWindow(QMainWindow):
         self.populate_columns()
         self.populate_data()
         self.refresh(structure=True)
+        self.sync_widgets()              # F-029: panels show the size/frame/axes actually used
         from ..io import importers
         imp = self.session.df.attrs.get("importer")
         if imp:
@@ -1020,13 +1131,15 @@ class MainWindow(QMainWindow):
             r = _combo([(ROLE_LABELS[k], k) for k in ROLES], self.session.roles.get(c.name, "none"))
             r.currentIndexChanged.connect(lambda _=0, col=c.name, w=r: self.on_role(col, w.currentData()))
             self.table.setCellWidget(i, 2, r)
-            why = ("ƒ formula" if c.name in self.session.formulas else
-                   "constant" if c.role == "constant" else "0/1 flag" if c.role == "flag" else
-                   f"{c.confidence * 100:.0f}%")
+            why, tip = column_meaning(c, self.session.df, c.name in self.session.formulas)
             g = QTableWidgetItem(why)
+            g.setToolTip(tip)
+            item.setToolTip(tip)
             g.setFlags(g.flags() & ~Qt.ItemIsEditable)
             self.table.setItem(i, 3, g)
         self.table.setFixedHeight(min(28 + 30 * len(cols), 240))
+        fm = self.table.fontMetrics()
+        self.table.setColumnWidth(0, min(max([fm.horizontalAdvance(c.name) + 18 for c in cols] + [90]), 220))
         self._building = False
 
     def sync_roles(self):
@@ -1207,15 +1320,38 @@ class MainWindow(QMainWindow):
             self._building = True
             kind_box.setCurrentIndex(kind_box.findData("scatter"))
             self._building = False
-        self.session.set_series(key, **kw)
-        self.timer.start()
+        for k in self._scope_keys(key):
+            self.session.set_series(k, **kw)
+        self._after_series_change()
 
     def on_series(self, key, **kw):
         if self._building:
             return
         self.push_undo()
-        self.session.set_series(key, **kw)
-        self.timer.start()
+        for k in self._scope_keys(key):
+            self.session.set_series(k, **kw)
+        self._after_series_change()
+
+    def _scope_keys(self, key) -> list[str]:
+        """F-030: the rows a change goes to - this row, the same column in every run, the same run, or all."""
+        spec = self.session.spec
+        scope = self.scope_box.currentData() if hasattr(self, "scope_box") else "row"
+        if spec is None or scope == "row":
+            return [key]
+        me = next((s for s in spec.series if series_key(s) == key), None)
+        if me is None:
+            return [key]
+        run = tuple((c.col, str(c.value)) for c in me.where)
+        pick = {"column": lambda s: s.y == me.y,
+                "run": lambda s: tuple((c.col, str(c.value)) for c in s.where) == run,
+                "all": lambda s: True}[scope]
+        return [series_key(s) for s in spec.series if pick(s)] or [key]
+
+    def _after_series_change(self):
+        if self.scope_box.currentData() == "row":
+            self.timer.start()
+        else:                                    # other rows changed too: rebuild the table to show them
+            self.refresh(structure=True)
 
     # ------------------------------------------------------------ figure panel / axes / legend
     def on_figure(self):
@@ -1472,6 +1608,8 @@ class MainWindow(QMainWindow):
                           f"{res.canvas_mm[0]:.1f} × {res.canvas_mm[1]:.1f} mm · "
                           f"{self.session.size.base_pt:g} pt · {zoom_txt}")
         spec = self.session.spec
+        for key in ("x", "y", "y2"):
+            self.axes.set_values(key, self.session.axis.get(key, {}))
         self.axes.show_auto("x", spec.x, res.limits.get("x"))
         self.axes.show_auto("y", spec.y, res.limits.get("y"))
         self.axes.show_auto("y2", spec.y2, res.limits.get("y2"))
@@ -1672,23 +1810,8 @@ class MainWindow(QMainWindow):
         """Put the session's settings back into the panels (after undo, redo or re-open)."""
         self._building = True
         s = self.session
-        for key, d in self.axes.w.items():
-            a = s.axis.get(key, {})
-            for wdg in d.values():
-                wdg.blockSignals(True)
-            d["title"].setText(a.get("title", "") if a.get("title_user") else "")
-            rng = a.get("range")
-            d["from"].setText("" if not rng else f"{rng[0]:g}")
-            d["to"].setText("" if not rng else f"{rng[1]:g}")
-            d["major"].setText("" if a.get("major") is None else f"{a['major']:g}")
-            d["scale"].setCurrentIndex(max(d["scale"].findData(a.get("scale")), 0))
-            d["absolute"].setCurrentIndex(max(d["absolute"].findData(a.get("absolute")), 0))
-            d["minor"].setValue(-1 if a.get("minor") is None else a["minor"])
-            d["decimals"].setValue(-1 if a.get("decimals") is None else a["decimals"])
-            d["reverse"].setChecked(bool(a.get("reverse")))
-            d["color"].set_color(a.get("color"))
-            for wdg in d.values():
-                wdg.blockSignals(False)
+        for key in self.axes.w:
+            self.axes.set_values(key, s.axis.get(key, {}))
         fp = self.figure_panel
         for wdg in (fp.mode, fp.base, fp.cw, fp.ch, fp.fw, fp.fh, fp.fl, fp.ft, fp.line, fp.major, fp.minor, fp.tdir):
             wdg.blockSignals(True)
@@ -1761,10 +1884,12 @@ class MainWindow(QMainWindow):
         self.session.apply_preset(preset)
         self.update_file_label()
         if self.session.path is None:
+            self.sync_widgets()          # F-029: Figure panel shows the preset's size even before a file
             return
         self.axes.clear()
         self.sync_roles()
         self.refresh(structure=True)
+        self.sync_widgets()
 
     def save_preset(self, name):
         if self.session.path is None:

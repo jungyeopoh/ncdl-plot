@@ -1,0 +1,87 @@
+"""PI 11/24 15:37: axes apply while typing and show the settings in force (F-029); change plot rows together
+(F-030); say what each column is, e.g. Run (F-031)."""
+import os
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from ncdlplot.gui.main_window import MainWindow  # noqa: E402
+from ncdlplot.gui.session import series_key  # noqa: E402
+
+SYN = Path(__file__).resolve().parents[1] / "samples" / "synthetic"
+
+
+def _window():
+    app = QApplication.instance() or QApplication([])
+    w = MainWindow()
+    w.show()
+    w.load_file(SYN / "keithley_transfer_like.xls")
+    app.processEvents()
+    return app, w
+
+
+def test_axis_edits_apply_without_enter_and_wrong_numbers_wait():
+    app, w = _window()
+    d = w.axes.w["x"]
+    d["title"].setFocus()
+    QTest.keyClicks(d["title"], "Gate voltage (V)")
+    QTest.qWait(1200)
+    assert w.session.spec.x.title == "Gate voltage (V)"
+    d["from"].setFocus()
+    QTest.keyClicks(d["from"], "1e-")
+    QTest.qWait(1000)
+    assert w.session.spec.x.range is None and "c00" in d["from"].styleSheet()
+    QTest.keyClick(d["from"], Qt.Key_Backspace)
+    QTest.keyClick(d["from"], Qt.Key_Backspace)
+    QTest.keyClick(d["from"], Qt.Key_Backspace)
+    QTest.keyClicks(d["from"], "-5")
+    QTest.qWait(1000)
+    assert w.session.spec.x.range[0] == -5.0
+    w.close()
+
+
+def test_log_step_means_decades_and_number_formats():
+    app, w = _window()
+    w.session.set_axis("y", scale="log", major=2, format="sci")
+    w.refresh()
+    labels = [t for _, t in w.session.result.tick_labels["y"]]
+    assert all("E" in t for t in labels) and len(labels) >= 3
+    ex = [int(t.split("E")[1].replace("−", "-")) for t in labels]
+    assert all(b - a == 2 for a, b in zip(ex, ex[1:]))
+    assert w.axes.w["y"]["format"].currentData() == "sci" and w.axes.w["y"]["major"].text() == "2"
+    w.session.set_axis("x", format="pow10", tick_labels=False)
+    w.refresh()
+    assert all(t == "" for _, t in w.session.result.tick_labels["x"]) and not w.axes.w["x"]["numbers"].isChecked()
+    w.close()
+
+
+def test_change_together_by_column_and_by_run():
+    app, w = _window()
+    series = w.session.spec.series
+    ig = [s for s in series if s.y.startswith("Gate")]
+    assert len(ig) >= 2
+    w.scope_box.setCurrentIndex(w.scope_box.findData("column"))
+    w.on_series(series_key(ig[0]), visible=False)                 # one click hides I_G of every run
+    assert all(not s.visible for s in w.session.spec.series if s.y.startswith("Gate"))
+    assert all(s.visible for s in w.session.spec.series if not s.y.startswith("Gate"))
+    w.scope_box.setCurrentIndex(w.scope_box.findData("run"))
+    first = w.session.spec.series[0]
+    w.on_series(series_key(first), color="#123456")
+    run = tuple((c.col, str(c.value)) for c in first.where)
+    for s in w.session.spec.series:
+        same = tuple((c.col, str(c.value)) for c in s.where) == run
+        assert (s.color == "#123456") == same
+    w.close()
+
+
+def test_run_column_says_what_it_is():
+    app, w = _window()
+    rows = {w.table.item(i, 0).text(): w.table.item(i, 3).text() for i in range(w.table.rowCount())}
+    assert rows["Run"].startswith("measurement repeat no.")
+    assert "gate" in rows["GateV"] and "voltage" in rows["GateV"]
+    assert "Append" in w.table.item(list(rows).index("Run"), 3).toolTip()
+    w.close()

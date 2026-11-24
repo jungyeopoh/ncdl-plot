@@ -45,3 +45,6 @@ CI fix, Korean manual. B-024 dropped (PI adds arrows in PPT). Default style valu
 4. F-016 (one file per figure): PI delegated the choices (09:13). Step 1 .ncdl done (ncdlplot/io/bundle.py);
    step 2 done for PNG (Session.export embeds the .ncdl; dropping the PNG re-opens it); left: SVG, clipboard copy; step 3: .pptx round trip (find NCDL images in ppt/media, edit, write a
    new .pptx with the image replaced); step 4: projects with several figures.
+
+- 2026-11-24 17:10 (CAU-13): PI UI round 2 (15:37) done: F-029 axes, F-030 change together, F-031 column meanings.
+  No builds unless the PI asks (15:37). Open: P-6/P-7/P-8 await PI pick; formula columns later (PI); O-005, O-006, O-011.

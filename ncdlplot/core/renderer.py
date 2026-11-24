@@ -247,11 +247,27 @@ def draw_sweep_arrows(ax, x, y, color, lw, k) -> int:
 
 
 # ---------------------------------------------------------------- axes
+def _setup_auto_ends(a: Axis, data_lo: float, data_hi: float, positive_lo: float) -> tuple[float, float]:
+    """The range the axis would get with no range set (for the end the user left empty)."""
+    if a.scale == "log":
+        if not math.isfinite(positive_lo):
+            return 1e-3, 1.0
+        return T.log_range(positive_lo, data_hi)
+    if not (math.isfinite(data_lo) and math.isfinite(data_hi)):
+        return 0.0, 1.0
+    lo, hi, _ = T.nice_range(data_lo, data_hi)
+    return lo, hi
+
+
 def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positive_lo: float, warns: list,
                 headroom: bool = False):
     axis = ax.xaxis if which == "x" else ax.yaxis
     set_scale = ax.set_xscale if which == "x" else ax.set_yscale
     set_lim = ax.set_xlim if which == "x" else ax.set_ylim
+    if a.range and (a.range[0] is None or a.range[1] is None):
+        auto = _setup_auto_ends(a, data_lo, data_hi, positive_lo)    # F-029: the other end stays automatic
+        a = a.model_copy(update={"range": (a.range[0] if a.range[0] is not None else auto[0],
+                                           a.range[1] if a.range[1] is not None else auto[1])})
     if a.scale == "log":
         set_scale("log")
         if a.range:
@@ -265,10 +281,13 @@ def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positiv
             warns.append(f"{which}: log range must be > 0; using 1e-12")
             lo = 1e-12
         span_dec = math.log10(hi / lo)
-        every = 1 if span_dec <= 8 else 2
+        every = max(1, int(round(a.major))) if a.major else (1 if span_dec <= 8 else 2)   # F-029: decades
         majors = T.log_majors(lo, hi, every)
         minors = T.log_minors(lo, hi) if span_dec <= 8 else []
-        labels = [T.format_log(v) for v in majors]
+        if every > 1 and span_dec <= 8:       # decades without a label get a minor tick
+            minors = sorted(set(minors) | (set(T.log_majors(lo, hi, 1)) - set(majors)))
+        fmt = {"sci": T.format_sci, "decimal": T.format_decimal_any}.get(a.format)
+        labels = [fmt(v, a.decimals) if fmt else T.format_log(v) for v in majors]
         step = None
     else:
         if a.range:
@@ -290,7 +309,12 @@ def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positiv
         n_minor = 1 if a.minor is None else a.minor
         minors = T.linear_minors(lo, hi, step, n_minor, first=majors[0] if majors else None)
         dec = a.decimals if a.decimals is not None else T.decimals_for(majors, step)
-        labels = [T.format_linear(v, dec) for v in majors]
+        if a.format == "sci":
+            labels = [T.format_sci(v, a.decimals) for v in majors]
+        elif a.format == "pow10":
+            labels = [T.format_pow10(v, a.decimals) for v in majors]
+        else:
+            labels = [T.format_linear(v, dec) for v in majors]
     set_lim((hi, lo) if a.reverse else (lo, hi))
     axis.set_major_locator(FixedLocator(majors))
     axis.set_major_formatter(FixedFormatter(labels if a.tick_labels else [""] * len(majors)))

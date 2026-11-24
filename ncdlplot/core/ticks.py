@@ -126,6 +126,37 @@ def log_minors(lo: float, hi: float) -> list[float]:
     return out
 
 
+def format_sci(v: float, decimals: int | None = None) -> str:
+    """Origin's 'Scientific' tick label: 1E-8, 2.5E3, 0 (F-029)."""
+    if v == 0:
+        return "0"
+    e = int(math.floor(math.log10(abs(v)) + EPS))
+    m = v / 10.0 ** e
+    txt = f"{m:.{decimals}f}" if decimals is not None else f"{m:.3g}"
+    if decimals is None and "." in txt:
+        txt = txt.rstrip("0").rstrip(".")
+    return f"{txt}E{e}".replace("-", "−")
+
+
+def format_pow10(v: float, decimals: int | None = None) -> str:
+    """10^-3 or 2.5×10^-3 as math text (F-029)."""
+    if v == 0:
+        return "0"
+    e = int(math.floor(math.log10(abs(v)) + EPS))
+    m = v / 10.0 ** e
+    if abs(m - round(m)) < 1e-9 and round(m) in (1, -1):
+        return (r"$-10^{%d}$" if m < 0 else r"$10^{%d}$") % e
+    mt = f"{m:.{decimals}f}" if decimals is not None else f"{m:.3g}"
+    return r"$%s\times10^{%d}$" % (mt.replace("-", "−"), e)
+
+
+def format_decimal_any(v: float, decimals: int | None = None) -> str:
+    """Plain number for any size (log axes as 0.001, 0.01 ... 100)."""
+    if decimals is None:
+        decimals = max(0, -int(math.floor(math.log10(abs(v)) + EPS))) if v else 0
+    return format_linear(v, decimals)
+
+
 def format_log(v: float) -> str:
     n = int(round(math.log10(v)))
     return r"$10^{%d}$" % n

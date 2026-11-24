@@ -307,7 +307,8 @@ def test_round1_feedback_figure_axes_export(app, tmp_path):
     d["from"].setText("-10")
     w.on_axis("x", w.axes.values("x"))
     w.refresh()
-    assert w.session.spec.x.range == (-10.0, 20.0)
+    assert w.session.spec.x.range == (-10.0, None)                     # F-029: the other end stays automatic
+    assert tuple(w.session.result.ax.get_xlim()) == (-10.0, 20.0)
     files = w.export_to(tmp_path / "fig.pdf", ("pdf",))                 # F-025
     assert (tmp_path / "fig.pdf").exists() and not (tmp_path / "fig.png").exists()
     assert any(f.suffix == ".pdf" for f in files)

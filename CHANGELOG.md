@@ -1,6 +1,12 @@
 # Changelog
 
 ## 0.1.0.dev10 (2026-11-24, nightly, Origin parity from the PI's figure sets)
+- Axes panel (F-029): changes apply while typing (no Enter), wrong numbers turn red; the grid shows what a preset
+  or file set; only one range end typed keeps the other automatic; Step on a log axis = decades between labels;
+  number format per axis (auto / 0.001 / 1E-3 / 10^-3), numbers on/off, title gap in mm.
+- Plots table (F-030): "change:" this row / same column in every run (all I_D) / same run / all rows.
+- Data columns (F-031): "What it is" says what each column holds ("gate current (A)", "measurement repeat no.").
+- Figure panel shows the preset's canvas, frame and font after choosing a preset or opening a file.
 - Legend: exact place in mm from the frame corner, border on/off, fill white / none / any colour (F-027).
 - Histogram with a normal curve and "Mean / Standard deviation" box; Gauss peak fit; histogram in % (O-001).
 - Box charts: one box per X value, box + points, one box per column; row number as X when none chosen (O-002).

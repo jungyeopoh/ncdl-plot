@@ -93,7 +93,7 @@ class Series(Strict):
 class Axis(Strict):
     title: str = ""
     scale: Literal["linear", "log"] = "linear"
-    range: Optional[tuple[float, float]] = None
+    range: Optional[tuple[Optional[float], Optional[float]]] = None   # F-029: one end None = that end automatic
     major: Optional[float] = None
     first_major: Optional[float] = None
     minor: Optional[int] = None
@@ -103,6 +103,9 @@ class Axis(Strict):
     title_offset_mm: Optional[float] = None
     color: Optional[str] = None            # title, tick labels and ticks of this axis (dual-Y colouring)
     absolute: Optional[bool] = None        # F-011: |value| for every series on this axis (None = per series)
+    # F-029: tick numbers as 0.001 (decimal), 1E-3 (sci, Origin's scientific) or 10^-3 (pow10); auto = decimal on
+    # linear axes, 10^n on log axes. On a log axis `major` is the number of decades between labelled ticks.
+    format: Literal["auto", "decimal", "sci", "pow10"] = "auto"
 
 
 class FrameStyle(Strict):
