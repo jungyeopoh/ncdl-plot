@@ -321,6 +321,38 @@ class AnnotationDialog(QDialog):
 
 
 
+class SeriesMoreDialog(QDialog):
+    """Line joining, symbol outline colour and error bars of one curve (Origin Plot Details, less used tabs)."""
+    def __init__(self, s, columns: list[str], parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(f"More for {s.label or s.y}")
+        f = QFormLayout(self)
+        self.connect_box = _combo([("straight", "straight"), ("spline (smooth)", "spline"), ("step", "step")],
+                                  s.connect)
+        self.edge = ColorButton(s.marker_edge_color, allow_auto=True)
+        errs = [("—", None)] + [(c, c) for c in columns if c not in (s.x, s.y)]
+        self.yerr = _combo(errs, s.yerr)
+        self.xerr = _combo(errs, s.xerr)
+        self.style = _combo([("bars", "bars"), ("shaded band (y ± error)", "band")], s.error_style)
+        self.cap = _auto_spin(0, 20, 0.5, 1)
+        if s.error_cap is not None:
+            self.cap.setValue(s.error_cap)
+        for lab, w in (("Line joins points by", self.connect_box), ("Symbol outline colour", self.edge),
+                       ("Y error (±) column", self.yerr), ("X error (±) column", self.xerr),
+                       ("Errors drawn as", self.style), ("Cap length (pt)", self.cap)):
+            f.addRow(lab, w)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        f.addRow(bb)
+
+    def values(self) -> dict:
+        return {"connect": self.connect_box.currentData(), "marker_edge_color": self.edge.color,
+                "yerr": self.yerr.currentData(), "xerr": self.xerr.currentData(),
+                "error_style": self.style.currentData(), "error_cap": _auto_value(self.cap)}
+
+
+
 class FigurePanel(QGroupBox):
     """Canvas, frame size/position (Origin page/layer), base font, frame line and ticks."""
     changed = Signal()
@@ -756,9 +788,9 @@ class MainWindow(QMainWindow):
         gv.addWidget(self.axes)
         plots_box = QGroupBox("Plots (one row per plotted column)")
         pb = QVBoxLayout(plots_box)
-        self.plots = QTableWidget(0, 10)
+        self.plots = QTableWidget(0, 11)
         self.plots.setHorizontalHeaderLabels(["Show", "Plot", "Type", "Colour", "Symbol", "Fill", "Size",
-                                              "Line", "Width", "Fit"])
+                                              "Line", "Width", "Fit", "More"])
         self.plots.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.plots.verticalHeader().setVisible(False)
         self.plots.setItemDelegateForColumn(1, RichTextDelegate(self.plots))
@@ -1122,6 +1154,10 @@ class MainWindow(QMainWindow):
             fit.setToolTip("least-squares fit, drawn dashed; parameters in a box on the figure and in Checks")
             fit.currentIndexChanged.connect(lambda _=0, k=key, w=fit, row=i: self.on_fit(k, w.currentData(), row))
             self.plots.setCellWidget(i, 9, fit)
+            more = QPushButton("…")
+            more.setToolTip("line joining (straight / spline / step), symbol outline colour, error bars or band")
+            more.clicked.connect(lambda _=False, k=key: self.series_more(k))
+            self.plots.setCellWidget(i, 10, more)
         self.plots.resizeColumnsToContents()
         fm = self.plots.horizontalHeader().fontMetrics()
         for c in range(self.plots.columnCount()):   # widget columns: as wide as their widgets need
@@ -1366,6 +1402,16 @@ class MainWindow(QMainWindow):
         del self.session.annotations[kind][i]
         self.populate_annotations()
         self.refresh()
+
+    def series_more(self, key):
+        """O-007/008/009: the less common curve settings in one small dialog."""
+        s = next((x for x in self.session.spec.series if series_key(x) == key), None)
+        if s is None:
+            return
+        dlg = SeriesMoreDialog(s, [str(c) for c in self.session.df.columns], self)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        self.on_series(key, **dlg.values())
 
     def _sync_legend_controls(self, spec, res):
         """Legend widgets show the figure's legend (also after a preset or a figure file)."""

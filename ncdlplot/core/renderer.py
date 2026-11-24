@@ -84,9 +84,9 @@ def mpl_linestyle(style):
     return (0, tuple(style))
 
 
-def _marker_kw(color, marker, size, mew, fill):
+def _marker_kw(color, marker, size, mew, fill, edge=None):
     kw = dict(marker=marker if marker != "none" else "None", markersize=size, markeredgewidth=mew,
-              markeredgecolor=color)
+              markeredgecolor=edge or color)
     if marker in ("+", "x"):
         kw["markerfacecolor"] = color
     elif fill == "white":
@@ -126,11 +126,13 @@ def legend_handle(item, k):
     if item.kind in ("bar", "box"):
         return Patch(**_bar_kw(item, k))
     if item.kind == "scatter":
-        return Line2D([], [], ls="None", **_marker_kw(item.color, item.marker, ms, mew, item.marker_fill))
+        return Line2D([], [], ls="None", **_marker_kw(item.color, item.marker, ms, mew, item.marker_fill,
+                                                      getattr(item, "marker_edge_color", None)))
     if item.kind == "line":
         return Line2D([], [], ls=mpl_linestyle(item.line_style), lw=lw, color=item.color, marker="None")
     return Line2D([], [], ls=mpl_linestyle(item.line_style), lw=lw, color=item.color,
-                  **_marker_kw(item.color, item.marker, ms, mew, item.marker_fill))
+                  **_marker_kw(item.color, item.marker, ms, mew, item.marker_fill,
+                               getattr(item, "marker_edge_color", None)))
 
 
 def auto_entries(spec: FigureSpec) -> list[LegendEntry]:
@@ -149,7 +151,8 @@ def auto_entries(spec: FigureSpec) -> list[LegendEntry]:
             e.setdefault("color", s.color)
         if s.kind in ("scatter", "line+symbol"):
             e.update(has_mark=True, marker=s.marker, marker_size=s.marker_size,
-                     marker_edge_width=s.marker_edge_width, marker_fill=s.marker_fill, color=s.color)
+                     marker_edge_width=s.marker_edge_width, marker_fill=s.marker_fill, color=s.color,
+                     marker_edge_color=s.marker_edge_color)
     out = []
     for e in entries.values():
         kind = "line+symbol" if e["has_line"] and e["has_mark"] else ("line" if e["has_line"] else "scatter")
@@ -414,7 +417,7 @@ def draw(spec: FigureSpec, tables: dict[str, pd.DataFrame]) -> RenderResult:
         if s.y_offset and s.stat == "none":
             y = y + s.y_offset
         lw, ms, mew = _sizes(s, k)
-        mk = _marker_kw(s.color, s.marker, ms, mew, s.marker_fill)
+        mk = _marker_kw(s.color, s.marker, ms, mew, s.marker_fill, s.marker_edge_color)
         if s.stat == "cdf":    # B-015: sorted values vs cumulative probability (%), Hazen positions
             v = np.sort(y[np.isfinite(y)])
             x, y = v, (np.arange(1, v.size + 1) - 0.5) / max(v.size, 1) * 100
@@ -488,9 +491,15 @@ def draw(spec: FigureSpec, tables: dict[str, pd.DataFrame]) -> RenderResult:
                         m = _grow(m)
                     target.plot(np.where(m, x, np.nan), np.where(m, y, np.nan), ls=mpl_linestyle(seg.line_style),
                                 lw=lw, color=s.color, zorder=z, solid_capstyle="butt", dash_capstyle="butt")
+            elif s.connect != "straight":          # O-009
+                _draw_connected(target, s, x, y, lw, z, _logs(spec, target is ax2))
             else:
                 target.plot(x, y, ls=mpl_linestyle(s.line_style), lw=lw, color=s.color, zorder=z,
                             solid_capstyle="butt", dash_capstyle="butt")
+        elif s.connect != "straight":  # line+symbol with a spline / step line: line, then the symbols
+            z = s.z if s.z is not None else 3.5
+            _draw_connected(target, s, x, y, lw, z, _logs(spec, target is ax2))
+            target.plot(x[:: s.every], y[:: s.every], ls="None", zorder=z, **mk)
         else:  # line+symbol: line through all points, symbols every n-th (R-DATA-02)
             target.plot(x, y, ls=mpl_linestyle(s.line_style), lw=lw, color=s.color, markevery=s.every,
                         zorder=s.z if s.z is not None else 3.5, **mk)
@@ -873,21 +882,93 @@ def _unit_of(title: str) -> str:
     return m.group(1) if m else ""
 
 
-def _draw_errors(target, s: Series, df: pd.DataFrame, x, y, k: float, ms: float) -> np.ndarray | None:
-    """B-035: vertical ± error bars with caps in the series colour; returns y-e and y+e for the range."""
-    if not s.yerr or s.yerr not in df.columns or s.stat != "none":
+def _err_column(df: pd.DataFrame, s: Series, col: str | None, factor: float, n: int) -> np.ndarray | None:
+    if not col or col not in df.columns:
         return None
-    e = np.abs(df[s.yerr].to_numpy(dtype=float)[row_mask(df, s.where)] * s.y_factor)
-    if e.size != x.size:
+    e = np.abs(df[col].to_numpy(dtype=float)[row_mask(df, s.where)] * factor)
+    return e if e.size == n else None
+
+
+def _draw_errors(target, s: Series, df: pd.DataFrame, x, y, k: float, ms: float) -> np.ndarray | None:
+    """B-035 / O-007: ± error bars (y, and x when given) with caps in the series colour, or a shaded band
+    y ± error around the curve; returns y-e and y+e for the axis range."""
+    if s.stat != "none":
+        return None
+    ey = _err_column(df, s, s.yerr, s.y_factor, x.size)
+    ex = _err_column(df, s, s.xerr, s.x_factor, x.size)
+    if ey is None and ex is None:
         return None
     w = theme.AT15["ref_w"] * k
-    ok = np.isfinite(x) & np.isfinite(y) & np.isfinite(e)
+    zero = np.zeros_like(x)
+    ok = np.isfinite(x) & np.isfinite(y) & np.isfinite(ey if ey is not None else zero) & \
+        np.isfinite(ex if ex is not None else zero)
     bar = s.kind == "bar"      # on bars: black, drawn over the bar (a red bar with a red bar-error is invisible)
     color = theme.FRAME_COLOR if (bar and s.marker_fill == "filled") else s.color
     z = (s.z if s.z is not None else (2.5 if bar else 3)) + (0.1 if bar else -0.1)
-    target.errorbar(x[ok], y[ok], yerr=e[ok], fmt="none", ecolor=color, elinewidth=w, capthick=w,
-                    capsize=0.6 * ms, zorder=z)
-    return np.concatenate([y[ok] - e[ok], y[ok] + e[ok]])
+    if s.error_style == "band" and ey is not None and not bar:
+        order = np.argsort(x[ok], kind="stable") if s.kind == "scatter" else np.arange(int(ok.sum()))
+        xs_, lo, hi = x[ok][order], (y - ey)[ok][order], (y + ey)[ok][order]
+        target.fill_between(xs_, lo, hi, color=s.color, alpha=0.22, lw=0, zorder=z - 0.5)
+    else:
+        cap = s.error_cap if s.error_cap is not None else 0.6 * ms
+        target.errorbar(x[ok], y[ok], yerr=ey[ok] if ey is not None else None,
+                        xerr=ex[ok] if ex is not None else None, fmt="none", ecolor=color, elinewidth=w,
+                        capthick=w, capsize=cap, zorder=z)
+    if ey is None:
+        return None
+    return np.concatenate([y[ok] - ey[ok], y[ok] + ey[ok]])
+
+
+def _logs(spec: FigureSpec, right: bool) -> tuple[bool, bool]:
+    yax = spec.y2 if (right and spec.y2 is not None) else spec.y
+    return spec.x.scale == "log", yax.scale == "log"
+
+
+def _catmull_rom(px: np.ndarray, py: np.ndarray, n: int = 12) -> tuple[np.ndarray, np.ndarray]:
+    """Centripetal Catmull-Rom through the points (no overshoot loops): Origin's smooth 'Spline' look."""
+    keep = np.r_[True, (np.diff(px) != 0) | (np.diff(py) != 0)]
+    px, py = px[keep], py[keep]
+    if px.size < 3:
+        return px, py
+    P = np.column_stack([px, py])
+    P = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
+    out = []
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        t0 = 0.0
+        t1 = t0 + max(np.hypot(*(p1 - p0)) ** 0.5, 1e-12)
+        t2 = t1 + max(np.hypot(*(p2 - p1)) ** 0.5, 1e-12)
+        t3 = t2 + max(np.hypot(*(p3 - p2)) ** 0.5, 1e-12)
+        t = np.linspace(t1, t2, n, endpoint=False)[:, None]
+        a1 = (t1 - t) / (t1 - t0) * p0 + (t - t0) / (t1 - t0) * p1
+        a2 = (t2 - t) / (t2 - t1) * p1 + (t - t1) / (t2 - t1) * p2
+        a3 = (t3 - t) / (t3 - t2) * p2 + (t - t2) / (t3 - t2) * p3
+        b1 = (t2 - t) / (t2 - t0) * a1 + (t - t0) / (t2 - t0) * a2
+        b2 = (t3 - t) / (t3 - t1) * a2 + (t - t1) / (t3 - t1) * a3
+        out.append((t2 - t) / (t2 - t1) * b1 + (t - t1) / (t2 - t1) * b2)
+    out.append(P[-2][None, :])
+    c = np.vstack(out)
+    return c[:, 0], c[:, 1]
+
+
+def _draw_connected(target, s: Series, x, y, lw: float, z: float, logs: tuple[bool, bool]) -> None:
+    """O-009: the line of a curve as a smooth spline (on log axes in log space) or as steps (Origin 'Step Horz')."""
+    kw = dict(ls=mpl_linestyle(s.line_style), lw=lw, color=s.color, zorder=z, solid_capstyle="butt",
+              dash_capstyle="butt")
+    if s.connect == "step":
+        target.plot(x, y, drawstyle="steps-post", **kw)
+        return
+    xlog, ylog = logs
+    ok = np.isfinite(x) & np.isfinite(y) & ((x > 0) | (not xlog)) & ((y > 0) | (not ylog))
+    runs = np.split(np.arange(x.size), np.where(~ok)[0])
+    for idx in runs:
+        idx = idx[ok[idx]]
+        if idx.size < 2:
+            continue
+        tx = np.log10(x[idx]) if xlog else x[idx]
+        ty = np.log10(y[idx]) if ylog else y[idx]
+        cx, cy = _catmull_rom(tx, ty)
+        target.plot(10 ** cx if xlog else cx, 10 ** cy if ylog else cy, **kw)
 
 
 def _box_groups(s: Series, x, y, cats: list[str]) -> list[tuple[float, np.ndarray]]:

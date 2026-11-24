@@ -1,0 +1,52 @@
+"""O-007/008/009: spline and step lines, symbol outline colour, x errors, error band, cap length."""
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from ncdlplot.core.spec import Axis, DataSource, FigureSpec, Series
+from ncdlplot.pipeline import render
+
+
+def _spec(tmp_path, **series):
+    x = np.arange(1.0, 9.0)
+    y = np.array([1.0, 3.0, 2.0, 5.0, 4.0, 7.0, 6.0, 8.0])
+    p = tmp_path / "d.csv"
+    pd.DataFrame({"x": x, "y": y, "ey": 0.3 + 0 * x, "ex": 0.2 + 0 * x}).to_csv(p, index=False)
+    s = Series(data="d", x="x", y="y", **series)
+    return FigureSpec(name="t", data={"d": DataSource(path=str(p))}, series=[s], x=Axis(title="x"), y=Axis(title="y"))
+
+
+def test_spline_passes_through_every_point_and_is_smooth(tmp_path):
+    res = render(_spec(tmp_path, kind="line+symbol", connect="spline"))
+    lines = [ln for ln in res.ax.get_lines() if ln.get_linestyle() != "None"]
+    lx, ly = lines[0].get_data()
+    assert len(lx) > 60                                        # dense, smooth line
+    for xi, yi in zip(range(1, 9), [1, 3, 2, 5, 4, 7, 6, 8]):
+        assert np.min(np.hypot(lx - xi, ly - yi)) < 1e-9       # through the measured points
+    sym = [ln for ln in res.ax.get_lines() if ln.get_linestyle() == "None"]
+    assert len(sym[0].get_xdata()) == 8                        # symbols only on the points
+
+
+def test_spline_on_a_log_axis_stays_positive(tmp_path):
+    spec = _spec(tmp_path, kind="line", connect="spline")
+    spec.y = Axis(title="y", scale="log")
+    ly = res_y = render(spec).ax.get_lines()[0].get_ydata()
+    assert np.all(np.asarray(res_y) > 0) and len(ly) > 60
+
+
+def test_step_line_and_symbol_outline_colour(tmp_path):
+    res = render(_spec(tmp_path, kind="line+symbol", connect="step", marker_fill="filled", color="#FF0000",
+                       marker_edge_color="#000000"))
+    lines = res.ax.get_lines()
+    assert any(ln.get_drawstyle() == "steps-post" for ln in lines)
+    sym = [ln for ln in lines if ln.get_linestyle() == "None"][0]
+    assert sym.get_markeredgecolor() == "#000000" and sym.get_markerfacecolor() == "#FF0000"
+
+
+def test_x_and_y_error_bars_cap_length_and_band(tmp_path):
+    res = render(_spec(tmp_path, kind="scatter", yerr="ey", xerr="ex", error_cap=0))
+    caps = [c for c in res.ax.containers if c.__class__.__name__ == "ErrorbarContainer"]
+    assert caps and caps[0].has_xerr and caps[0].has_yerr and not caps[0].lines[1]
+    band = render(_spec(tmp_path, kind="line", yerr="ey", error_style="band"))
+    assert any(c.__class__.__name__ in ("PolyCollection", "FillBetweenPolyCollection") for c in band.ax.collections)

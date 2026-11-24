@@ -38,9 +38,9 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | O-004 | P1 | Palettes: rainbow (many pulse amplitudes), grey + highlighted curve (cycle-to-cycle I-V); heatmap colour maps: binary (PUF bit maps), red-white-blue, Z title | palette / cmap choices in the window | done (CAU-11): colours list (Origin, rainbow, grey + last red, green-to-red, reds); heatmap of any table (bare 0/1 matrices open as black/white maps), map choice, numbers, colour bar |
 | O-005 | P2 | Multi-peak fit (XPS deconvolution: Gaussian/Voigt peaks + envelope, data as hollow circles) | fit 'peaks' | todo |
 | O-006 | P2 | Second X axis on top with another quantity (1/kT over T) | top axis | todo |
-| O-007 | P2 | Error bars: cap size, x errors, shaded error band (mean +/- std) | spec + window | todo |
-| O-008 | P2 | Symbol edge colour separate from fill colour (filled colour symbols with darker edge) | marker_edge_color | todo |
-| O-009 | P2 | Line connection: straight / spline / step | Series.connect | todo |
+| O-007 | P2 | Error bars: cap size, x errors, shaded error band (mean +/- std) | spec + window | done (CAU-12): X error column, cap length (0 = none), shaded band y ± error; Plots > More |
+| O-008 | P2 | Symbol edge colour separate from fill colour (filled colour symbols with darker edge) | marker_edge_color | done (CAU-12): Series.marker_edge_color; Plots > More |
+| O-009 | P2 | Line connection: straight / spline / step | Series.connect | done (CAU-12): straight / spline (centripetal Catmull-Rom, log space on log axes) / step |
 | O-010 | P2 | Histogram on a log X axis (conductance distributions) with log-spaced bins | stat hist + log x | todo |
 | O-011 | P2 | Insets (second small graph inside the frame) - 10 of 583 PI graphs | later | todo |
 | O-012 | P1 | UI: Plot column label truncated in the Plots table (I_D, Ru...) | readable labels | done (CAU-11): Plot column sized to the names |

@@ -58,8 +58,10 @@ class Series(Strict):
     marker_size: Optional[float] = None
     marker_edge_width: Optional[float] = None
     marker_fill: Literal["white", "filled", "none"] = "white"   # bar/box: filled = colour face, white = outline
+    marker_edge_color: Optional[str] = None    # O-008: symbol outline colour (None = the curve colour)
     line_style: LineStyle = "solid"
     line_width: Optional[float] = None
+    connect: Literal["straight", "spline", "step"] = "straight"   # O-009: how the line joins the points
     bar_width: float = Field(0.6, gt=0, le=1)   # B-012: share of the category spacing (all bars of a group)
     # O-002 box chart: one box per X value ("x", e.g. device number) or one box for this column ("series",
     # columns side by side); box 25-75 %, whiskers 1.5 IQR, median line, mean square; points = the values
@@ -76,6 +78,9 @@ class Series(Strict):
     arrows: Literal["none", "auto"] = "none"   # sweep-direction arrowheads on round-trip sweeps (B-006)
     axis: Literal["left", "right"] = "left"    # right = second y axis (B-005)
     yerr: Optional[str] = None                        # B-035: column with the ± error of y (same unit as y)
+    xerr: Optional[str] = None                        # O-007: column with the ± error of x
+    error_style: Literal["bars", "band"] = "bars"     # O-007: band = shaded y ± error around the curve
+    error_cap: Optional[float] = None                 # O-007: cap length in pt (None = from the symbol size, 0 = none)
     y_offset: float = 0.0                             # B-013: stacked spectra (added after factor and |y|)
     stat: Literal["none", "cdf", "hist"] = "none"     # B-015: distribution of the y values (x column unused)
     bins: Optional[int] = None                        # histogram bins (None = numpy 'auto')
@@ -158,6 +163,7 @@ class LegendEntry(Strict):
     marker_size: Optional[float] = None
     marker_edge_width: Optional[float] = None
     marker_fill: Literal["white", "filled", "none"] = "white"
+    marker_edge_color: Optional[str] = None
     line_style: LineStyle = "solid"
     line_width: Optional[float] = None
 

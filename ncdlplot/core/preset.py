@@ -37,7 +37,7 @@ SCHEMA_VERSION = 1
 
 SERIES_STYLE_KEYS = ("kind", "color", "marker", "marker_fill", "marker_size", "marker_edge_width",
                      "line_style", "line_width", "fit", "fit_text", "stat", "bins", "bar_width", "hist_norm",
-                     "box_group", "box_points")
+                     "box_group", "box_points", "marker_edge_color", "connect", "error_style", "error_cap")
 RULE_WHEN_KEYS = ("quantity", "terminal", "secondary", "axis", "column")
 
 
