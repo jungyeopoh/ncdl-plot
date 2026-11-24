@@ -1,6 +1,6 @@
 # Loop state
 
-- Version: 0.1.0.dev9 (rules v0.1)
+- Version: 0.1.0.dev10 (rules v0.1)
 - Runner: CAU work PC session (device "jungyeop", PI folder F:\_Ongoing Projects\_Claude 작업공간). The home-PC chat
   ran self-directed cycles 10-31 until 09:30 KST 2026-11-22 and then stopped (session reset). See loop/CONTROL.md.
 - Storage: GitHub `jungyeopoh/ncdl-plot` (private). Loop works on `nightly`; `main` = last PI-approved state.
@@ -32,6 +32,10 @@ CI fix, Korean manual. B-024 dropped (PI adds arrows in PPT). Default style valu
   long-term model (users edit presets, PI evolves graph/output) and said to proceed without waiting for replies.
 - 04:00 (CAU-10): B-044 (format files, user folder) and B-045 (EXTENDING.md, packaging/CLAUDE.user.md, preset gallery)
   done; build 42116d7 delivered (NCDLPlot-windows-nightly-42116d7.zip). Open PI questions: B-046 legend placement.
+
+- 2026-11-23/24 (CAU-11, CAU-12): legend F-027, Origin parity O-001..O-004, O-007..O-010, O-012 done; build
+  NCDLPlot-windows-nightly-3e6af74.zip delivered on request. Open: O-005 multi-peak fit, O-006 top X axis, O-011 insets;
+  PI picks P-6 / P-7 / P-8 (default size, ticks, legend border).
 
 ## Next 3
 1. B-044 rest (column-map JSON for simple CSVs, effect/exporter registries), then B-045 hand-over docs;
