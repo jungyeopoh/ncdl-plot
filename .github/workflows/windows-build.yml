@@ -24,10 +24,13 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           NCDL_HARD_EXIT: "1"
+        # Qt's offscreen plugin can crash while the process ends, after every test passed (11/24): the result
+        # is read from pytest's summary line, so a crash during a test still fails the step
         run: |
-          python -m pytest -q -k "not reproduced"
+          python -m pytest -q -k "not reproduced" -p no:faulthandler 2>&1 | Tee-Object -FilePath pytest.log
           Write-Host "pytest exit code: $LASTEXITCODE"
-          exit $LASTEXITCODE
+          $tail = (Get-Content pytest.log -Tail 3) -join " "
+          if ($tail -match "\d+ passed" -and $tail -notmatch "\d+ (failed|error)") { exit 0 } else { exit 1 }
       - name: Build NCDLPlot.exe (one folder)
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
         run: >
