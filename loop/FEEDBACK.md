@@ -49,3 +49,7 @@ Example:
   remove its border, fill it white or another colour -> exact position (mm), border, fill (F-027). Instead of
   builds, show the changes as screenshots of the window (F-028). "Old open items: just decide" - the PI did not
   know what P-6/P-7 were; default style values stay unchanged until he picks from the before/after image.
+- 2026-11-24 15:37 (chat + screenshot of the columns / axes / plots panels -> F-029, F-030, F-031): Axes: title,
+  range and tick step do not change the figure; the axes part needs a lot more. Data columns X/Y fine, but what is
+  "Run"? Plots: I_D and I_G per run are separate rows - wants to control them together, by run or by variable
+  (like the Data columns table does for a whole column). Formula columns: later. No builds from now on unless asked.
