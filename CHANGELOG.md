@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0.dev10 (2026-11-24, nightly, Origin parity from the PI's figure sets)
+- Legend: exact place in mm from the frame corner, border on/off, fill white / none / any colour (F-027).
+- Histogram with a normal curve and "Mean / Standard deviation" box; Gauss peak fit; histogram in % (O-001).
+- Box charts: one box per X value, box + points, one box per column; row number as X when none chosen (O-002).
+- Annotations box: text, labelled reference lines, shaded ranges, arrows with text; kept in .ncdl (O-003).
+- Colour sets: rainbow, grey + last red; any table as a heatmap; bare 0/1 matrices open as black/white maps (O-004).
+- Plots > More: spline / step lines, symbol outline colour, X / Y error columns, error band, cap length (O-007..009).
+- Histograms on log X use log-spaced bins (O-010, checked). Curve names readable in the Plots table (O-012).
+- CI builds the exe only on request ([build] or a manual run); screenshots instead of builds (F-028).
+
 ## 0.1.0.dev9 (2026-11-23, nightly, backbone B-043 - no figure changes)
 - Structure for long-term updates (PI 02:22-02:57, docs/decisions/0001): input (io) -> format 1 -> graph
   (core) -> format 2 -> output (export), joined in pipeline.py; import rule checked by tests/test_layers.py.
