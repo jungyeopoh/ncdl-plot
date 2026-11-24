@@ -50,3 +50,15 @@ def test_x_and_y_error_bars_cap_length_and_band(tmp_path):
     assert caps and caps[0].has_xerr and caps[0].has_yerr and not caps[0].lines[1]
     band = render(_spec(tmp_path, kind="line", yerr="ey", error_style="band"))
     assert any(c.__class__.__name__ in ("PolyCollection", "FillBetweenPolyCollection") for c in band.ax.collections)
+
+
+def test_histogram_on_a_log_axis_uses_equal_log_width_bins(tmp_path):
+    rng = np.random.default_rng(3)
+    g = np.concatenate([10 ** rng.normal(-6, 0.3, 300), 10 ** rng.normal(-4, 0.25, 300)])
+    p = tmp_path / "g.csv"
+    pd.DataFrame({"G (S)": g}).to_csv(p, index=False)
+    s = Series(data="d", x="G (S)", y="G (S)", kind="bar", stat="hist", marker_fill="filled")
+    res = render(FigureSpec(name="h", data={"d": DataSource(path=str(p))}, series=[s],
+                            x=Axis(title="G (S)", scale="log"), y=Axis(title="Count")))
+    w = np.array([b.get_width() for b in res.ax.patches if b.get_gid() == "ncdl-bar"])
+    assert np.allclose(w[1:] / w[:-1], w[1] / w[0])           # O-010: log-spaced bins

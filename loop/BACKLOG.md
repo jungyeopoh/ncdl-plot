@@ -41,7 +41,7 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | O-007 | P2 | Error bars: cap size, x errors, shaded error band (mean +/- std) | spec + window | done (CAU-12): X error column, cap length (0 = none), shaded band y ± error; Plots > More |
 | O-008 | P2 | Symbol edge colour separate from fill colour (filled colour symbols with darker edge) | marker_edge_color | done (CAU-12): Series.marker_edge_color; Plots > More |
 | O-009 | P2 | Line connection: straight / spline / step | Series.connect | done (CAU-12): straight / spline (centripetal Catmull-Rom, log space on log axes) / step |
-| O-010 | P2 | Histogram on a log X axis (conductance distributions) with log-spaced bins | stat hist + log x | todo |
+| O-010 | P2 | Histogram on a log X axis (conductance distributions) with log-spaced bins | stat hist + log x | done (already worked: log X -> log-spaced bins; test added CAU-12) |
 | O-011 | P2 | Insets (second small graph inside the frame) - 10 of 583 PI graphs | later | todo |
 | O-012 | P1 | UI: Plot column label truncated in the Plots table (I_D, Ru...) | readable labels | done (CAU-11): Plot column sized to the names |
 | P-8 | P1 | Proposal: legend without border by default (PI's Origin graphs: legends have no box) | before/after image; PI choice | needs-PI |
