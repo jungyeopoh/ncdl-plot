@@ -30,4 +30,10 @@ def pytest_unconfigure(config):
         pass
     sys.stdout.flush()
     sys.stderr.flush()
+    if sys.platform == "win32":
+        # os._exit still runs the DLL detach code, where Qt's offscreen plugin can crash (access violation
+        # after every test passed, CI run 45339249429); TerminateProcess ends the process without it
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        k32.TerminateProcess(k32.GetCurrentProcess(), _STATUS["code"])
     os._exit(_STATUS["code"])
