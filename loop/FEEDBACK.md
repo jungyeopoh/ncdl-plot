@@ -60,3 +60,8 @@ Example:
 
 ## 2026-11-26 03:02 (chat)
 - Loop every 4 hours instead of 2 (still about 30 min per wake-up).
+
+## 2026-11-26 03:04 (chat) - goal of the loop
+- When unsure what to do: make Origin's features possible - the features he uses to draw his figures, and Origin
+  features he has not mentioned - and make every feature of our window usable. The aim is to replace Origin and make
+  it easier; leave out the heavy, complex Origin plot types that make Origin big. -> BACKLOG goal line, U-001, O-013..O-028.
