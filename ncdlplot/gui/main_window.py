@@ -644,6 +644,9 @@ class AxesGrid(QGroupBox):
                     wdg.setEnabled(not on)
                     wdg.setToolTip("not used for colour maps" if on else wdg.property("tip0"))
             self.w[key]["major"].setPlaceholderText("every n-th name" if on else "auto")
+            if on:                                   # cell positions (-0.5 ... n-0.5) mean nothing to the user
+                for k in ("from", "to"):
+                    self.w[key][k].setPlaceholderText("")
 
     def show_right(self, on: bool):
         """Y right only takes room when the figure has a right axis; X and Y get the width otherwise."""
