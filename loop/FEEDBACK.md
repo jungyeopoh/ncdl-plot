@@ -57,3 +57,6 @@ Example:
 ## 2026-11-26 02:28 (chat)
 - Keep finding and fixing weak spots yourself. If the PI says nothing: one wake-up every 2 hours, about 30 min of work each
   (do not use many tokens). He says "일시중지" when his session usage runs low; otherwise keep going.
+
+## 2026-11-26 03:02 (chat)
+- Loop every 4 hours instead of 2 (still about 30 min per wake-up).
