@@ -100,3 +100,26 @@ def test_y_right_column_only_with_a_right_axis():
     w.refresh()
     assert w.session.spec.y2 is not None
     assert not w.axes.w["y2"]["title"].isHidden()
+
+
+def test_colour_map_uses_reverse_numbers_step_and_greys_the_rest():
+    """U-001 (UI audit): on a colour map the axis rows either work or are greyed out."""
+    app = QApplication.instance() or QApplication([])
+    w = MainWindow()
+    w.show()
+    w.load_file(SYN / "puf_bits.csv")
+    app.processEvents()
+    assert w.session.spec.heatmap is not None
+    d = w.axes.w["y"]
+    assert not d["scale"].isEnabled() and not d["from"].isEnabled() and d["reverse"].isEnabled()
+    before = w.session.result.ax.get_ylim()
+    d["reverse"].click()
+    d["numbers"].click()
+    d["major"].setText("4")
+    d["major"].editingFinished.emit()
+    app.processEvents()
+    w.refresh()
+    ax = w.session.result.ax
+    assert tuple(ax.get_ylim()) == tuple(before[::-1])
+    assert list(ax.get_yticks()) == list(range(0, 48, 4))
+    assert all(t.get_text() == "" for t in ax.yaxis.get_ticklabels())

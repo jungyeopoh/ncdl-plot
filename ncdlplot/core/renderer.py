@@ -781,17 +781,23 @@ def _render_heatmap(spec: FigureSpec, tables, fig, ax, res: RenderResult, base: 
     vmax = h.vmax if h.vmax is not None else float(np.nanmax(m))
     im = ax.imshow(m, cmap=h.cmap, vmin=vmin, vmax=vmax, aspect="auto", interpolation="nearest",
                    extent=(-0.5, m.shape[1] - 0.5, m.shape[0] - 0.5, -0.5))
-    ax.set_xlim(-0.5, m.shape[1] - 0.5)
-    ax.set_ylim(m.shape[0] - 0.5, -0.5)          # first row on top, as in the table
-    for axis, labels in ((ax.xaxis, cols), (ax.yaxis, rows)):
-        idx = _thin_number_labels(labels)
+    # U-001: the axis settings that mean something for cells - reverse, numbers on/off, Step = every n-th name
+    xl = (-0.5, m.shape[1] - 0.5)
+    yl = (m.shape[0] - 0.5, -0.5)                # first row on top, as in the table
+    xl = xl[::-1] if spec.x.reverse else xl
+    yl = yl[::-1] if spec.y.reverse else yl
+    ax.set_xlim(*xl)
+    ax.set_ylim(*yl)
+    for axis, labels, a in ((ax.xaxis, cols, spec.x), (ax.yaxis, rows, spec.y)):
+        step = int(round(a.major)) if a.major and a.major >= 1 else None
+        idx = list(range(0, len(labels), step)) if step else _thin_number_labels(labels)
         axis.set_major_locator(FixedLocator(idx))
-        axis.set_major_formatter(FixedFormatter([to_mathtext(labels[i]) for i in idx]))
+        axis.set_major_formatter(FixedFormatter([to_mathtext(labels[i]) if a.tick_labels else "" for i in idx]))
         axis.set_minor_locator(FixedLocator([]))
     ax.set_xlabel(to_mathtext(spec.x.title))
     ax.set_ylabel(to_mathtext(spec.y.title))
     res.tick_labels = {"x": list(enumerate(cols)), "y": list(enumerate(rows))}
-    res.limits = {"x": (-0.5, m.shape[1] - 0.5), "y": (m.shape[0] - 0.5, -0.5)}
+    res.limits = {"x": xl, "y": yl}
     apply_frame_style(ax, None, spec, k)
     ax.tick_params(which="both", top=False, right=False, length=0)   # cells need no tick marks
     if h.values:
@@ -817,6 +823,7 @@ def _render_heatmap(spec: FigureSpec, tables, fig, ax, res: RenderResult, base: 
         cax.tick_params(which="minor", length=0)
         if h.colorbar_title:
             cb.set_label(to_mathtext(h.colorbar_title), fontsize=theme.font_size("tick", base))
+    layout.place_titles(fig, ax, None, spec)     # title gap (mm) as on other figures
     layout.apply_size(fig, ax, spec.size, res)
     res.overlaps = layout.overlap_report(fig, ax, [])
     return res

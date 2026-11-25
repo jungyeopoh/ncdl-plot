@@ -48,7 +48,7 @@ Goal (PI 11/26 03:04): replace Origin for drawing the PI's figures - every Origi
 | O-010 | P2 | Histogram on a log X axis (conductance distributions) with log-spaced bins | stat hist + log x | done (already worked: log X -> log-spaced bins; test added CAU-12) |
 | O-011 | P2 | Insets (second small graph inside the frame) - 10 of 583 PI graphs | later | todo |
 | O-012 | P1 | UI: Plot column label truncated in the Plots table (I_D, Ru...) | readable labels | done (CAU-11): Plot column sized to the names |
-| U-001 | P1 | UI audit: every control in the window changes the preview (automated walk: set each widget, assert spec/PNG changed); dead or misleading controls -> fix | test that walks the panels | todo |
+| U-001 | P1 | UI audit: every control in the window changes the preview (automated walk: set each widget, assert spec/PNG changed); dead or misleading controls -> fix | test that walks the panels | doing: tools/ui_audit.py; transfer, box files clean; colour maps fixed (CAU-15); next: output file, hist, y2, dialogs |
 | O-013 | P1 | Axis break (broken X or Y with // marks, two ranges on one axis) | spec Axis.breaks + window | todo |
 | O-014 | P2 | Grid lines per axis (major / minor, light dashed) | Axis.grid | todo |
 | O-015 | P2 | Frame sides: ticks / numbers on top and right on or off (Origin axis dialog, 4 sides) | FrameStyle sides | todo |

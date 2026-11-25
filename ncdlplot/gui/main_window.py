@@ -632,6 +632,19 @@ class AxesGrid(QGroupBox):
             for x in widgets:
                 x.blockSignals(False)
 
+    CELL_ONLY = ("title", "major", "reverse", "numbers", "gap")   # what a colour map uses (U-001)
+
+    def cells_mode(self, on: bool):
+        """Colour maps (heatmap) have names, not a number scale: the rows that mean nothing there are greyed."""
+        for key in ("x", "y"):
+            for k, wdg in self.w[key].items():
+                if k not in self.CELL_ONLY:
+                    if wdg.property("tip0") is None:
+                        wdg.setProperty("tip0", wdg.toolTip())
+                    wdg.setEnabled(not on)
+                    wdg.setToolTip("not used for colour maps" if on else wdg.property("tip0"))
+            self.w[key]["major"].setPlaceholderText("every n-th name" if on else "auto")
+
     def show_right(self, on: bool):
         """Y right only takes room when the figure has a right axis; X and Y get the width otherwise."""
         for wdg in self._column["y2"]:
@@ -1629,6 +1642,7 @@ class MainWindow(QMainWindow):
         self.axes.show_auto("x", spec.x, res.limits.get("x"))
         self.axes.show_auto("y", spec.y, res.limits.get("y"))
         self.axes.show_auto("y2", spec.y2, res.limits.get("y2"))
+        self.axes.cells_mode(spec.heatmap is not None)
         try:
             pos = res.ax.get_position()                 # frame position in figure fractions
             offs = (pos.x0 * res.canvas_mm[0], (1 - pos.y1) * res.canvas_mm[1])

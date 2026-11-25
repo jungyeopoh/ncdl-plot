@@ -364,7 +364,8 @@ class Session:
                                                                            "colorbar_title")}
                 spec.heatmap = spec.heatmap.model_copy(update=upd)
             for which in ("x", "y"):
-                upd = {k: v for k, v in self.axis[which].items() if k == "title"}
+                upd = {k: v for k, v in self.axis[which].items()          # U-001: what a colour map uses
+                       if k in ("title", "major", "reverse", "tick_labels", "title_offset_mm")}
                 if upd:
                     setattr(spec, which, getattr(spec, which).model_copy(update=upd))
             if self.frame:
