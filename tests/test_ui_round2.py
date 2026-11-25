@@ -85,3 +85,18 @@ def test_run_column_says_what_it_is():
     assert "gate" in rows["GateV"] and "voltage" in rows["GateV"]
     assert "Append" in w.table.item(list(rows).index("Run"), 3).toolTip()
     w.close()
+
+
+def test_y_right_column_only_with_a_right_axis():
+    """Cycle 2026-11-26: the Y right column takes no room unless a column is on the right axis."""
+    app, w = _window()
+    w.refresh()
+    assert w.session.spec.y2 is None
+    assert w.axes.w["y2"]["title"].isHidden() and not w.axes.w["y"]["title"].isHidden()
+    row = next(r for r in range(w.table.rowCount()) if w.table.item(r, 0).text() == "GateI")
+    combo = w.table.cellWidget(row, 2)
+    combo.setCurrentIndex(combo.findData("y2"))
+    app.processEvents()
+    w.refresh()
+    assert w.session.spec.y2 is not None
+    assert not w.axes.w["y2"]["title"].isHidden()

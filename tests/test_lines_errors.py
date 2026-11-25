@@ -1,5 +1,4 @@
 """O-007/008/009: spline and step lines, symbol outline colour, x errors, error band, cap length."""
-from pathlib import Path
 
 import numpy as np
 import pandas as pd

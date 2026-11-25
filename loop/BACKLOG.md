@@ -91,6 +91,6 @@ Status: todo | doing | done | blocked | needs-PI. Priority P0 > P1 > P2. F-### =
 | B-037 | P1 | Text files in UTF-16 (Excel 'Unicode text') and CP949; Korean headers (게이트 전압, 드레인 전류, 시간) detected and titled in English (V_{G}, I_{D}) | 3 encodings in tests | done (home, self-found) |
 | B-038 | P0 | Side-by-side data sets in one sheet (Vg, Id, Vg, Id for two devices): each Y drawn against the X column to its left; the second X was going to the right axis and device 2 was drawn against device 1's X | pairs.xlsx test | done (home, self-found: wrong-data bug); CSV repeated headers too |
 | B-039 | P1 | Clock times (2026-11-22 10:00:05, 00:01:23, Excel date/time cells) -> elapsed seconds; text columns with >40 different values are not categories | clock.csv / clock.xlsx tests | done (home, self-found) |
-| B-040 | P2 | GUI: title offset (mm) per axis in the axes grid | edit x title offset, preview moves the title | todo |
+| B-040 | P2 | GUI: title offset (mm) per axis in the axes grid | edit x title offset, preview moves the title | done 11/24 (F-029 gap) |
 | B-041 | P1 | Transfer curves: on/off ratio and steepest subthreshold swing (mV/dec, with V_G) in the Checks tab; gate sweeps only, noise floor and on-state excluded | synthetic SS 250 -> 251-252 mV/dec | done (home, self-found) |
 | B-042 | P1 | Long-format files with a device/sample name column (A1 rows, A2 rows ...): names become one series each (text group values), not a bar chart | long_dev test | done (home, self-found while checking B-012) |

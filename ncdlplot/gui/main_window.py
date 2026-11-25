@@ -485,8 +485,12 @@ class AxesGrid(QGroupBox):
         g.setHorizontalSpacing(6)
         self.w: dict[str, dict] = {}
         self._timers: dict[str, QTimer] = {}
+        self._column: dict[str, list] = {}          # every widget of one axis column (to hide Y right)
+        self._grid = g
         for c, (name, key) in enumerate((("X", "x"), ("Y", "y"), ("Y right", "y2"))):
-            g.addWidget(QLabel(f"<b>{name}</b>"), 0, c + 1, alignment=Qt.AlignCenter)
+            head = QLabel(f"<b>{name}</b>")
+            g.addWidget(head, 0, c + 1, alignment=Qt.AlignCenter)
+            self._column[key] = [head]
             d = {
                 "title": QLineEdit(),
                 "scale": _combo([("Auto", None), ("Linear", "linear"), ("Log", "log")]),
@@ -529,6 +533,7 @@ class AxesGrid(QGroupBox):
                      d["absolute"]]
             for r, cell in enumerate(cells):
                 g.addWidget(cell, r + 1, c + 1)
+            self._column[key] += cells
             # F-029: typed values apply by themselves 0.7 s after the last key (Enter / leaving the box: at once)
             t = QTimer(self)
             t.setSingleShot(True)
@@ -554,6 +559,7 @@ class AxesGrid(QGroupBox):
             lab.setTextFormat(Qt.RichText)
             lab.setStyleSheet("font-weight: bold;")
             self.preview[key] = lab
+            self._column[key].append(lab)
             g.addWidget(lab, len(self.PROPS) + 1, c + 1, alignment=Qt.AlignCenter)
         g.addWidget(QLabel("Shown as"), len(self.PROPS) + 1, 0)
         self.notation = NotationBar()
@@ -563,6 +569,8 @@ class AxesGrid(QGroupBox):
         g.setColumnStretch(1, 1)
         g.setColumnStretch(2, 1)
         g.setColumnStretch(3, 1)
+        self.setToolTip("The Y right column appears when a column's role is 'Y (right)'.")
+        self.show_right(False)
 
     def values(self, key) -> dict:
         d = self.w[key]
@@ -624,10 +632,18 @@ class AxesGrid(QGroupBox):
             for x in widgets:
                 x.blockSignals(False)
 
+    def show_right(self, on: bool):
+        """Y right only takes room when the figure has a right axis; X and Y get the width otherwise."""
+        for wdg in self._column["y2"]:
+            wdg.setVisible(on)
+        self._grid.setColumnStretch(3, 1 if on else 0)
+
     def show_auto(self, key, axis, limits=None):
         """Placeholders show what the renderer chose automatically."""
         d = self.w[key]
         enabled = axis is not None
+        if key == "y2":
+            self.show_right(enabled)
         for wdg in d.values():
             wdg.setEnabled(enabled)
         if not enabled:

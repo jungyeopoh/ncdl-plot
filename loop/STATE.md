@@ -48,3 +48,4 @@ CI fix, Korean manual. B-024 dropped (PI adds arrows in PPT). Default style valu
 
 - 2026-11-24 17:10 (CAU-13): PI UI round 2 (15:37) done: F-029 axes, F-030 change together, F-031 column meanings.
   No builds unless the PI asks (15:37). Open: P-6/P-7/P-8 await PI pick; formula columns later (PI); O-005, O-006, O-011.
+- 2026-11-26 02:28: PI asked for self-directed fixes every 2 h (~30 min, few tokens) until he says 일시중지; wake-ups by send_later "NCDL Plot loop wake-up".

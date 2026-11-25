@@ -53,3 +53,7 @@ Example:
   range and tick step do not change the figure; the axes part needs a lot more. Data columns X/Y fine, but what is
   "Run"? Plots: I_D and I_G per run are separate rows - wants to control them together, by run or by variable
   (like the Data columns table does for a whole column). Formula columns: later. No builds from now on unless asked.
+
+## 2026-11-26 02:28 (chat)
+- Keep finding and fixing weak spots yourself. If the PI says nothing: one wake-up every 2 hours, about 30 min of work each
+  (do not use many tokens). He says "일시중지" when his session usage runs low; otherwise keep going.
