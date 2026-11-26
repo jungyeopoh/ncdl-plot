@@ -70,3 +70,6 @@ Example:
 - 1/x and similar are about drawing curves - he can make such a variable and plot it quickly. Focus instead on UI:
   find where our window is weaker than Origin for editing a graph (e.g. how ticks are edited) and improve that.
   -> UI-01..UI-05 first; O-017..O-023 marked later.
+
+## 2026-11-27 01:44 (chat)
+- 일시정지. Pending wake-up (02:30) disabled. Resume when the PI says so; next item O-026 legend entries.
