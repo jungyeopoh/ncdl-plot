@@ -52,7 +52,7 @@ Goal (PI 11/26 03:04): replace Origin for drawing the PI's figures - every Origi
 | O-013 | P1 | Axis break (broken X or Y with // marks, two ranges on one axis) | spec Axis.breaks + window | todo |
 | O-014 | P2 | Grid lines per axis (major / minor, light dashed) | Axis.grid | todo |
 | O-015 | P2 | Frame sides: ticks / numbers on top and right on or off (Origin axis dialog, 4 sides) | FrameStyle sides | todo |
-| O-016 | P1 | More axis scales: reciprocal 1/x, ln, log2, probability (normal / Weibull) for CDF plots of Vset, R distributions | Axis.scale | doing: probability axis done (CAU-16); next reciprocal 1/x, ln, log2 |
+| O-016 | P1 | More axis scales: reciprocal 1/x, ln, log2, probability (normal / Weibull) for CDF plots of Vset, R distributions | Axis.scale | done 11/26 (probability, 1/x, ln, log2) |
 | O-017 | P2 | Fill under a curve / between two curves; transparency per curve | Series.fill, alpha | todo |
 | O-018 | P2 | Data labels: values written next to points | Series.labels | todo |
 | O-019 | P2 | Scatter coloured by a third column + colour bar | Series.color_by | todo |

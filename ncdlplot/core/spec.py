@@ -92,7 +92,8 @@ class Series(Strict):
 
 class Axis(Strict):
     title: str = ""
-    scale: Literal["linear", "log", "probability"] = "linear"   # O-016: probability = normal probability axis (%)
+    # O-016 (Origin axis types): probability = normal probability axis (%); reciprocal = 1/x spacing (Arrhenius in T)
+    scale: Literal["linear", "log", "probability", "reciprocal", "ln", "log2"] = "linear"
     range: Optional[tuple[Optional[float], Optional[float]]] = None   # F-029: one end None = that end automatic
     major: Optional[float] = None
     first_major: Optional[float] = None

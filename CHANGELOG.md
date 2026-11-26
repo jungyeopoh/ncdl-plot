@@ -9,7 +9,7 @@
 - Figure panel shows the preset's canvas, frame and font after choosing a preset or opening a file.
 - Axes: "Y right" column only when a column is on the right axis; colour maps use Reverse, numbers on/off,
   Step (every n-th name) and title gap, the rest greyed (U-001 audit, tools/ui_audit.py).
-- Probability Y axis (Origin's normal probability scale) for CDF plots (O-016).
+- Axis scales (O-016): Probability (CDF plots), 1/x (Arrhenius plots in T), ln, log2.
 - Legend: exact place in mm from the frame corner, border on/off, fill white / none / any colour (F-027).
 - Histogram with a normal curve and "Mean / Standard deviation" box; Gauss peak fit; histogram in % (O-001).
 - Box charts: one box per X value, box + points, one box per column; row number as X when none chosen (O-002).

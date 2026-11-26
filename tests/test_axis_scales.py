@@ -47,3 +47,40 @@ def test_probability_axis_for_a_cdf(tmp_path):
 def test_linear_cdf_unchanged(tmp_path):
     res = render(_cdf_spec(tmp_path, "linear"))
     assert res.ax.get_yscale() == "linear" and tuple(res.ax.get_ylim()) == (0.0, 100.0)
+
+
+def _xy_spec(tmp_path, x, y, xscale, yscale="linear"):
+    p = tmp_path / "xy.csv"
+    pd.DataFrame({"X": x, "Y": y}).to_csv(p, index=False)
+    s = Series(data="d", x="X", y="Y", kind="line+symbol")
+    return FigureSpec(name="xy", data={"d": DataSource(path=str(p))}, series=[s],
+                      x=Axis(title="T (K)", scale=xscale), y=Axis(title="Y", scale=yscale))
+
+
+def test_reciprocal_axis_makes_arrhenius_straight(tmp_path):
+    T_K = np.linspace(250, 450, 9)
+    I = 1e-3 * np.exp(-0.5 / (8.617e-5 * T_K))                       # Arrhenius, Ea = 0.5 eV
+    res = render(_xy_spec(tmp_path, T_K, I, "reciprocal", "log"))
+    ax = res.ax
+    assert ax.get_xscale() == "function"
+    pts = ax.transData.transform(np.column_stack(ax.get_lines()[0].get_data()))
+    assert np.corrcoef(pts[:, 0], pts[:, 1])[0, 1] < -0.9999          # straight line in page space
+    ticks = [float(t) for t in ax.get_xticks()]
+    assert all(t > 0 for t in ticks) and len(ticks) >= 3
+    xs = ax.transData.transform([(t, 1e-9) for t in ticks])[:, 0]
+    gaps = np.diff(np.sort(xs))
+    assert gaps.min() > 0.08 * (xs.max() - xs.min())                   # no crowded labels
+
+
+def test_reciprocal_needs_one_sign(tmp_path):
+    res = render(_xy_spec(tmp_path, [-1, 0, 1, 2], [1, 2, 3, 4], "reciprocal"))
+    assert res.ax.get_xscale() == "linear" and any("1/x" in w for w in res.warnings)
+
+
+def test_log2_and_ln_ticks(tmp_path):
+    res = render(_xy_spec(tmp_path, [1, 2, 4, 8, 16, 32], [1, 2, 3, 4, 5, 6], "log2"))
+    assert [float(t) for t in res.ax.get_xticks()] == [1, 2, 4, 8, 16, 32]
+    assert [t.get_text() for t in res.ax.get_xticklabels()][:3] == ["1", "2", "4"]
+    res = render(_xy_spec(tmp_path, np.exp([0, 1, 2, 3]), [1, 2, 3, 4], "ln"))
+    assert np.allclose([float(t) for t in res.ax.get_xticks()], np.exp([0, 1, 2, 3]))
+    assert "e^{2}" in res.ax.get_xticklabels()[2].get_text()

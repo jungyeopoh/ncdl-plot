@@ -494,7 +494,8 @@ class AxesGrid(QGroupBox):
             d = {
                 "title": QLineEdit(),
                 "scale": _combo([("Auto", None), ("Linear", "linear"), ("Log", "log"),
-                                 ("Probability", "probability")]),
+                                 ("Probability", "probability"), ("1/x", "reciprocal"),
+                                 ("ln", "ln"), ("log2", "log2")]),
                 "from": QLineEdit(), "to": QLineEdit(), "major": QLineEdit(),
                 "minor": QSpinBox(), "decimals": QSpinBox(),
                 "reverse": QCheckBox(), "color": ColorButton(None),

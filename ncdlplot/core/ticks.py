@@ -217,3 +217,40 @@ def prob_range(data_lo: float, data_hi: float) -> tuple[float, float]:
 
 def format_prob(v: float) -> str:
     return f"{v:g}"
+
+
+# ---------------------------------------------------------------- ln / log2 / reciprocal axes (O-016)
+def base_range(lo: float, hi: float, base: float) -> tuple[float, float]:
+    """Whole powers of `base` around positive data."""
+    lo = max(lo, 1e-300)
+    return base ** math.floor(math.log(lo, base) + EPS), base ** math.ceil(math.log(hi, base) - EPS)
+
+
+def base_majors(lo: float, hi: float, base: float) -> list[float]:
+    n0, n1 = math.ceil(math.log(lo, base) - EPS), math.floor(math.log(hi, base) + EPS)
+    return [base ** n for n in range(n0, n1 + 1)]
+
+
+def format_base(v: float, base: float) -> str:
+    if base == 2:
+        return format_decimal_any(v)
+    n = round(math.log(v))
+    return "$e^{%d}$" % n if n not in (0, 1) else ("1" if n == 0 else "$e$")
+
+
+def recip(v):
+    v = np.asarray(v, dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(v == 0, np.inf, 1.0 / v)
+
+
+def thin_on_reciprocal(majors: list[float], lo: float, hi: float, min_frac: float = 0.11) -> list[float]:
+    """Linear tick values crowd at one end of a 1/x axis: keep those at least min_frac of the axis apart."""
+    span = abs(1 / lo - 1 / hi) if lo and hi else 0
+    kept: list[float] = []
+    for v in sorted(majors, key=lambda t: 1 / t if t else math.inf):
+        if v == 0:
+            continue
+        if not kept or abs(1 / v - 1 / kept[-1]) >= min_frac * span:
+            kept.append(v)
+    return sorted(kept)

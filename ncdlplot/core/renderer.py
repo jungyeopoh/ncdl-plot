@@ -255,6 +255,10 @@ def _setup_auto_ends(a: Axis, data_lo: float, data_hi: float, positive_lo: float
         return T.log_range(positive_lo, data_hi)
     if a.scale == "probability":
         return T.prob_range(data_lo, data_hi) if math.isfinite(data_lo) else (1.0, 99.0)
+    if a.scale in ("ln", "log2"):
+        if not math.isfinite(positive_lo):
+            return 1.0, 8.0
+        return T.base_range(positive_lo, data_hi, math.e if a.scale == "ln" else 2.0)
     if not (math.isfinite(data_lo) and math.isfinite(data_hi)):
         return 0.0, 1.0
     lo, hi, _ = T.nice_range(data_lo, data_hi)
@@ -270,7 +274,26 @@ def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positiv
         auto = _setup_auto_ends(a, data_lo, data_hi, positive_lo)    # F-029: the other end stays automatic
         a = a.model_copy(update={"range": (a.range[0] if a.range[0] is not None else auto[0],
                                            a.range[1] if a.range[1] is not None else auto[1])})
-    if a.scale == "log":
+    if a.scale == "reciprocal":
+        lo_, hi_ = a.range if a.range else (data_lo, data_hi)
+        if not (math.isfinite(lo_) and math.isfinite(hi_)) or lo_ * hi_ <= 0:
+            warns.append(f"{which}: 1/x axis needs data on one side of zero; using linear")
+            a = a.model_copy(update={"scale": "linear"})
+    if a.scale in ("ln", "log2"):           # O-016: natural log / log2 axes, ticks at whole powers
+        base = math.e if a.scale == "ln" else 2.0
+        set_scale("log", base=base)
+        if a.range:
+            lo, hi = a.range
+        elif math.isfinite(positive_lo):
+            lo, hi = T.base_range(positive_lo, data_hi, base)
+        else:
+            lo, hi = 1.0, 8.0
+            warns.append(f"{which}: no positive data for log scale")
+        lo = lo if lo > 0 else 1e-12
+        majors = T.base_majors(lo, hi, base)
+        minors = []
+        labels = [T.format_base(v, base) for v in majors]
+    elif a.scale == "log":
         set_scale("log")
         if a.range:
             lo, hi = a.range
@@ -329,6 +352,21 @@ def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positiv
             labels = [T.format_pow10(v, a.decimals) for v in majors]
         else:
             labels = [T.format_linear(v, dec) for v in majors]
+        if a.scale == "reciprocal":         # O-016: positions by 1/x, numbers stay x (e.g. T on an Arrhenius plot)
+            set_scale("function", functions=(T.recip, T.recip))
+            if lo * hi <= 0:                # a nice range reached 0 (= infinity here): stop at the data
+                if hi > 0:
+                    lo = max([v for v in majors if 0 < v <= data_lo] or [data_lo])
+                else:
+                    hi = min([v for v in majors if data_hi <= v < 0] or [data_hi])
+                majors = [v for v in majors if lo - T.EPS <= v <= hi + T.EPS]
+                labels = [T.format_linear(v, dec) for v in majors]
+                minors = [v for v in minors if lo <= v <= hi]
+            keep = T.thin_on_reciprocal(majors, lo, hi)
+            labels = [lab for v, lab in zip(majors, labels) if v in keep]
+            minors = sorted(set(minors) | (set(majors) - set(keep)))
+            minors = [v for v in minors if v != 0]
+            majors = keep
     set_lim((hi, lo) if a.reverse else (lo, hi))
     axis.set_major_locator(FixedLocator(majors))
     axis.set_major_formatter(FixedFormatter(labels if a.tick_labels else [""] * len(majors)))
