@@ -65,3 +65,8 @@ Example:
 - When unsure what to do: make Origin's features possible - the features he uses to draw his figures, and Origin
   features he has not mentioned - and make every feature of our window usable. The aim is to replace Origin and make
   it easier; leave out the heavy, complex Origin plot types that make Origin big. -> BACKLOG goal line, U-001, O-013..O-028.
+
+## 2026-11-26 14:49 (chat)
+- 1/x and similar are about drawing curves - he can make such a variable and plot it quickly. Focus instead on UI:
+  find where our window is weaker than Origin for editing a graph (e.g. how ticks are edited) and improve that.
+  -> UI-01..UI-05 first; O-017..O-023 marked later.

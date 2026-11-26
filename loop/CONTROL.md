@@ -7,4 +7,4 @@ state: run            # run | pause | stop  (PI 11/26 03:02: self-directed fixes
 runner: CAU work PC (device "jungyeop", per PI 07:27 in the CAU chat). The home-PC chat (DESKTOP-81NHPS8) stopped at 2026-11-22 09:30 KST as the PI asked (07:46); it does not wake up again.
 claims: all open items are free for the CAU session (home claims released at 09:30)
 interval_min: 240     # minutes between wake-ups; one cycle of about 30 min per wake-up (PI 11/26 03:02)
-focus: Origin replacement (PI 11/26 03:04): U-001 UI audit, then O-016, O-021, O-013, O-026, O-022, O-006 ... (BACKLOG goal line). No builds unless asked; P-6/P-7/P-8 need the PI's pick
+focus: UI gaps vs Origin (PI 11/26 14:49): UI-01 ticks per axis, UI-02 click preview to edit, O-026 legend entries, UI-04 text helper, UI-05 axis fonts, UI-03 drag, O-025 copy format, O-024 data reader. Curve features later. No builds unless asked; P-6/P-7/P-8 need the PI's pick

@@ -1,7 +1,8 @@
 # Backlog
 
 Status: todo | doing | done | blocked | needs-PI.
-Goal (PI 11/26 03:04): replace Origin for drawing the PI's figures - every Origin feature needed for them, lighter and easier; all window features usable. Leave out heavy Origin parts: 3D / surface / contour, polar, ternary, image processing, scripting, statistics dialogs, apps. Pick next by how often the PI's figure sets use it (docs/F008_origin_survey.md). Priority P0 > P1 > P2. F-### = PI feedback (always first).
+Goal (PI 11/26 03:04): replace Origin for drawing the PI's figures - every Origin feature needed for them, lighter and easier; all window features usable. Leave out heavy Origin parts: 3D / surface / contour, polar, ternary, image processing, scripting, statistics dialogs, apps. Pick next by how often the PI's figure sets use it (docs/F008_origin_survey.md).
+PI 11/26 14:49: focus on UI gaps vs Origin (how things are edited: ticks etc.) - UI-01..UI-05, O-026, O-025, O-024 first. New curve kinds/transforms (1/x, derivative, fits: O-017..O-023) come later - he can make such variables himself. Priority P0 > P1 > P2. F-### = PI feedback (always first).
 
 | ID | P | Item | Done when | Status |
 |---|---|---|---|---|
@@ -53,18 +54,23 @@ Goal (PI 11/26 03:04): replace Origin for drawing the PI's figures - every Origi
 | O-014 | P2 | Grid lines per axis (major / minor, light dashed) | Axis.grid | todo |
 | O-015 | P2 | Frame sides: ticks / numbers on top and right on or off (Origin axis dialog, 4 sides) | FrameStyle sides | todo |
 | O-016 | P1 | More axis scales: reciprocal 1/x, ln, log2, probability (normal / Weibull) for CDF plots of Vset, R distributions | Axis.scale | done 11/26 (probability, 1/x, ln, log2) |
-| O-017 | P2 | Fill under a curve / between two curves; transparency per curve | Series.fill, alpha | todo |
-| O-018 | P2 | Data labels: values written next to points | Series.labels | todo |
-| O-019 | P2 | Scatter coloured by a third column + colour bar | Series.color_by | todo |
-| O-020 | P2 | Several panels in one figure (stacked panels sharing X, 2x2) with (a)(b) letters | layout | todo |
-| O-021 | P1 | Data processing in the window: normalize, offset, smooth, derivative (gm = dI_D/dV_G, dI/dV), average curves +/- std | derived columns | todo |
-| O-022 | P1 | More fits: Lorentz, polynomial n, Arrhenius (Ea from ln y vs 1/kT), linear fit in a chosen X range, user formula | fits.py | todo |
-| O-023 | P2 | Mask points: leave chosen points out of the plot and the fit (range or click) | Series.mask | todo |
+| O-017 | P2 | Fill under a curve / between two curves; transparency per curve | Series.fill, alpha | later (PI 11/26 14:49) |
+| O-018 | P2 | Data labels: values written next to points | Series.labels | later (PI 11/26 14:49) |
+| O-019 | P2 | Scatter coloured by a third column + colour bar | Series.color_by | later (PI 11/26 14:49) |
+| O-020 | P2 | Several panels in one figure (stacked panels sharing X, 2x2) with (a)(b) letters | layout | later (PI 11/26 14:49) |
+| O-021 | P1 | Data processing in the window: normalize, offset, smooth, derivative (gm = dI_D/dV_G, dI/dV), average curves +/- std | derived columns | later (PI 11/26 14:49) |
+| O-022 | P1 | More fits: Lorentz, polynomial n, Arrhenius (Ea from ln y vs 1/kT), linear fit in a chosen X range, user formula | fits.py | later (PI 11/26 14:49) |
+| O-023 | P2 | Mask points: leave chosen points out of the plot and the fit (range or click) | Series.mask | later (PI 11/26 14:49) |
 | O-024 | P2 | Data reader: click the preview to read x, y of the nearest point | GUI | todo |
 | O-025 | P2 | Copy format / paste format between figures (Origin Ctrl+Shift+C/V); apply to several files | GUI + preset | todo |
 | O-026 | P1 | Legend entries: rename, hide one, reorder; columns in the window | GUI + Legend | todo |
-| O-027 | P2 | Symbol / line-style increment per curve (Origin 'Increment' lists) as a choice next to colours | palettes | todo |
+| O-027 | P2 | Symbol / line-style increment per curve (Origin 'Increment' lists) as a choice next to colours | palettes | later (PI 11/26 14:49) |
 | O-028 | P2 | Custom tick positions and texts, tick label rotation | Axis.ticks | todo |
+| UI-01 | P1 | Ticks per axis like Origin's axis dialog: a 'Ticks...' button per axis column - direction (in/out/both), major/minor length, top/right ticks and numbers on/off (O-015), first tick, custom positions and texts (O-028), number rotation, number font size, grid lines (O-014) | dialog + spec Axis/FrameStyle | todo |
+| UI-02 | P1 | Click the preview to edit (Origin double-click): numbers/axis -> that axis column (+ Ticks dialog), title -> its field, legend -> legend controls, a curve -> its Plots row, an annotation -> its dialog | preview hit test | todo |
+| UI-03 | P2 | Drag on the preview: legend, texts and arrows move by dragging (writes pos_mm) | preview mouse | todo |
+| UI-04 | P2 | Text helper next to title/label fields: Greek, sub/superscript, deg, +/-, mu, Omega buttons (Origin text toolbar); 'shown as' stays live | widget | todo |
+| UI-05 | P2 | Per-axis title and number font (size, bold) | Axis fields + grid | todo |
 | P-8 | P1 | Proposal: legend without border by default (PI's Origin graphs: legends have no box) | before/after image; PI choice | needs-PI |
 | B-043 | P0 | Backbone 1 (contracts): standard measured-data format (format 1) + shared quantity vocabulary with terminals (V_G, V_D, I_D, I_G ...); preset schema v1 (schema_version, per-role style rules such as "I_G dashed in its run colour", validation with visible errors instead of silently hidden presets); FigureSpec/.ncdl versions + migration hook; detect split into "what is this column" (input) and "how to plot" (recipe); no reverse imports (renderer reading files, detect using renderer) | gallery + PI Keithley figures pixel-identical before/after; contract tests at each boundary | done (CAU-9, 11/23 03:00-): PI 02:57 'proceed if no reply'. common/ + formats/ (vocabulary with terminals, DataSet + validate), io/columns + io/importers (user importers ~/.ncdlplot/importers), core/auto + core/recipe (leakage_look once), preset schema v1 (migrate, rules, problems), spec/.ncdl version checks, pipeline.py, tests/test_layers.py, docs/ARCHITECTURE.md, docs/decisions/0001; snapshot 169 figures identical |
 | B-044 | P1 | Backbone 2 (extension points): registries for input adapters (Keithley moved behind it; declarative column-map "format presets" for lab CSVs), plot kinds/effects, exporters; user folder presets/ formats/ plugins/ that program updates never overwrite | add a format preset and an effect plugin without touching core files (tests) | done for input (CAU-10): user importer .py + no-code format .json (~/.ncdlplot/formats, examples/formats), File > Open my folder, examples shipped with the exe. Plot-effect / exporter registries deferred until the first concrete request (adding a spec field + renderer branch is the documented path; a registry with no user would be speculative) |
