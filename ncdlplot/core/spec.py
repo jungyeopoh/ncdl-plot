@@ -92,7 +92,7 @@ class Series(Strict):
 
 class Axis(Strict):
     title: str = ""
-    scale: Literal["linear", "log"] = "linear"
+    scale: Literal["linear", "log", "probability"] = "linear"   # O-016: probability = normal probability axis (%)
     range: Optional[tuple[Optional[float], Optional[float]]] = None   # F-029: one end None = that end automatic
     major: Optional[float] = None
     first_major: Optional[float] = None

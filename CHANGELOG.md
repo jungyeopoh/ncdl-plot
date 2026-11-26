@@ -7,6 +7,9 @@
 - Plots table (F-030): "change:" this row / same column in every run (all I_D) / same run / all rows.
 - Data columns (F-031): "What it is" says what each column holds ("gate current (A)", "measurement repeat no.").
 - Figure panel shows the preset's canvas, frame and font after choosing a preset or opening a file.
+- Axes: "Y right" column only when a column is on the right axis; colour maps use Reverse, numbers on/off,
+  Step (every n-th name) and title gap, the rest greyed (U-001 audit, tools/ui_audit.py).
+- Probability Y axis (Origin's normal probability scale) for CDF plots (O-016).
 - Legend: exact place in mm from the frame corner, border on/off, fill white / none / any colour (F-027).
 - Histogram with a normal curve and "Mean / Standard deviation" box; Gauss peak fit; histogram in % (O-001).
 - Box charts: one box per X value, box + points, one box per column; row number as X when none chosen (O-002).

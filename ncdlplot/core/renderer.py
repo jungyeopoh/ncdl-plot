@@ -253,6 +253,8 @@ def _setup_auto_ends(a: Axis, data_lo: float, data_hi: float, positive_lo: float
         if not math.isfinite(positive_lo):
             return 1e-3, 1.0
         return T.log_range(positive_lo, data_hi)
+    if a.scale == "probability":
+        return T.prob_range(data_lo, data_hi) if math.isfinite(data_lo) else (1.0, 99.0)
     if not (math.isfinite(data_lo) and math.isfinite(data_hi)):
         return 0.0, 1.0
     lo, hi, _ = T.nice_range(data_lo, data_hi)
@@ -289,6 +291,18 @@ def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positiv
         fmt = {"sci": T.format_sci, "decimal": T.format_decimal_any}.get(a.format)
         labels = [fmt(v, a.decimals) if fmt else T.format_log(v) for v in majors]
         step = None
+    elif a.scale == "probability":      # O-016: Origin's Probability axis - % on a normal-quantile scale
+        set_scale("function", functions=(lambda p: T.norm_ppf(np.asarray(p) / 100.0),
+                                         lambda z: 100.0 * T.norm_cdf(z)))
+        auto = T.prob_range(data_lo, data_hi) if math.isfinite(data_lo) else (1.0, 99.0)
+        lo, hi = a.range if a.range else auto
+        lo = auto[0] if lo <= 0 else lo           # 0 % and 100 % are at infinity on this axis (CDF default 0-100)
+        hi = auto[1] if hi >= 100 else hi
+        every = [t for t in T.PROB_TICKS if lo - 1e-9 <= t <= hi + 1e-9]
+        wide = lo < 1 or hi > 99                  # labels would crowd: keep 1-10-50-90-99, the rest as minor ticks
+        majors = [t for t in every if not wide or t in T.PROB_WIDE]
+        minors = [t for t in every if t not in majors]
+        labels = [T.format_prob(v) for v in majors]
     else:
         if a.range:
             lo, hi = a.range

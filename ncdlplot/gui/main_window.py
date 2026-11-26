@@ -493,7 +493,8 @@ class AxesGrid(QGroupBox):
             self._column[key] = [head]
             d = {
                 "title": QLineEdit(),
-                "scale": _combo([("Auto", None), ("Linear", "linear"), ("Log", "log")]),
+                "scale": _combo([("Auto", None), ("Linear", "linear"), ("Log", "log"),
+                                 ("Probability", "probability")]),
                 "from": QLineEdit(), "to": QLineEdit(), "major": QLineEdit(),
                 "minor": QSpinBox(), "decimals": QSpinBox(),
                 "reverse": QCheckBox(), "color": ColorButton(None),
@@ -1457,6 +1458,11 @@ class MainWindow(QMainWindow):
         else:
             self.session.heatmap_opts.pop("force", None)
             self.session.fixed = None
+            if not any(v in ("y", "y2") for v in self.session.roles.values()):
+                # U-001: a bare matrix has no Y yet - plot every column against the row number, as Origin would
+                for col in self.session.roles:
+                    self.session.roles[col] = "y"
+                self.sync_roles()
         self.update_file_label()
         self.refresh(structure=True)
 

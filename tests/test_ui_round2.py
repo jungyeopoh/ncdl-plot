@@ -123,3 +123,16 @@ def test_colour_map_uses_reverse_numbers_step_and_greys_the_rest():
     assert tuple(ax.get_ylim()) == tuple(before[::-1])
     assert list(ax.get_yticks()) == list(range(0, 48, 4))
     assert all(t.get_text() == "" for t in ax.yaxis.get_ticklabels())
+
+
+def test_colour_map_off_plots_the_columns():
+    """U-001: unchecking 'heatmap (whole table)' on a bare matrix shows each column as a curve (not nothing)."""
+    app = QApplication.instance() or QApplication([])
+    w = MainWindow()
+    w.show()
+    w.load_file(SYN / "puf_bits.csv")
+    app.processEvents()
+    w.matrix_box.setChecked(False)
+    app.processEvents()
+    w.refresh()
+    assert w.session.spec.heatmap is None and len(w.session.spec.series) == 8

@@ -51,3 +51,4 @@ CI fix, Korean manual. B-024 dropped (PI adds arrows in PPT). Default style valu
 - 2026-11-26 02:28: PI asked for self-directed fixes every 2 h (~30 min, few tokens) until he says 일시중지; wake-ups by send_later "NCDL Plot loop wake-up".
 - 2026-11-26 03:02: interval changed to 4 h (PI). Next wake-up 06:30 KST.
 - 2026-11-26 06:55 (CAU-15): U-001 started (tools/ui_audit.py); colour maps fixed. Plan doc has the loop goal. Next wake-up 10:30 KST.
+- 2026-11-26 10:55 (CAU-16): U-001 done; O-016 probability axis done (reciprocal/ln/log2 next). Next wake-up 14:30 KST.
