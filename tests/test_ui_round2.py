@@ -163,3 +163,44 @@ def test_ticks_dialog_per_axis():
     # the grid shows it again after a re-sync (undo, re-open)
     w.axes.set_values("x", w.session.axis["x"])
     assert w.axes.tick_opts["x"]["grid"] == "major" and w.axes.w["x"]["ticks"].text().startswith("Ticks:")
+
+
+def _frac(fig, xy_display):
+    return xy_display[0] / fig.bbox.width, xy_display[1] / fig.bbox.height
+
+
+def test_double_click_preview_jumps_to_its_control():
+    """UI-02: Origin's double-click - title / numbers / legend / curve on the preview go to their control."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+    app, w = _window()
+    w.resize(1600, 1000)
+    w.refresh()
+    app.processEvents()
+    res = w.session.result
+    fig, ax = res.fig, res.ax
+    r = fig.canvas.get_renderer()
+    centre = lambda art: _frac(fig, ((art.get_window_extent(r).x0 + art.get_window_extent(r).x1) / 2,
+                                    (art.get_window_extent(r).y0 + art.get_window_extent(r).y1) / 2))
+    assert w.preview_hit(*centre(ax.xaxis.label)) == ("title", "x")
+    assert w.preview_hit(*centre(ax.yaxis.label)) == ("title", "y")
+    assert w.preview_hit(*centre(ax.get_yticklabels()[1])) == ("numbers", "y")
+    from matplotlib.legend import Legend
+    legend = next(c for c in ax.get_children() + list(fig.legends) if isinstance(c, Legend))
+    assert w.preview_hit(*centre(legend)) == ("legend", None)
+    s0 = next(c for c in ax.get_lines() if getattr(c, "_ncdl_series", None) == 2)
+    xd, yd = s0.get_data()
+    i = len(xd) // 3
+    assert w.preview_hit(*_frac(fig, ax.transData.transform((xd[i], yd[i])))) == ("series", 2)
+    # a real double-click on the shown picture lands on the X title field
+    pm = w.preview.pixmap()
+    dpr = pm.devicePixelRatio() or 1.0
+    pw, ph = pm.width() / dpr, pm.height() / dpr
+    fx, fy = centre(ax.xaxis.label)
+    pos = QPoint(int((w.preview.width() - pw) / 2 + fx * pw), int((w.preview.height() - ph) / 2 + (1 - fy) * ph))
+    QTest.mouseDClick(w.preview, Qt.LeftButton, Qt.NoModifier, pos)
+    app.processEvents()
+    assert w.focusWidget() is w.axes.w["x"]["title"] or w.axes.w["x"]["title"].hasFocus() \
+        or "background: #fff3b0" in w.axes.w["x"]["title"].styleSheet()
+    w.go_to(("series", 2))
+    assert w.plots.currentRow() == 2

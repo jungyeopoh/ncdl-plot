@@ -435,6 +435,14 @@ def _fit_category_labels(fig, ax, cats: list[str]) -> bool:
     return True
 
 
+def _tag_series(pending) -> None:
+    if pending:
+        si, target, before = pending
+        for c in target.get_children():
+            if id(c) not in before:
+                c._ncdl_series = si
+
+
 def _axis_ticks(a, ax_spec: Axis, which: str, is_right: bool, twin: bool, spec: FigureSpec, fs) -> None:
     """UI-01: per-axis direction, opposite-side ticks/numbers, number size/rotation, grid lines."""
     if ax_spec.tick_dir:
@@ -522,10 +530,14 @@ def draw(spec: FigureSpec, tables: dict[str, pd.DataFrame]) -> RenderResult:
             continue
         if s.visible and s.stat == "none" and is_categorical(tables[s.data], s.x):
             cats += [c for c in categories(tables[s.data], s.x) if c not in cats]
+    pending = None                          # UI-02: artists of each series carry its index (click to edit)
     for si, s in enumerate(spec.series):
+        _tag_series(pending)
+        pending = None
         if not s.visible:
             continue
         target = ax2 if (ax2 is not None and s.axis == "right") else ax
+        pending = (si, target, {id(c) for c in target.get_children()})
         x, y, _ = series_xy(s, tables[s.data])
         x, y = axis_absolute(spec, s, tables[s.data], x, y)
         if s.y_offset and s.stat == "none":
@@ -624,6 +636,7 @@ def draw(spec: FigureSpec, tables: dict[str, pd.DataFrame]) -> RenderResult:
             (ys2 if target is ax2 else ys).append(eb)
         if s.fit:
             _draw_fit(target, s, si, x, y, lw, res)
+    _tag_series(pending)
 
     xlo, xhi = T.finite_minmax(xs)
     ylo, yhi = T.finite_minmax(ys)

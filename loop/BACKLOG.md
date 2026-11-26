@@ -67,7 +67,7 @@ PI 11/26 14:49: focus on UI gaps vs Origin (how things are edited: ticks etc.) -
 | O-027 | P2 | Symbol / line-style increment per curve (Origin 'Increment' lists) as a choice next to colours | palettes | later (PI 11/26 14:49) |
 | O-028 | P2 | Custom tick positions and texts, tick label rotation | Axis.ticks | done 11/26 (UI-01) |
 | UI-01 | P1 | Ticks per axis like Origin's axis dialog: a 'Ticks...' button per axis column - direction (in/out/both), major/minor length, top/right ticks and numbers on/off (O-015), first tick, custom positions and texts (O-028), number rotation, number font size, grid lines (O-014) | dialog + spec Axis/FrameStyle | done 11/26 (Ticks dialog per axis; per-axis tick lengths left to the Figure panel) |
-| UI-02 | P1 | Click the preview to edit (Origin double-click): numbers/axis -> that axis column (+ Ticks dialog), title -> its field, legend -> legend controls, a curve -> its Plots row, an annotation -> its dialog | preview hit test | todo |
+| UI-02 | P1 | Click the preview to edit (Origin double-click): numbers/axis -> that axis column (+ Ticks dialog), title -> its field, legend -> legend controls, a curve -> its Plots row, an annotation -> its dialog | preview hit test | done 11/26 (title, numbers, legend, curve; annotations not yet) |
 | UI-03 | P2 | Drag on the preview: legend, texts and arrows move by dragging (writes pos_mm) | preview mouse | todo |
 | UI-04 | P2 | Text helper next to title/label fields: Greek, sub/superscript, deg, +/-, mu, Omega buttons (Origin text toolbar); 'shown as' stays live | widget | todo |
 | UI-05 | P2 | Per-axis title and number font (size, bold) | Axis fields + grid | todo |

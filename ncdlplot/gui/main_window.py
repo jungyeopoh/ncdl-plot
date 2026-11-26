@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from PySide6.QtCore import QByteArray, QMimeData, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QByteArray, QEvent, QMimeData, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QImage, QKeySequence, QPixmap, QTextDocument
 from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
                                QMenu, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton,
@@ -1120,6 +1120,7 @@ class MainWindow(QMainWindow):
         gscroll.setWidget(graph)
         gscroll.setWidgetResizable(True)
         lv.addWidget(gscroll, 1)
+        self.gscroll = gscroll
 
         # right: preview with copy/save + bottom tabs
         right = QWidget()
@@ -1145,6 +1146,8 @@ class MainWindow(QMainWindow):
         self.preview = QLabel()
         self.preview.setAlignment(Qt.AlignCenter)
         self.preview.setStyleSheet("background: white;")
+        self.preview.setToolTip("double-click an axis title, the numbers, the legend or a curve to edit it")
+        self.preview.installEventFilter(self)       # UI-02: Origin-style double-click to edit
         self.scroll = QScrollArea()
         self.scroll.setWidget(self.preview)
         self.scroll.setWidgetResizable(True)
@@ -1713,6 +1716,94 @@ class MainWindow(QMainWindow):
     def preview_dpi(self) -> float:
         scr = self.screen() or QApplication.primaryScreen()
         return (scr.logicalDotsPerInch() if scr else 96.0) * self.devicePixelRatioF()
+
+    # ------------------------------------------------------------ UI-02: double-click the preview to edit
+    def eventFilter(self, obj, ev):
+        if obj is getattr(self, "preview", None) and ev.type() == QEvent.MouseButtonDblClick:
+            self.on_preview_double_click(ev.position().toPoint())
+            return True
+        return super().eventFilter(obj, ev)
+
+    def on_preview_double_click(self, pos):
+        pm = self.preview.pixmap()
+        if pm is None or pm.isNull():
+            return
+        dpr = pm.devicePixelRatio() or 1.0
+        pw, ph = pm.width() / dpr, pm.height() / dpr
+        ox, oy = (self.preview.width() - pw) / 2, (self.preview.height() - ph) / 2
+        fx, fy = (pos.x() - ox) / pw, 1 - (pos.y() - oy) / ph
+        if 0 <= fx <= 1 and 0 <= fy <= 1:
+            self.go_to(self.preview_hit(fx, fy))
+
+    def preview_hit(self, fx: float, fy: float):
+        """What is under a point of the figure (fractions from the bottom-left): ('legend', None),
+        ('title', 'x'), ('numbers', 'y'), ('series', index) or None."""
+        res = self.session.result
+        if res is None:
+            return None
+        from matplotlib.backend_bases import MouseEvent
+        from matplotlib.transforms import Bbox
+        fig = res.fig
+        r = fig.canvas.get_renderer()
+        px, py = fx * fig.bbox.width, fy * fig.bbox.height
+
+        def inside(bb, pad=3.0):
+            return bb.x0 - pad <= px <= bb.x1 + pad and bb.y0 - pad <= py <= bb.y1 + pad
+        axes = [(res.ax, "x", "y")] + ([(res.ax2, None, "y2")] if res.ax2 is not None else [])
+        from matplotlib.legend import Legend
+        legends = list(fig.legends) + [c for a, _, _ in axes for c in a.get_children() if isinstance(c, Legend)]
+        if any(lg.get_visible() and inside(lg.get_window_extent(r)) for lg in legends):
+            return ("legend", None)
+        for a, xk, yk in axes:
+            for key, lab in ((xk, a.xaxis.label), (yk, a.yaxis.label)):
+                if key and lab.get_text() and inside(lab.get_window_extent(r)):
+                    return ("title", key)
+        for a, xk, yk in axes:
+            for key, axis in ((xk, a.xaxis), (yk, a.yaxis)):
+                bbs = [t.get_window_extent(r) for t in axis.get_ticklabels() if t.get_visible() and t.get_text()]
+                if key and bbs and inside(Bbox.union(bbs)):
+                    return ("numbers", key)
+        ev = MouseEvent("button_press_event", fig.canvas, px, py)
+        for a, _, _ in reversed(axes):
+            for c in reversed(a.get_children()):
+                si = getattr(c, "_ncdl_series", None)
+                if si is None or not c.get_visible():
+                    continue
+                try:
+                    hit = c.contains(ev)[0]
+                except Exception:
+                    hit = False
+                if hit:
+                    return ("series", si)
+        return None
+
+    def go_to(self, hit):
+        """Jump to the control of what was double-clicked and flash it."""
+        if hit is None:
+            self.statusBar().showMessage("double-click an axis title, the numbers, the legend or a curve", 4000)
+            return
+        kind, key = hit
+        if kind == "legend":
+            target = self.leg_loc
+        elif kind == "title":
+            target = self.axes.w[key]["title"]
+        elif kind == "numbers":
+            target = self.axes.w[key]["from"] if self.axes.w[key]["from"].isEnabled() else self.axes.w[key]["major"]
+        else:
+            if 0 <= key < self.plots.rowCount():
+                self.plots.selectRow(key)
+                self.plots.scrollToItem(self.plots.item(key, 1) or self.plots.item(key, 0))
+            target = self.plots
+        self.gscroll.ensureWidgetVisible(target, 20, 40)
+        target.setFocus()
+        if isinstance(target, QLineEdit):
+            target.selectAll()
+        old = target.styleSheet()
+        if target is not self.plots:
+            target.setStyleSheet(old + "background: #fff3b0;")
+            QTimer.singleShot(1200, lambda t=target, o=old: t.setStyleSheet(o))
+        self.statusBar().showMessage({"legend": "legend", "title": "axis title", "numbers": "axis range and ticks",
+                                      "series": "this curve in Plots"}[kind], 3000)
 
     def refresh(self, structure: bool = False):
         if self.session.path is None:

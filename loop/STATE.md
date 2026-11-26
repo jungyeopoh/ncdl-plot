@@ -54,3 +54,4 @@ CI fix, Korean manual. B-024 dropped (PI adds arrows in PPT). Default style valu
 - 2026-11-26 10:55 (CAU-16): U-001 done; O-016 probability axis done (reciprocal/ln/log2 next). Next wake-up 14:30 KST.
 - 2026-11-26 14:50 (CAU-17): O-016 done (probability, 1/x, ln, log2). Next: O-021. Next wake-up 18:30 KST.
 - 2026-11-26 18:55 (CAU-18): UI-01 done (Ticks dialog). Next: UI-02 click the preview to edit. Next wake-up 22:30 KST.
+- 2026-11-26 22:55 (CAU-19): UI-02 done. Next: O-026 legend entries, UI-04 text helper. Next wake-up 02:30 KST.
