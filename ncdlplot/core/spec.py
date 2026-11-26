@@ -107,6 +107,14 @@ class Axis(Strict):
     # F-029: tick numbers as 0.001 (decimal), 1E-3 (sci, Origin's scientific) or 10^-3 (pow10); auto = decimal on
     # linear axes, 10^n on log axes. On a log axis `major` is the number of decades between labelled ticks.
     format: Literal["auto", "decimal", "sci", "pow10"] = "auto"
+    # UI-01 (Origin axis dialog, per axis): None / "none" = the figure's frame settings
+    tick_dir: Optional[Literal["in", "out", "both"]] = None
+    opposite: Literal["none", "ticks", "ticks+numbers"] = "none"   # ticks (and numbers) on top / right too
+    label_rotation: Optional[float] = None    # degrees, tick numbers
+    label_size: Optional[float] = None        # pt, tick numbers
+    grid: Literal["none", "major", "both"] = "none"
+    ticks: Optional[list[float]] = None       # custom major tick positions
+    tick_texts: Optional[list[str]] = None    # texts for those positions (same count)
 
 
 class FrameStyle(Strict):

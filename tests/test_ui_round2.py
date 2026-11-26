@@ -136,3 +136,30 @@ def test_colour_map_off_plots_the_columns():
     app.processEvents()
     w.refresh()
     assert w.session.spec.heatmap is None and len(w.session.spec.series) == 8
+
+
+def test_ticks_dialog_per_axis():
+    """UI-01: Origin-style Ticks dialog per axis - direction, top side with numbers, size, rotation, grid, custom."""
+    from ncdlplot.gui.main_window import TicksDialog
+    app, w = _window()
+    w.refresh()
+    o = {"tick_dir": "out", "opposite": "ticks+numbers", "label_size": 9.0, "label_rotation": 45,
+         "grid": "major", "ticks": [-10.0, 0.0, 10.0], "tick_texts": ["low", "V_{0}", "high"]}
+    dlg = TicksDialog(w, "X", o)
+    assert dlg.values() == {**o, "first_major": None}            # the dialog shows what is set
+    w.axes.tick_opts["x"] = o
+    w.axes._emit("x")
+    app.processEvents()
+    w.refresh()
+    ax = w.session.result.ax
+    assert [float(t) for t in ax.get_xticks()] == [-10.0, 0.0, 10.0]
+    texts = [t.get_text() for t in ax.get_xticklabels()]
+    assert texts[0] == "low" and "V" in texts[1]
+    tick = ax.xaxis.get_major_ticks()[0]
+    assert tick.tick2line.get_visible() and tick.label2.get_visible()     # top ticks and numbers
+    assert tick.label1.get_rotation() == 45 and tick.label1.get_fontsize() == 9.0
+    assert any(g.get_visible() for g in ax.get_xgridlines())
+    assert not any(g.get_visible() for g in ax.get_ygridlines())
+    # the grid shows it again after a re-sync (undo, re-open)
+    w.axes.set_values("x", w.session.axis["x"])
+    assert w.axes.tick_opts["x"]["grid"] == "major" and w.axes.w["x"]["ticks"].text().startswith("Ticks:")

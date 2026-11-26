@@ -39,7 +39,8 @@ def empty_annotations() -> dict:
 
 LEGEND_KEYS = ("loc", "frame", "pos_mm", "fill", "frame_color", "frame_width")  # legend settings the window and presets keep
 AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals", "color", "absolute",
-             "title_offset_mm", "format", "tick_labels")
+             "title_offset_mm", "format", "tick_labels",
+             "first_major", "tick_dir", "opposite", "label_rotation", "label_size", "grid", "ticks", "tick_texts")
 SERIES_KEYS = ("visible", "kind", "color", "marker", "marker_size", "marker_edge_width", "marker_fill",
                "line_style", "line_width", "axis", "label", "fit", "fit_range", "fit_text", "stat", "bins",
                "hist_norm", "box_group", "box_points", "marker_edge_color", "connect", "yerr", "xerr",

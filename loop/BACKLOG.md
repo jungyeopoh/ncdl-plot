@@ -51,8 +51,8 @@ PI 11/26 14:49: focus on UI gaps vs Origin (how things are edited: ticks etc.) -
 | O-012 | P1 | UI: Plot column label truncated in the Plots table (I_D, Ru...) | readable labels | done (CAU-11): Plot column sized to the names |
 | U-001 | P1 | UI audit: every control in the window changes the preview (automated walk: set each widget, assert spec/PNG changed); dead or misleading controls -> fix | test that walks the panels | done 11/26 (tools/ui_audit.py; transfer, LRS/HRS, hist, bits, right axis clean; output file too slow for the audit) |
 | O-013 | P1 | Axis break (broken X or Y with // marks, two ranges on one axis) | spec Axis.breaks + window | todo |
-| O-014 | P2 | Grid lines per axis (major / minor, light dashed) | Axis.grid | todo |
-| O-015 | P2 | Frame sides: ticks / numbers on top and right on or off (Origin axis dialog, 4 sides) | FrameStyle sides | todo |
+| O-014 | P2 | Grid lines per axis (major / minor, light dashed) | Axis.grid | done 11/26 (UI-01) |
+| O-015 | P2 | Frame sides: ticks / numbers on top and right on or off (Origin axis dialog, 4 sides) | FrameStyle sides | done 11/26 (UI-01) |
 | O-016 | P1 | More axis scales: reciprocal 1/x, ln, log2, probability (normal / Weibull) for CDF plots of Vset, R distributions | Axis.scale | done 11/26 (probability, 1/x, ln, log2) |
 | O-017 | P2 | Fill under a curve / between two curves; transparency per curve | Series.fill, alpha | later (PI 11/26 14:49) |
 | O-018 | P2 | Data labels: values written next to points | Series.labels | later (PI 11/26 14:49) |
@@ -65,8 +65,8 @@ PI 11/26 14:49: focus on UI gaps vs Origin (how things are edited: ticks etc.) -
 | O-025 | P2 | Copy format / paste format between figures (Origin Ctrl+Shift+C/V); apply to several files | GUI + preset | todo |
 | O-026 | P1 | Legend entries: rename, hide one, reorder; columns in the window | GUI + Legend | todo |
 | O-027 | P2 | Symbol / line-style increment per curve (Origin 'Increment' lists) as a choice next to colours | palettes | later (PI 11/26 14:49) |
-| O-028 | P2 | Custom tick positions and texts, tick label rotation | Axis.ticks | todo |
-| UI-01 | P1 | Ticks per axis like Origin's axis dialog: a 'Ticks...' button per axis column - direction (in/out/both), major/minor length, top/right ticks and numbers on/off (O-015), first tick, custom positions and texts (O-028), number rotation, number font size, grid lines (O-014) | dialog + spec Axis/FrameStyle | todo |
+| O-028 | P2 | Custom tick positions and texts, tick label rotation | Axis.ticks | done 11/26 (UI-01) |
+| UI-01 | P1 | Ticks per axis like Origin's axis dialog: a 'Ticks...' button per axis column - direction (in/out/both), major/minor length, top/right ticks and numbers on/off (O-015), first tick, custom positions and texts (O-028), number rotation, number font size, grid lines (O-014) | dialog + spec Axis/FrameStyle | done 11/26 (Ticks dialog per axis; per-axis tick lengths left to the Figure panel) |
 | UI-02 | P1 | Click the preview to edit (Origin double-click): numbers/axis -> that axis column (+ Ticks dialog), title -> its field, legend -> legend controls, a curve -> its Plots row, an annotation -> its dialog | preview hit test | todo |
 | UI-03 | P2 | Drag on the preview: legend, texts and arrows move by dragging (writes pos_mm) | preview mouse | todo |
 | UI-04 | P2 | Text helper next to title/label fields: Greek, sub/superscript, deg, +/-, mu, Omega buttons (Origin text toolbar); 'shown as' stays live | widget | todo |

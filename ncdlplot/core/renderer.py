@@ -367,6 +367,16 @@ def _setup_axis(ax, which: str, a: Axis, data_lo: float, data_hi: float, positiv
             minors = sorted(set(minors) | (set(majors) - set(keep)))
             minors = [v for v in minors if v != 0]
             majors = keep
+    if a.ticks:                             # UI-01: custom positions (and texts), like Origin's tick dialog
+        pairs = [(v, a.tick_texts[i] if a.tick_texts and i < len(a.tick_texts) else None)
+                 for i, v in enumerate(a.ticks)]
+        pairs = [(v, t) for v, t in pairs if min(lo, hi) - T.EPS <= v <= max(lo, hi) + T.EPS]
+        fmt_old = dict(zip(majors, labels))
+        majors = [v for v, _ in pairs]
+        labels = [to_mathtext(t) if t is not None else fmt_old.get(v, T.format_decimal_any(v)) for v, t in pairs]
+        minors = [] if a.tick_texts else minors
+    elif a.tick_texts:
+        labels = [to_mathtext(a.tick_texts[i]) if i < len(a.tick_texts) else lab for i, lab in enumerate(labels)]
     set_lim((hi, lo) if a.reverse else (lo, hi))
     axis.set_major_locator(FixedLocator(majors))
     axis.set_major_formatter(FixedFormatter(labels if a.tick_labels else [""] * len(majors)))
@@ -425,6 +435,31 @@ def _fit_category_labels(fig, ax, cats: list[str]) -> bool:
     return True
 
 
+def _axis_ticks(a, ax_spec: Axis, which: str, is_right: bool, twin: bool, spec: FigureSpec, fs) -> None:
+    """UI-01: per-axis direction, opposite-side ticks/numbers, number size/rotation, grid lines."""
+    if ax_spec.tick_dir:
+        a.tick_params(axis=which, which="both", direction=ax_spec.tick_dir)
+    if ax_spec.opposite != "none" and not is_right and not (which == "y" and twin):
+        nums = ax_spec.opposite == "ticks+numbers" and ax_spec.tick_labels
+        if which == "x":
+            a.tick_params(axis="x", which="both", top=True, labeltop=nums)
+        else:
+            a.tick_params(axis="y", which="both", right=True, labelright=nums)
+    if ax_spec.label_size:
+        a.tick_params(axis=which, which="major", labelsize=ax_spec.label_size)
+    if ax_spec.label_rotation:
+        a.tick_params(axis=which, which="major", labelrotation=ax_spec.label_rotation)
+        for lab in (a.get_xticklabels() if which == "x" else a.get_yticklabels()):
+            if which == "x":
+                lab.set_ha("right" if ax_spec.label_rotation > 0 else "left" if ax_spec.label_rotation < 0 else "center")
+    if ax_spec.grid != "none":
+        kw = dict(color="#bfbfbf", linestyle=(0, (3, 2)), linewidth=0.5, zorder=0)
+        a.grid(True, axis=which, which="major", **kw)
+        if ax_spec.grid == "both":
+            a.grid(True, axis=which, which="minor", **{**kw, "linewidth": 0.35, "color": "#dddddd"})
+        a.set_axisbelow(True)
+
+
 def apply_frame_style(ax, ax2, spec: FigureSpec, k: float) -> None:
     """F-003: frame line width/colour, tick length/width/direction, per-axis colour."""
     fs = spec.frame
@@ -443,7 +478,10 @@ def apply_frame_style(ax, ax2, spec: FigureSpec, k: float) -> None:
         a.tick_params(which="major", length=ml, width=tw, direction=fs.tick_dir, color=fs.color)
         a.tick_params(which="minor", length=nl, width=mw, direction=fs.tick_dir, color=fs.color)
     for a, axis_spec, which in ((ax, spec.x, "x"), (ax, spec.y, "y"), (ax2, spec.y2, "y")):
-        if a is None or axis_spec is None or not axis_spec.color:
+        if a is None or axis_spec is None:
+            continue
+        _axis_ticks(a, axis_spec, which, a is ax2, ax2 is not None, spec, fs)
+        if not axis_spec.color:
             continue
         c = axis_spec.color
         a.tick_params(axis=which, which="both", labelcolor=c, color=c)

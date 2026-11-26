@@ -353,6 +353,83 @@ class AnnotationDialog(QDialog):
 
 
 
+TICK_KEYS = ("tick_dir", "opposite", "label_rotation", "label_size", "grid", "first_major", "ticks", "tick_texts")
+
+
+def _num_list(text: str):
+    vals = [_num(t) for t in text.replace(";", ",").split(",") if t.strip()]
+    return None if not vals or any(v is None for v in vals) else vals
+
+
+def tick_summary(o: dict) -> str:
+    """Button text: what is set in the Ticks dialog."""
+    bits = []
+    if o.get("tick_dir"):
+        bits.append(o["tick_dir"])
+    if o.get("opposite", "none") != "none":
+        bits.append("4 sides")
+    if o.get("grid", "none") != "none":
+        bits.append("grid")
+    if o.get("ticks") or o.get("tick_texts"):
+        bits.append("custom")
+    if o.get("label_rotation") or o.get("label_size"):
+        bits.append("numbers")
+    return "Ticks: " + ", ".join(bits) if bits else "Ticks…"
+
+
+class TicksDialog(QDialog):
+    """UI-01: Origin's axis dialog (Ticks / Tick Labels / Grids) for one axis."""
+
+    def __init__(self, parent, name: str, o: dict):
+        super().__init__(parent)
+        self.setWindowTitle(f"Ticks - {name}")
+        f = QFormLayout(self)
+        self.dir = _combo([("as the figure (Figure panel)", None), ("in", "in"), ("out", "out"), ("both", "both")])
+        self.opp = _combo([("bottom/left only", "none"), ("ticks on the other side too", "ticks"),
+                           ("ticks and numbers on the other side", "ticks+numbers")])
+        self.size = _auto_spin(4, 30, 0.5, 1, " pt")
+        self.rot = QSpinBox()
+        self.rot.setRange(-90, 90)
+        self.rot.setSuffix(" °")
+        self.grid = _combo([("no grid", "none"), ("at major ticks", "major"), ("major + minor", "both")])
+        self.first = NumberEdit()
+        self.first.setPlaceholderText("auto")
+        self.first.setToolTip("value of the first major tick; the step continues from it")
+        self.pos = QLineEdit()
+        self.pos.setPlaceholderText("e.g. 0, 0.5, 1  (empty = automatic)")
+        self.txt = QLineEdit()
+        self.txt.setPlaceholderText("e.g. off, half, on  (empty = the numbers)")
+        self.txt.setToolTip("texts for the ticks, in order; V_{G}, \\mu and other title codes work")
+        for w_, k in ((self.dir, "tick_dir"), (self.opp, "opposite"), (self.grid, "grid")):
+            w_.setCurrentIndex(max(w_.findData(o.get(k) if o.get(k) is not None else w_.itemData(0)), 0))
+        if o.get("label_size"):
+            self.size.setValue(o["label_size"])
+        self.rot.setValue(int(o.get("label_rotation") or 0))
+        if o.get("first_major") is not None:
+            self.first.setText(f"{o['first_major']:g}")
+        self.pos.setText(", ".join(f"{v:g}" for v in o.get("ticks") or []))
+        self.txt.setText(", ".join(o.get("tick_texts") or []))
+        f.addRow("Direction", self.dir)
+        f.addRow("Top / right side", self.opp)
+        f.addRow("Number size", self.size)
+        f.addRow("Number rotation", self.rot)
+        f.addRow("Grid lines", self.grid)
+        f.addRow("First tick at", self.first)
+        f.addRow("Tick positions", self.pos)
+        f.addRow("Tick texts", self.txt)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        f.addRow(bb)
+
+    def values(self) -> dict:
+        texts = [t.strip() for t in self.txt.text().split(",")] if self.txt.text().strip() else None
+        return {"tick_dir": self.dir.currentData(), "opposite": self.opp.currentData(),
+                "label_size": _auto_value(self.size), "label_rotation": self.rot.value() or None,
+                "grid": self.grid.currentData(), "first_major": _num(self.first.text()),
+                "ticks": _num_list(self.pos.text()), "tick_texts": texts}
+
+
 class SeriesMoreDialog(QDialog):
     """Line joining, symbol outline colour and error bars of one curve (Origin Plot Details, less used tabs)."""
     def __init__(self, s, columns: list[str], parent=None):
@@ -476,7 +553,8 @@ class AxesGrid(QGroupBox):
     """One grid for all axes: rows = property, columns = X | Y | Y right."""
     changed = Signal(str, dict)
 
-    PROPS = ["Title", "Scale", "From / To", "Step / minor", "Numbers / dec.", "Rev. / colour / gap", "|value|"]
+    PROPS = ["Title", "Scale", "From / To", "Step / minor", "Numbers / dec.", "Rev. / colour / gap", "|value|",
+             "Ticks"]
     FORMATS = [("numbers: auto", None), ("0.001", "decimal"), ("1E−3", "sci"), ("10⁻³", "pow10")]
 
     def __init__(self):
@@ -486,6 +564,7 @@ class AxesGrid(QGroupBox):
         self.w: dict[str, dict] = {}
         self._timers: dict[str, QTimer] = {}
         self._column: dict[str, list] = {}          # every widget of one axis column (to hide Y right)
+        self.tick_opts: dict[str, dict] = {}         # UI-01: what the Ticks dialog set, per axis
         self._grid = g
         for c, (name, key) in enumerate((("X", "x"), ("Y", "y"), ("Y right", "y2"))):
             head = QLabel(f"<b>{name}</b>")
@@ -502,7 +581,12 @@ class AxesGrid(QGroupBox):
                 "absolute": _combo([("auto", None), ("|value| on", True), ("off (signed)", False)]),
                 "format": _combo(self.FORMATS), "numbers": QCheckBox("show"),
                 "gap": _auto_spin(0, 40, 0.5, 1, " mm"),
+                "ticks": QPushButton("Ticks…"),
             }
+            d["ticks"].setToolTip("direction, top/right ticks, number size and rotation, grid, custom ticks "
+                                  "(Origin's axis dialog)")
+            d["ticks"].clicked.connect(lambda _=False, k=key, n=name: self._ticks_dialog(k, n))
+            self.tick_opts[key] = {}
             d["numbers"].setChecked(True)
             d["numbers"].setToolTip("tick numbers on this axis (off: ticks only)")
             d["format"].setToolTip("tick numbers as 0.001, 1E−3 (Origin's scientific) or 10⁻³; auto = 10ⁿ on log axes")
@@ -532,7 +616,7 @@ class AxesGrid(QGroupBox):
                 return box
             cells = [d["title"], d["scale"], pair(d["from"], d["to"]), pair(d["major"], d["minor"]),
                      pair(d["format"], d["decimals"], d["numbers"]), pair(d["reverse"], d["color"], d["gap"]),
-                     d["absolute"]]
+                     d["absolute"], d["ticks"]]
             for r, cell in enumerate(cells):
                 g.addWidget(cell, r + 1, c + 1)
             self._column[key] += cells
@@ -590,7 +674,15 @@ class AxesGrid(QGroupBox):
                 "absolute": d["absolute"].currentData(),
                 "format": d["format"].currentData(),
                 "tick_labels": None if d["numbers"].isChecked() else False,
-                "title_offset_mm": _auto_value(d["gap"])}
+                "title_offset_mm": _auto_value(d["gap"]),
+                **{k: self.tick_opts[key].get(k) for k in TICK_KEYS}}
+
+    def _ticks_dialog(self, key, name):
+        dlg = TicksDialog(self, name, self.tick_opts[key])
+        if dlg.exec():
+            self.tick_opts[key] = {k: v for k, v in dlg.values().items() if v not in (None, "none")}
+            self.w[key]["ticks"].setText(tick_summary(self.tick_opts[key]))
+            self._emit(key)
 
     def _emit(self, key):
         d = self.w[key]
@@ -616,6 +708,8 @@ class AxesGrid(QGroupBox):
                 if not edit.hasFocus():
                     edit.setText("" if val is None else (f"{val:g}" if isinstance(val, (int, float)) else str(val)))
             put(d["title"], a.get("title") if a.get("title_user") else None)
+            self.tick_opts[key] = {k: a[k] for k in TICK_KEYS if a.get(k) not in (None, "none")}   # UI-01
+            d["ticks"].setText(tick_summary(self.tick_opts[key]))
             rng = a.get("range")
             put(d["from"], rng[0] if rng else None)
             put(d["to"], rng[1] if rng else None)
@@ -677,6 +771,9 @@ class AxesGrid(QGroupBox):
             d["to"].setPlaceholderText(f"{hi:g}")
 
     def clear(self):
+        for key in self.w:
+            self.tick_opts[key] = {}
+            self.w[key]["ticks"].setText("Ticks…")
         for d in self.w.values():
             for k in ("title", "from", "to", "major"):
                 d[k].blockSignals(True)

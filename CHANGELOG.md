@@ -10,6 +10,8 @@
 - Axes: "Y right" column only when a column is on the right axis; colour maps use Reverse, numbers on/off,
   Step (every n-th name) and title gap, the rest greyed (U-001 audit, tools/ui_audit.py).
 - Axis scales (O-016): Probability (CDF plots), 1/x (Arrhenius plots in T), ln, log2.
+- Ticks... per axis (UI-01, Origin's axis dialog): direction, top/right ticks and numbers, number size and
+  rotation, grid lines, first tick, custom tick positions and texts.
 - Legend: exact place in mm from the frame corner, border on/off, fill white / none / any colour (F-027).
 - Histogram with a normal curve and "Mean / Standard deviation" box; Gauss peak fit; histogram in % (O-001).
 - Box charts: one box per X value, box + points, one box per column; row number as X when none chosen (O-002).
