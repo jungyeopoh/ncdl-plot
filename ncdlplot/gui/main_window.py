@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import shiboken6
 from PySide6.QtCore import QByteArray, QEvent, QMimeData, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QImage, QKeySequence, QPixmap, QTextDocument
 from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
@@ -143,18 +144,22 @@ class RichTextDelegate(QStyledItemDelegate):
 
 
 GREEK_KEYS = ["\u03b1", "\u03b2", "\u03b3", "\u03b4", "\u03b5", "\u03b8", "\u03bb", "\u00b5", "\u03c0",
-              "\u03c1", "\u03c3", "\u03c4", "\u03c6", "\u03c9", "\u0394", "\u03a9", "\u00b0", "\u00b1", "\u00b7"]
+              "\u03c1", "\u03c3", "\u03c4", "\u03c6", "\u03c9", "\u0394", "\u03a9"]
+# UI-04: Origin text-toolbar symbols (all in the theme font: Arial / Liberation Sans, plain text and mathtext)
+SYMBOL_KEYS = [("\u00b0", "degree"), ("\u00b1", "plus-minus"), ("\u00d7", "times"), ("\u03a9", "ohm"),
+               ("\u2248", "approx."), ("\u00b7", "dot")]
 
 
 class NotationBar(QWidget):
-    """x_ / x^ / Greek buttons that type into the last text field you used."""
+    """x_ / x^ / Greek + symbols buttons that type into the last text field you used in the same window
+    (axis titles, legend title, Plots label cells; a dialog gets its own bar, UI-04)."""
 
-    def __init__(self):
+    def __init__(self, default: QLineEdit | None = None):
         super().__init__()
         h = QHBoxLayout(self)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(3)
-        self.target: QLineEdit | None = None
+        self.target: QLineEdit | None = default
         QApplication.instance().focusChanged.connect(self._focus)
         for text, tip, ins, back in (("x\u2082", "subscript: _{ }", "_{}", 1), ("x\u00b2", "superscript: ^{ }", "^{}", 1)):
             b = QToolButton()
@@ -165,23 +170,29 @@ class NotationBar(QWidget):
             h.addWidget(b)
         g = QToolButton()
         g.setText("\u03b1\u03b2 \u25be")
-        g.setToolTip("Greek letters and symbols")
+        g.setToolTip("Greek letters and symbols (\u00b0 \u00b1 \u00d7 \u03a9 \u2248)")
         g.setFocusPolicy(Qt.NoFocus)
         g.setPopupMode(QToolButton.InstantPopup)
-        menu = QMenu(g)
+        self.menu = menu = QMenu(g)
+        menu.addSection("Greek")
         for ch in GREEK_KEYS:
             menu.addAction(ch, lambda c=ch: self.insert(c, 0))
+        menu.addSection("Symbols")
+        for ch, name in SYMBOL_KEYS:
+            menu.addAction(f"{ch}   {name}", lambda c=ch: self.insert(c, 0))
         g.setMenu(menu)
+        self.menu_button = g
         h.addWidget(g)
 
     def _focus(self, old, new):
-        if isinstance(new, QLineEdit):
+        # only fields of this bar's own window: a closed dialog's field must not stay the target
+        if isinstance(new, QLineEdit) and new.window() is self.window():
             self.target = new
 
     def insert(self, text, back):
         t = self.target
-        if t is None:
-            return
+        if t is None or not shiboken6.isValid(t) or not t.isVisible():
+            return                                   # e.g. the Plots cell editor closed meanwhile
         t.insert(text)
         t.setCursorPosition(t.cursorPosition() - back)
         t.setFocus()
@@ -310,6 +321,9 @@ class AnnotationDialog(QDialog):
             for lab, key in (("Place by", "coords"), ("From X", "x1"), ("From Y", "y1"), ("Head X", "x2"),
                              ("Head Y", "y2"), ("Text", "text"), ("Colour", "color")):
                 f.addRow(lab, self.w[key])
+        field = self.w.get("text") or self.w.get("label")
+        self.notation = NotationBar(default=field)   # UI-04: the main window's bar is blocked by this dialog
+        f.insertRow(0, "", self.notation)
         self.error = QLabel()
         self.error.setStyleSheet("color: #c00;")
         f.addRow(self.error)
