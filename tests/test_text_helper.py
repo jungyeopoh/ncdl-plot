@@ -94,3 +94,39 @@ def test_titles_with_symbols_render_in_the_theme_font_without_warnings():
         lab = s.render().ax.xaxis.label
         m, _ = lab._preprocess_math(lab.get_text())
         assert {chr(g[2]) for g in MathTextParser("path").parse(m, 72, lab.get_fontproperties()).glyphs} == {"x", ch}
+
+
+def test_helper_insert_applies_at_once_and_undoes_in_one_step():
+    """UI-07: no Enter needed after a helper insert (Plots name cell, legend title)."""
+    from ncdlplot.gui.main_window import MainWindow, NotationBar
+    app = _app()
+    w = MainWindow()
+    w.show()
+    w.load_file(SYN / "keithley_transfer_like.xls")
+    bar = w.findChildren(NotationBar)[0]
+    it = w.plots.item(0, 1)
+    old = it.text()
+    w.plots.setCurrentItem(it)
+    w.plots.editItem(it)
+    app.processEvents()
+    ed = bar.target
+    ed.end(False)
+    w._last_push = 0.0
+    n = len(w.undo_stack)
+    _click(bar, "Ω")                                       # no Enter, editor still open
+    assert ed.isVisible() and ed.text() == old + "Ω"
+    w.refresh()
+    leg = [a for a in w.session.result.ax.get_children() if a.__class__.__name__ == "Legend"][0]
+    assert any(t.get_text().endswith("Ω") for t in leg.get_texts())
+    w.plots.setFocus()                                     # leaving the cell later adds no second step
+    app.processEvents()
+    assert len(w.undo_stack) == n + 1
+    w.undo()
+    assert w.plots.item(0, 1).text() == old
+    w.leg_title.setFocus()                                 # legend title: applies without Enter too
+    app.processEvents()
+    _click(bar, "µ")
+    w.refresh()
+    assert w.session.spec.legends[0].title == "µ"
+    w.close()
+    app.processEvents()

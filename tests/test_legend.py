@@ -169,3 +169,29 @@ def test_window_controls(monkeypatch):
     assert w.leg_ncol.value() == 1 and w.leg_title.text() == ""
     w.close()
     app.processEvents()
+
+
+def test_entries_dialog_shows_rendered_names():
+    """UI-06: I_{G} shows as I with subscript G; ticks and order still come back as the plain notation."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    from ncdlplot.gui.main_window import LegendEntriesDialog, RichTextDelegate
+    from ncdlplot.gui.session import Session
+    app = QApplication.instance() or QApplication([])
+    s = Session()
+    s.load(SYN / "keithley_transfer_like.xls")
+    s.render()
+    dlg = LegendEntriesDialog(s.legend_entry_states())
+    dlg.show()
+    app.processEvents()
+    d = dlg.list.itemDelegate()
+    i = [r for r in range(dlg.list.count()) if "I_{G}" in dlg.list.item(r).text()][0]
+    assert isinstance(d, RichTextDelegate) and "I<sub>G</sub>" in d.html(dlg.list.model().index(i, 0))
+    dlg.list.item(i).setCheckState(Qt.Unchecked)
+    dlg.list.setCurrentRow(i)
+    dlg.move(-1)
+    st = dlg.states()
+    assert st[i - 1][0].startswith("I_{G}") and st[i - 1][1] is False
+    dlg.close()

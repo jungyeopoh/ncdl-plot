@@ -18,7 +18,7 @@ import pandas as pd
 import shiboken6
 from PySide6.QtCore import QByteArray, QEvent, QMimeData, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QImage, QKeySequence, QPixmap, QTextDocument
-from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
                                QMenu, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton,
                                QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QSplitter,
@@ -128,17 +128,22 @@ class ColorButton(QPushButton):
 class RichTextDelegate(QStyledItemDelegate):
     """Shows notation rendered (V_{G} -> V with subscript G); editing still uses the plain notation."""
 
+    @staticmethod
+    def html(index) -> str:
+        return to_html(index.data(Qt.DisplayRole))
+
     def paint(self, painter, option, index):
         opt = QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
-        text = opt.text
         opt.text = ""
-        opt.widget.style().drawControl(QStyle.CE_ItemViewItem, opt, painter, opt.widget)
+        style = opt.widget.style()
+        style.drawControl(QStyle.CE_ItemViewItem, opt, painter, opt.widget)
+        rect = style.subElementRect(QStyle.SE_ItemViewItemText, opt, opt.widget)   # right of a checkbox (UI-06)
         doc = QTextDocument()
         doc.setDefaultFont(opt.font)
-        doc.setHtml(to_html(text))
+        doc.setHtml(self.html(index))
         painter.save()
-        painter.translate(opt.rect.left() + 3, opt.rect.top() + (opt.rect.height() - doc.size().height()) / 2)
+        painter.translate(rect.left() + 3, opt.rect.top() + (opt.rect.height() - doc.size().height()) / 2)
         doc.drawContents(painter)
         painter.restore()
 
@@ -196,6 +201,16 @@ class NotationBar(QWidget):
         t.insert(text)
         t.setCursorPosition(t.cursorPosition() - back)
         t.setFocus()
+        self._apply(t)
+
+    @staticmethod
+    def _apply(t: QLineEdit):
+        """UI-07: an insert applies at once, as Enter would (the field keeps the focus and stays open)."""
+        view = t.parent().parent() if t.parent() is not None else None
+        if isinstance(view, QAbstractItemView) and t.parent() is view.viewport():
+            view.itemDelegateForIndex(view.currentIndex()).commitData.emit(t)   # cell editor -> model
+        elif not isinstance(t.parent(), QComboBox):    # e.g. legend title; a combo's text is not figure text
+            t.editingFinished.emit()
 
 
 # ====================================================================== figure panel
@@ -495,8 +510,9 @@ class LegendEntriesDialog(QDialog):
         v.addWidget(QLabel("Ticked = shown. Drag or use Up / Down to change the order."))
         self.list = QListWidget()
         self.list.setDragDropMode(QListWidget.InternalMove)
+        self.list.setItemDelegate(RichTextDelegate(self.list))     # UI-06: I_{G} shows as I with subscript G
         for lab, on in states:
-            it = QListWidgetItem(plain(lab))
+            it = QListWidgetItem(lab)
             it.setData(Qt.UserRole, lab)
             it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
             it.setCheckState(Qt.Checked if on else Qt.Unchecked)
