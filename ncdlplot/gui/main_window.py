@@ -461,6 +461,48 @@ class SeriesMoreDialog(QDialog):
                 "error_style": self.style.currentData(), "error_cap": _auto_value(self.cap)}
 
 
+class LegendEntriesDialog(QDialog):
+    """O-026: show / hide and reorder legend entries (Origin legend 'Properties')."""
+    def __init__(self, states: list[tuple[str, bool]], parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Legend entries")
+        v = QVBoxLayout(self)
+        v.addWidget(QLabel("Ticked = shown. Drag or use Up / Down to change the order."))
+        self.list = QListWidget()
+        self.list.setDragDropMode(QListWidget.InternalMove)
+        for lab, on in states:
+            it = QListWidgetItem(plain(lab))
+            it.setData(Qt.UserRole, lab)
+            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+            it.setCheckState(Qt.Checked if on else Qt.Unchecked)
+            self.list.addItem(it)
+        v.addWidget(self.list)
+        row = QHBoxLayout()
+        for text, step in (("Up", -1), ("Down", 1)):
+            b = QPushButton(text)
+            b.clicked.connect(lambda _=False, d=step: self.move(d))
+            row.addWidget(b)
+        row.addStretch()
+        v.addLayout(row)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        v.addWidget(bb)
+
+    def move(self, step):
+        i = self.list.currentRow()
+        j = i + step
+        if i < 0 or not 0 <= j < self.list.count():
+            return
+        it = self.list.takeItem(i)
+        self.list.insertItem(j, it)
+        self.list.setCurrentRow(j)
+
+    def states(self) -> list[tuple[str, bool]]:
+        return [(self.list.item(i).data(Qt.UserRole), self.list.item(i).checkState() == Qt.Checked)
+                for i in range(self.list.count())]
+
+
 
 class FigurePanel(QGroupBox):
     """Canvas, frame size/position (Origin page/layer), base font, frame line and ticks."""
@@ -1057,6 +1099,19 @@ class MainWindow(QMainWindow):
         self.leg_fill = _combo(LEGEND_FILLS)
         self.leg_fill.setToolTip("legend background: auto = white with a border, none without; none = transparent")
         self.leg_fill.currentIndexChanged.connect(self.on_legend)
+        self.leg_ncol = QSpinBox()                       # O-026: columns, title, entries
+        self.leg_ncol.setRange(1, 6)
+        self.leg_ncol.setPrefix("columns ")
+        self.leg_ncol.setToolTip("number of legend columns")
+        self.leg_ncol.valueChanged.connect(self.on_legend)
+        self.leg_title = QLineEdit()
+        self.leg_title.setPlaceholderText("legend title")
+        self.leg_title.setToolTip("text above the entries; x\u2082 / x\u00b2 / Greek buttons work here too")
+        self.leg_title.setMaximumWidth(140)
+        self.leg_title.editingFinished.connect(self.on_legend)
+        self.leg_entries = QPushButton("Entries\u2026")
+        self.leg_entries.setToolTip("show / hide and reorder the legend entries (names: Label column of Plots)")
+        self.leg_entries.clicked.connect(self.edit_legend_entries)
         self.norm_box = _combo([("cells: counts", "none"), ("cells: row %", "row"), ("cells: % of all", "all")])
         self.norm_box.setToolTip("heatmap numbers: as in the file, % of each row (true class), or % of the total")
         self.norm_box.currentIndexChanged.connect(self.on_norm)
@@ -1083,7 +1138,8 @@ class MainWindow(QMainWindow):
         leg.addStretch()
         pb.addLayout(leg)
         leg2 = QHBoxLayout()
-        for w in (self.leg_frame, self.leg_fill, self.stack_box, self.norm_box):
+        for w in (self.leg_frame, self.leg_fill, self.leg_ncol, self.leg_title, self.leg_entries, self.stack_box,
+                  self.norm_box):
             leg2.addWidget(w)
         leg2.addStretch()
         pb.addLayout(leg2)
@@ -1585,7 +1641,6 @@ class MainWindow(QMainWindow):
     def on_legend(self, *_):
         if self._building:
             return
-        self.push_undo()
         vis, loc = self.leg_show.currentData(), self.leg_loc.currentData()
         fill = self.leg_fill.currentData()
         if fill == "pick":                       # a colour of one's own -> becomes an entry of the list
@@ -1617,11 +1672,29 @@ class MainWindow(QMainWindow):
             d["frame"] = False
         if fill is not None:
             d["fill"] = fill
-        for k in ("frame_color", "frame_width"):  # kept from a preset / figure file
+        if self.leg_ncol.value() != 1:
+            d["ncol"] = self.leg_ncol.value()
+        if self.leg_title.text().strip():
+            d["title"] = self.leg_title.text().strip()
+        for k in ("frame_color", "frame_width", "hide", "order"):  # kept from a preset / figure file / Entries
             if k in self.session.legend:
                 d[k] = self.session.legend[k]
+        if d == self.session.legend:             # e.g. leaving the title field unchanged
+            return
+        self.push_undo()
         self.session.legend = d
         self.timer.start()
+
+    def edit_legend_entries(self):
+        states = self.session.legend_entry_states()
+        if not states:
+            return
+        dlg = LegendEntriesDialog(states, self)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        self.push_undo()
+        self.session.set_legend_entries(dlg.states())
+        self.refresh()
 
     # ------------------------------------------------------------ annotations (O-003)
     def populate_annotations(self):
@@ -1711,6 +1784,12 @@ class MainWindow(QMainWindow):
             self.leg_fill.insertItem(self.leg_fill.count() - 1, f"fill: {fill}", fill)
             i = self.leg_fill.count() - 2
         self.leg_fill.setCurrentIndex(i)
+        self.leg_ncol.setValue(L.ncol if L else 1)
+        if not self.leg_title.hasFocus():
+            self.leg_title.setText((L.title or "") if L else "")
+        n_hidden = sum(not on for _, on in self.session.legend_entry_states())
+        self.leg_entries.setText(f"Entries ({n_hidden} hidden)" if n_hidden else "Entries\u2026")
+        self.leg_entries.setEnabled(bool(self.session.legend_labels))
 
     # ------------------------------------------------------------ render
     def preview_dpi(self) -> float:
@@ -1861,7 +1940,7 @@ class MainWindow(QMainWindow):
         hm = spec.heatmap is not None
         self.norm_box.setVisible(hm)
         for w in (self.leg_show, self.leg_loc, self.leg_x, self.leg_y, self.leg_frame, self.leg_fill, self.stack_box,
-                  self.palette_box):
+                  self.palette_box, self.leg_ncol, self.leg_title, self.leg_entries):
             w.setVisible(not hm)
         for w in (self.cmap_box, self.cell_values, self.cbar_box):
             w.setVisible(hm)

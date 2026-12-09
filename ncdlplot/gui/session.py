@@ -16,7 +16,7 @@ from ..core import preset as presets
 from ..core import recipe
 from ..core.auto import assign_roles, stack_offsets
 from ..core.preset import ColumnPick, Preset
-from ..core.renderer import RenderResult
+from ..core.renderer import RenderResult, auto_entries, pick_entries
 from ..core.spec import Arrow, Axis, FigureSpec, FrameStyle, Legend, RefLine, Series, Shade, Size, Text
 from ..export.save import save
 from ..formats.dataset import ColumnInfo
@@ -37,7 +37,8 @@ def empty_annotations() -> dict:
     return {k: [] for k in ANNOTATION_KEYS}
 
 
-LEGEND_KEYS = ("loc", "frame", "pos_mm", "fill", "frame_color", "frame_width")  # legend settings the window and presets keep
+LEGEND_KEYS = ("loc", "frame", "pos_mm", "fill", "frame_color", "frame_width", "ncol", "title")  # legend settings the window and presets keep
+# O-026: the legend dict may also hold "hide" and "order" (lists of entry labels)
 AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals", "color", "absolute",
              "title_offset_mm", "format", "tick_labels",
              "first_major", "tick_dir", "opposite", "label_rotation", "label_size", "grid", "ticks", "tick_texts")
@@ -72,7 +73,8 @@ class Session:
         self.heatmap_norm = "none"           # B-019: none | row | all
         self.heatmap_opts: dict = {}         # O-004: cmap, values, colorbar, colorbar_title; force = any table
         self.palette: str | None = None      # O-004: window colour set (auto, origin, rainbow, grey_highlight ...)
-        self.legend: dict = {}               # visible + LEGEND_KEYS
+        self.legend: dict = {}               # visible + LEGEND_KEYS + hide / order (O-026)
+        self.legend_labels: list[str] = []   # O-026: every automatic legend entry of the last build, in file order
         self.kind: str | None = None          # None = automatic (applies to all series)
         self.size = Size()
         self.frame: dict = {}                 # FrameStyle overrides
@@ -143,6 +145,8 @@ class Session:
                 self.axis[which]["title_user"] = True
         self.series_style = {series_key(s): {k: getattr(s, k) for k in SERIES_KEYS} for s in spec.series}
         self.legend = {} if spec.legends else {"visible": False}
+        if spec.legends and spec.legends[0].entries != "auto":    # O-026: entries picked in the window
+            spec = self._entries_to_state(spec)
         self.frame = spec.frame.model_dump(exclude_defaults=True)
         self.size = spec.size
         data = {}
@@ -170,6 +174,7 @@ class Session:
                 first = spec.legends[0] if spec.legends else Legend()
                 upd = {k: self.legend[k] for k in LEGEND_KEYS if k in self.legend}
                 spec.legends = [first.model_copy(update=upd)] + spec.legends[1:]
+        self._apply_legend_entries(spec)
         spec.frame = FrameStyle(**self.frame)
         spec.size = self.size
         self._apply_annotations(spec)
@@ -181,6 +186,48 @@ class Session:
         spec.ref_lines = [RefLine(**d) for d in self.annotations.get("ref_lines", [])]
         spec.shades = [Shade(**d) for d in self.annotations.get("shades", [])]
         spec.arrows = [Arrow(**d) for d in self.annotations.get("arrows", [])]
+
+    # ------------------------------------------------------------ legend entries (O-026)
+    def _apply_legend_entries(self, spec: FigureSpec) -> None:
+        """Hide / reorder the automatic legend entries of the first legend (stale labels are ignored)."""
+        L = spec.legends[0] if spec.legends else None
+        base = auto_entries(spec) if L is not None and L.entries == "auto" else []
+        self.legend_labels = [e.label for e in base]
+        hide, order = self.legend.get("hide") or [], self.legend.get("order") or []
+        stacked = any(s.visible and s.y_offset for s in spec.series)   # stacked curves carry no legend
+        if base and (hide or order) and not stacked:
+            spec.legends = [L.model_copy(update={"entries": pick_entries(base, hide, order)})] + spec.legends[1:]
+
+    def _entries_to_state(self, spec: FigureSpec) -> FigureSpec:
+        """A re-opened figure whose legend lists automatic entries, some hidden or moved: back to
+        automatic entries + hide / order, so the Entries dialog can change them again."""
+        L = spec.legends[0]
+        auto = {e.label: e for e in auto_entries(spec)}
+        if not all(auto.get(e.label) == e for e in L.entries):
+            return spec                      # entries written by hand: keep them as they are
+        shown = [e.label for e in L.entries]
+        self.legend["hide"] = [lab for lab in auto if lab not in shown]
+        if shown != [lab for lab in auto if lab in shown]:
+            self.legend["order"] = shown
+        return spec.model_copy(update={"legends": [L.model_copy(update={"entries": "auto"})] + spec.legends[1:]})
+
+    def legend_entry_states(self) -> list[tuple[str, bool]]:
+        """Every automatic legend entry in the order shown, with True when shown (Entries dialog)."""
+        hide, order = set(self.legend.get("hide") or []), self.legend.get("order") or []
+        rank = {lab: i for i, lab in enumerate(order)}
+        labels = sorted(self.legend_labels, key=lambda lab: rank.get(lab, len(rank)))
+        return [(lab, lab not in hide) for lab in labels]
+
+    def set_legend_entries(self, states: list[tuple[str, bool]]) -> None:
+        """Store the Entries dialog's result: hidden labels, and the order when it differs from the file's."""
+        legend = {k: v for k, v in self.legend.items() if k not in ("hide", "order")}
+        hide = [lab for lab, on in states if not on]
+        order = [lab for lab, _ in states]
+        if hide:
+            legend["hide"] = hide
+        if order != [lab for lab in self.legend_labels if lab in order]:
+            legend["order"] = order
+        self.legend = legend
 
     def _structure_changed(self) -> None:
         """Column roles changed: a re-opened figure goes back to automatic building (look is kept)."""
@@ -440,6 +487,7 @@ class Session:
         if self.legend:
             vis = self.legend.get("visible", bool(spec.legends))
             spec.legends = [Legend(**{k: self.legend[k] for k in LEGEND_KEYS if k in self.legend})] if vis else []
+        self._apply_legend_entries(spec)
         if self.frame:
             spec.frame = FrameStyle(**self.frame)
         self._apply_annotations(spec)

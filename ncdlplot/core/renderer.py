@@ -164,6 +164,14 @@ def auto_entries(spec: FigureSpec) -> list[LegendEntry]:
     return out
 
 
+def pick_entries(entries: list[LegendEntry], hide=(), order=()) -> list[LegendEntry]:
+    """O-026: drop the hidden labels, then sort by `order` (labels not in it keep their place after it).
+    Labels in `hide` / `order` that no entry has are ignored."""
+    rank, hidden = {lab: i for i, lab in enumerate(order)}, set(hide)
+    kept = [e for e in entries if e.label not in hidden]
+    return sorted(kept, key=lambda e: rank.get(e.label, len(rank)))
+
+
 def axis_absolute(spec: FigureSpec, s: Series, df, x, y):
     """F-011: an axis-level |value| switch overrides the series' own abs_y."""
     yaxis = spec.y2 if (s.axis == "right" and spec.y2 is not None) else spec.y
