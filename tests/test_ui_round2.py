@@ -146,7 +146,7 @@ def test_ticks_dialog_per_axis():
     o = {"tick_dir": "out", "opposite": "ticks+numbers", "label_size": 9.0, "label_rotation": 45,
          "grid": "major", "ticks": [-10.0, 0.0, 10.0], "tick_texts": ["low", "V_{0}", "high"]}
     dlg = TicksDialog(w, "X", o)
-    assert dlg.values() == {**o, "first_major": None}            # the dialog shows what is set
+    assert dlg.values() == {**o, "first_major": None, "label_bold": None}   # the dialog shows what is set
     w.axes.tick_opts["x"] = o
     w.axes._emit("x")
     app.processEvents()

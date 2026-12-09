@@ -476,6 +476,38 @@ def _axis_ticks(a, ax_spec: Axis, which: str, is_right: bool, twin: bool, spec: 
         a.set_axisbelow(True)
 
 
+_MATH_RE = re.compile(r"(?<!\\)\$(.+?)(?<!\\)\$")
+
+
+def _math_weight(text: str, bold: bool) -> str:
+    """UI-05: mathtext ignores the text's weight (the theme's math font is bold), so '$V_{G}$' becomes
+    '$\\mathregular{V_{G}}$' (the text's own regular font) or '$\\mathbf{V_{G}}$'. Applying it twice is harmless."""
+    cmd = "\\mathbf{" if bold else "\\mathregular{"
+    return _MATH_RE.sub(lambda m: m.group(0) if m.group(1).startswith(cmd) else f"${cmd}{m.group(1)}}}$", text)
+
+
+def _tick_weight(axis, bold: bool) -> None:
+    """UI-05: tick numbers bold / regular (new ticks copy the first tick's font, so later ticks follow)."""
+    f = axis.get_major_formatter()
+    if isinstance(f, FixedFormatter):
+        f.seq = [_math_weight(t, bold) for t in f.seq]
+    for t in axis.get_major_ticks():
+        t.label1.set_fontweight("bold" if bold else "normal")
+        t.label2.set_fontweight("bold" if bold else "normal")
+
+
+def _axis_fonts(a, ax_spec: Axis, which: str) -> None:
+    """UI-05: per-axis title size / bold and number bold; None = the theme (no change)."""
+    axis = a.xaxis if which == "x" else a.yaxis
+    if ax_spec.title_size:
+        axis.label.set_fontsize(ax_spec.title_size)
+    if ax_spec.title_bold is not None:
+        axis.label.set_fontweight("bold" if ax_spec.title_bold else "normal")
+        axis.label.set_text(_math_weight(axis.label.get_text(), ax_spec.title_bold))
+    if ax_spec.label_bold is not None:
+        _tick_weight(axis, ax_spec.label_bold)
+
+
 def apply_frame_style(ax, ax2, spec: FigureSpec, k: float) -> None:
     """F-003: frame line width/colour, tick length/width/direction, per-axis colour."""
     fs = spec.frame
@@ -497,6 +529,7 @@ def apply_frame_style(ax, ax2, spec: FigureSpec, k: float) -> None:
         if a is None or axis_spec is None:
             continue
         _axis_ticks(a, axis_spec, which, a is ax2, ax2 is not None, spec, fs)
+        _axis_fonts(a, axis_spec, which)
         if not axis_spec.color:
             continue
         c = axis_spec.color
@@ -767,6 +800,8 @@ def draw(spec: FigureSpec, tables: dict[str, pd.DataFrame]) -> RenderResult:
     if moved:                       # expected with wide labels (10^-12): not a problem, so not a warning
         layout.apply_size(fig, ax, spec.size, res)
     if cats and spec.x.tick_labels and _fit_category_labels(fig, ax, cats):
+        if spec.x.label_bold is not None:         # UI-05: the fitted names are new texts
+            _tick_weight(ax.xaxis, spec.x.label_bold)
         layout.apply_size(fig, ax, spec.size, res)
         res.tick_labels["x"] = [(i, t.get_text()) for i, t in enumerate(ax.xaxis.get_ticklabels())]
     for s in spec.series:  # arrows need the final frame size (lengths are physical)

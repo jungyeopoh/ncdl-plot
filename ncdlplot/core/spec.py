@@ -112,6 +112,10 @@ class Axis(Strict):
     opposite: Literal["none", "ticks", "ticks+numbers"] = "none"   # ticks (and numbers) on top / right too
     label_rotation: Optional[float] = None    # degrees, tick numbers
     label_size: Optional[float] = None        # pt, tick numbers
+    # UI-05 (Origin axis dialog, Title & Format): None = the theme (bold); True / False force bold / regular
+    label_bold: Optional[bool] = None         # tick numbers
+    title_size: Optional[float] = None        # pt, axis title (None = rule value)
+    title_bold: Optional[bool] = None
     grid: Literal["none", "major", "both"] = "none"
     ticks: Optional[list[float]] = None       # custom major tick positions
     tick_texts: Optional[list[str]] = None    # texts for those positions (same count)

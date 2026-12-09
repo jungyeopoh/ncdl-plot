@@ -353,7 +353,9 @@ class AnnotationDialog(QDialog):
 
 
 
-TICK_KEYS = ("tick_dir", "opposite", "label_rotation", "label_size", "grid", "first_major", "ticks", "tick_texts")
+TICK_KEYS = ("tick_dir", "opposite", "label_rotation", "label_size", "grid", "first_major", "ticks", "tick_texts",
+             "label_bold")
+BOLD_CHOICES = [("auto", None), ("bold", True), ("regular", False)]   # UI-05: auto = the theme (bold)
 
 
 def _num_list(text: str):
@@ -372,7 +374,9 @@ def tick_summary(o: dict) -> str:
         bits.append("grid")
     if o.get("ticks") or o.get("tick_texts"):
         bits.append("custom")
-    if o.get("label_rotation") or o.get("label_size"):
+    if o.get("label_bold") is not None:
+        bits.append("bold numbers" if o["label_bold"] else "regular numbers")
+    elif o.get("label_rotation") or o.get("label_size"):
         bits.append("numbers")
     return "Ticks: " + ", ".join(bits) if bits else "Ticks…"
 
@@ -388,6 +392,8 @@ class TicksDialog(QDialog):
         self.opp = _combo([("bottom/left only", "none"), ("ticks on the other side too", "ticks"),
                            ("ticks and numbers on the other side", "ticks+numbers")])
         self.size = _auto_spin(4, 30, 0.5, 1, " pt")
+        self.bold = _combo(BOLD_CHOICES, o.get("label_bold"))
+        self.bold.setToolTip("tick numbers bold or regular (auto = the style: bold)")
         self.rot = QSpinBox()
         self.rot.setRange(-90, 90)
         self.rot.setSuffix(" °")
@@ -411,7 +417,12 @@ class TicksDialog(QDialog):
         self.txt.setText(", ".join(o.get("tick_texts") or []))
         f.addRow("Direction", self.dir)
         f.addRow("Top / right side", self.opp)
-        f.addRow("Number size", self.size)
+        size_row = QWidget()
+        h = QHBoxLayout(size_row)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.addWidget(self.size)
+        h.addWidget(self.bold)
+        f.addRow("Number size / weight", size_row)
         f.addRow("Number rotation", self.rot)
         f.addRow("Grid lines", self.grid)
         f.addRow("First tick at", self.first)
@@ -427,7 +438,7 @@ class TicksDialog(QDialog):
         return {"tick_dir": self.dir.currentData(), "opposite": self.opp.currentData(),
                 "label_size": _auto_value(self.size), "label_rotation": self.rot.value() or None,
                 "grid": self.grid.currentData(), "first_major": _num(self.first.text()),
-                "ticks": _num_list(self.pos.text()), "tick_texts": texts}
+                "ticks": _num_list(self.pos.text()), "tick_texts": texts, "label_bold": self.bold.currentData()}
 
 
 class SeriesMoreDialog(QDialog):
@@ -595,7 +606,7 @@ class AxesGrid(QGroupBox):
     """One grid for all axes: rows = property, columns = X | Y | Y right."""
     changed = Signal(str, dict)
 
-    PROPS = ["Title", "Scale", "From / To", "Step / minor", "Numbers / dec.", "Rev. / colour / gap", "|value|",
+    PROPS = ["Title", "Title font", "Scale", "From / To", "Step / minor", "Numbers / dec.", "Rev. / colour / gap", "|value|",
              "Ticks"]
     FORMATS = [("numbers: auto", None), ("0.001", "decimal"), ("1E−3", "sci"), ("10⁻³", "pow10")]
 
@@ -624,7 +635,11 @@ class AxesGrid(QGroupBox):
                 "format": _combo(self.FORMATS), "numbers": QCheckBox("show"),
                 "gap": _auto_spin(0, 40, 0.5, 1, " mm"),
                 "ticks": QPushButton("Ticks…"),
+                "tsize": QLineEdit(), "tbold": _combo(BOLD_CHOICES),   # UI-05
             }
+            d["tsize"].setPlaceholderText("auto pt")
+            d["tsize"].setToolTip("axis title size in pt (empty = rule value)")
+            d["tbold"].setToolTip("axis title bold or regular (auto = the style: bold)")
             d["ticks"].setToolTip("direction, top/right ticks, number size and rotation, grid, custom ticks "
                                   "(Origin's axis dialog)")
             d["ticks"].clicked.connect(lambda _=False, k=key, n=name: self._ticks_dialog(k, n))
@@ -656,7 +671,7 @@ class AxesGrid(QGroupBox):
                 for x in ws:
                     h.addWidget(x)
                 return box
-            cells = [d["title"], d["scale"], pair(d["from"], d["to"]), pair(d["major"], d["minor"]),
+            cells = [d["title"], pair(d["tsize"], d["tbold"]), d["scale"], pair(d["from"], d["to"]), pair(d["major"], d["minor"]),
                      pair(d["format"], d["decimals"], d["numbers"]), pair(d["reverse"], d["color"], d["gap"]),
                      d["absolute"], d["ticks"]]
             for r, cell in enumerate(cells):
@@ -668,7 +683,7 @@ class AxesGrid(QGroupBox):
             t.setInterval(700)
             t.timeout.connect(lambda k=key: self._emit(k))
             self._timers[key] = t
-            for k2 in ("title", "from", "to", "major"):
+            for k2 in ("title", "from", "to", "major", "tsize"):
                 d[k2].textEdited.connect(lambda _=None, tt=t: tt.start())
                 d[k2].editingFinished.connect(lambda k=key, tt=t: (tt.stop(), self._emit(k)))
             d["format"].currentIndexChanged.connect(lambda _=0, k=key: self._emit(k))
@@ -677,6 +692,7 @@ class AxesGrid(QGroupBox):
             d["gap"].setKeyboardTracking(False)
             d["scale"].currentIndexChanged.connect(lambda _=0, k=key: self._emit(k))
             d["absolute"].currentIndexChanged.connect(lambda _=0, k=key: self._emit(k))
+            d["tbold"].currentIndexChanged.connect(lambda _=0, k=key: self._emit(k))
             d["minor"].valueChanged.connect(lambda _=0, k=key: self._emit(k))
             d["decimals"].valueChanged.connect(lambda _=0, k=key: self._emit(k))
             d["reverse"].toggled.connect(lambda _=False, k=key: self._emit(k))
@@ -717,6 +733,7 @@ class AxesGrid(QGroupBox):
                 "format": d["format"].currentData(),
                 "tick_labels": None if d["numbers"].isChecked() else False,
                 "title_offset_mm": _auto_value(d["gap"]),
+                "title_size": _num(d["tsize"].text()), "title_bold": d["tbold"].currentData(),
                 **{k: self.tick_opts[key].get(k) for k in TICK_KEYS}}
 
     def _ticks_dialog(self, key, name):
@@ -729,7 +746,7 @@ class AxesGrid(QGroupBox):
     def _emit(self, key):
         d = self.w[key]
         bad = False
-        for k in ("from", "to", "major"):        # a number still being typed ("1e-") waits; a wrong one is red
+        for k in ("from", "to", "major", "tsize"):   # a number still being typed ("1e-") waits; a wrong one is red
             txt = d[k].text().strip()
             wrong = bool(txt) and _num(txt) is None
             d[k].setStyleSheet("border: 1px solid #c00;" if wrong else "")
@@ -756,6 +773,8 @@ class AxesGrid(QGroupBox):
             put(d["from"], rng[0] if rng else None)
             put(d["to"], rng[1] if rng else None)
             put(d["major"], a.get("major"))
+            put(d["tsize"], a.get("title_size"))
+            d["tbold"].setCurrentIndex(max(0, d["tbold"].findData(a.get("title_bold"))))
             d["scale"].setCurrentIndex(max(0, d["scale"].findData(a.get("scale"))))
             d["absolute"].setCurrentIndex(max(0, d["absolute"].findData(a.get("absolute"))))
             d["format"].setCurrentIndex(max(0, d["format"].findData(a.get("format"))))
@@ -770,7 +789,7 @@ class AxesGrid(QGroupBox):
             for x in widgets:
                 x.blockSignals(False)
 
-    CELL_ONLY = ("title", "major", "reverse", "numbers", "gap")   # what a colour map uses (U-001)
+    CELL_ONLY = ("title", "major", "reverse", "numbers", "gap", "tsize", "tbold")   # what a colour map uses (U-001)
 
     def cells_mode(self, on: bool):
         """Colour maps (heatmap) have names, not a number scale: the rows that mean nothing there are greyed."""
@@ -817,11 +836,11 @@ class AxesGrid(QGroupBox):
             self.tick_opts[key] = {}
             self.w[key]["ticks"].setText("Ticks…")
         for d in self.w.values():
-            for k in ("title", "from", "to", "major"):
+            for k in ("title", "from", "to", "major", "tsize"):
                 d[k].blockSignals(True)
                 d[k].clear()
                 d[k].blockSignals(False)
-            for k in ("scale", "absolute"):
+            for k in ("scale", "absolute", "tbold"):
                 d[k].blockSignals(True)
                 d[k].setCurrentIndex(0)
                 d[k].blockSignals(False)

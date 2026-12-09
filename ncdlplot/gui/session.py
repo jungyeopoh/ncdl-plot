@@ -41,7 +41,8 @@ LEGEND_KEYS = ("loc", "frame", "pos_mm", "fill", "frame_color", "frame_width", "
 # O-026: the legend dict may also hold "hide" and "order" (lists of entry labels)
 AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals", "color", "absolute",
              "title_offset_mm", "format", "tick_labels",
-             "first_major", "tick_dir", "opposite", "label_rotation", "label_size", "grid", "ticks", "tick_texts")
+             "first_major", "tick_dir", "opposite", "label_rotation", "label_size", "grid", "ticks", "tick_texts",
+             "label_bold", "title_size", "title_bold")
 SERIES_KEYS = ("visible", "kind", "color", "marker", "marker_size", "marker_edge_width", "marker_fill",
                "line_style", "line_width", "axis", "label", "fit", "fit_range", "fit_text", "stat", "bins",
                "hist_norm", "box_group", "box_points", "marker_edge_color", "connect", "yerr", "xerr",
