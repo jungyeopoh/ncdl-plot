@@ -1,4 +1,10 @@
-# Improvement loop protocol (read at every wake-up)
+# Improvement loop protocol
+
+**Since 2026-12-09 the loop runs as the `ncdl-plot-loop` skill:** one run of 30-60 min each time the PI calls it,
+planned by Claude Fable 5.2 (1-3 items) and implemented by Claude Opus 5.5 (effort high/xhigh), checked, committed
+to `nightly`, logged and reported in Korean. No scheduled wake-ups unless the PI asks. The sections below on
+wake-ups, intervals and runners are kept for history; cycle rules, gates and the Never list still apply.
+
 
 The PI wants hands-off progress until they give feedback. Each wake-up runs cycles until
 its budget is used, then schedules the next wake-up. Talk to the PI in Korean; code in English.

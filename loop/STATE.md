@@ -1,18 +1,22 @@
 # Loop state
 
 - Version: 0.1.0.dev10 (rules v0.1)
-- Runner: CAU work PC session (device "jungyeop", PI folder F:\_Ongoing Projects\_Claude 작업공간). The home-PC chat
-  ran self-directed cycles 10-31 until 09:30 KST 2026-11-22 and then stopped (session reset). See loop/CONTROL.md.
-- Storage: GitHub `jungyeopoh/ncdl-plot` (private). Loop works on `nightly`; `main` = last PI-approved state.
-  Local clone `/home/claude/ncdl-plot`, backup bundle `/mnt/user-data/outputs/ncdl-plot.bundle`.
-- PI files (never committed): `samples/private/FigureSet/*.pptx` (8 figure sets, 573 Origin graph objects) and
-  `samples/private/RawData/**.xls` (280 Keithley 4200 exports). If the container was reset, stage them again from
-  the connected folder `_General/ncdl_plot_Example` (device_stage_files) and copy into samples/private/.
-- Gates: 165 tests pass (incl. tests/test_layers.py import rule); tools/snapshot.py for refactors; (incl. headless GUI, private Keithley check when samples/private exists); bench 28/28 clean;
-  Windows build: tests green; exe self-test (CAU) found builds before 2b21360 missed ncdlplot.gui; fixed 09:12,
-  use artifacts from 2b21360 or later.
+- Mode (12/09): `ncdl-plot-loop` skill, one run per PI call; Fable 5.2 plans, Opus 5.5 implements. See loop/CONTROL.md.
+- Runner: the claude.ai project chat the PI calls the skill from; PI PC desktop-108s0t0, folder
+  C:\Users\PC\Desktop\_Claude작업공간 (samples in _General\ncdl_plot_Example: 8 figure-set PPTs + Keithley RawData).
+- Storage: GitHub `jungyeopoh/ncdl-plot` (private). Loop works on `nightly`; `main` = last PI-approved state (11/22).
+- PI files (never committed): stage into `samples/private/` from the PI folder when a run needs them.
+- Gates (12/09 baseline): 204 passed + 2 skipped (private samples absent), bench 32/32, snapshot baseline 149 cases.
 - Fonts here: Liberation Sans Bold (Arial not installed in the workspace; Windows PCs have Arial).
+- Last build delivered: 3e6af74 (11/24). Builds only on request.
 
+## Next 3
+(updated at the end of each run)
+1. O-026 legend entries (rename, hide, reorder, columns)
+2. UI-04 text helper rest, UI-05 per-axis fonts
+3. UI-03 drag on the preview
+
+## History (before 12/09)
 ## Done today by the home chat (cycles 10-31)
 Bars + category axis (B-012), fits incl. PPF double exp (B-014), CDF/histogram (B-015), heatmap (B-019), stacked
 spectra (B-013), names at the curves (B-010), paste from Excel (B-011), batch export (B-018), Excel sheet pick
