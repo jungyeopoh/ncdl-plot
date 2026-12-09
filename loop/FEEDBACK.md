@@ -73,3 +73,8 @@ Example:
 
 ## 2026-11-27 01:44 (chat)
 - 일시정지. Pending wake-up (02:30) disabled. Resume when the PI says so; next item O-026 legend entries.
+
+## 2026-12-09 15:23 (chat, -> F-032)
+- The layer_current figure (four current columns, no X column) is RTN data: the current changes at every read. It came out
+  as a zigzag scatter because the first column was taken as X; with no X label the columns should be plotted against
+  the read number. Run more cycles.
