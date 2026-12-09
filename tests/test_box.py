@@ -43,10 +43,10 @@ def test_window_box_per_column_without_x(tmp_path):
     from ncdlplot.gui.session import Session
     s = Session()
     s.load(SYN / "layer_current.csv")
-    s.set_role("1st Layer (nA)", "y")                     # every column is a group of values, no X
+    s.set_role("1st Layer (nA)", "y")                     # every column is a group of values, no X (F-032: default)
     s.build()
     for ser in s.spec.series:
         s.set_series(ser.y, kind="box", box_group="series", box_points=True)
     spec = s.build()
-    assert spec.x.title == "" and spec.legends == [] and all(x.x == "Row number" for x in spec.series)
+    assert spec.x.title == "" and spec.legends == [] and all(x.x == "Read number" for x in spec.series)
     s.render()

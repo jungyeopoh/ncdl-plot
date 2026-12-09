@@ -69,8 +69,8 @@ def test_the_window_starts_custom_from_the_current_place(qtbot=None):
 
 
 # ---------------------------------------------------------------- O-026: columns, title, hide, reorder
-LAYERS = SYN / "layer_current.csv"            # three curves: 2nd, 3rd, 4th Layer
-A, B, C = "2nd Layer", "3rd Layer", "4th Layer"
+LAYERS = SYN / "layer_current.csv"            # F-032: four curves vs read number: 1st .. 4th Layer
+Z, A, B, C = "1st Layer", "2nd Layer", "3rd Layer", "4th Layer"
 
 
 def _session():
@@ -88,25 +88,25 @@ def _mpl_legend(s):
 
 def test_hide_and_order_pick_the_entries():
     s = _session()
-    assert _mpl_legend(s)[1] == [A, B, C]
-    s.set_legend_entries([(A, True), (B, False), (C, True)])
-    assert s.legend == {"hide": [B]} and _mpl_legend(s)[1] == [A, C]
-    s.set_legend_entries([(C, True), (A, True), (B, False)])
-    assert _mpl_legend(s)[1] == [C, A]
-    assert s.legend_entry_states() == [(C, True), (A, True), (B, False)]
+    assert _mpl_legend(s)[1] == [Z, A, B, C]
+    s.set_legend_entries([(Z, True), (A, True), (B, False), (C, True)])
+    assert s.legend == {"hide": [B]} and _mpl_legend(s)[1] == [Z, A, C]
+    s.set_legend_entries([(C, True), (A, True), (Z, True), (B, False)])
+    assert _mpl_legend(s)[1] == [C, A, Z]
+    assert s.legend_entry_states() == [(C, True), (A, True), (Z, True), (B, False)]
 
 
 def test_stale_labels_are_ignored():
     s = _session()
     s.legend = {"hide": ["gone"], "order": ["also gone", C]}
-    assert _mpl_legend(s)[1] == [C, A, B]
+    assert _mpl_legend(s)[1] == [C, Z, A, B]
 
 
 def test_columns_and_title():
     s = _session()
     s.legend = {"ncol": 2, "title": "Layer"}
     leg, texts = _mpl_legend(s)
-    assert leg._ncols == 2 and leg.get_title().get_text() == "Layer" and texts == [A, B, C]
+    assert leg._ncols == 2 and leg.get_title().get_text() == "Layer" and texts == [Z, A, B, C]
 
 
 def test_undo_preset_and_ncdl_keep_the_legend(tmp_path):
@@ -116,24 +116,24 @@ def test_undo_preset_and_ncdl_keep_the_legend(tmp_path):
     before = s.snapshot()
     s.legend = {"ncol": 2, "title": "Layer", "hide": [B], "order": [C, A]}
     want = _mpl_legend(s)
-    assert want[1] == [C, A]
+    assert want[1] == [C, A, Z]
     after = s.snapshot()
     s.restore(before)
-    assert _mpl_legend(s)[1] == [A, B, C]
+    assert _mpl_legend(s)[1] == [Z, A, B, C]
     s.restore(after)
-    assert _mpl_legend(s)[1] == [C, A]
+    assert _mpl_legend(s)[1] == [C, A, Z]
     t = Session()                                  # preset round trip
     t.apply_preset(presets.load(presets.save(s.preset_from_current("legend O-026"), tmp_path)))
     t.load(LAYERS)
     leg, texts = _mpl_legend(t)
-    assert texts == [C, A] and leg._ncols == 2 and leg.get_title().get_text() == "Layer"
+    assert texts == [C, A, Z] and leg._ncols == 2 and leg.get_title().get_text() == "Layer"
     u = Session()                                  # .ncdl re-open, and still editable there
     u.open_ncdl(s.save_ncdl(tmp_path / "fig.ncdl"))
     leg, texts = _mpl_legend(u)
-    assert texts == [C, A] and leg._ncols == 2 and leg.get_title().get_text() == "Layer"
-    assert u.legend_entry_states() == [(C, True), (A, True), (B, False)]
-    u.set_legend_entries([(A, True), (B, True), (C, True)])
-    assert _mpl_legend(u)[1] == [A, B, C]
+    assert texts == [C, A, Z] and leg._ncols == 2 and leg.get_title().get_text() == "Layer"
+    assert u.legend_entry_states() == [(C, True), (A, True), (Z, True), (B, False)]
+    u.set_legend_entries([(Z, True), (A, True), (B, True), (C, True)])
+    assert _mpl_legend(u)[1] == [Z, A, B, C]
 
 
 def test_window_controls(monkeypatch):
@@ -151,17 +151,17 @@ def test_window_controls(monkeypatch):
     w.leg_title.editingFinished.emit()
 
     def pick(dlg):                                 # untick B, move C to the top, OK
-        dlg.list.item(1).setCheckState(Qt.Unchecked)
-        dlg.list.setCurrentRow(2)
-        dlg.move(-1)
-        dlg.move(-1)
+        dlg.list.item(2).setCheckState(Qt.Unchecked)
+        dlg.list.setCurrentRow(3)
+        for _ in range(3):
+            dlg.move(-1)
         return QDialog.Accepted
     monkeypatch.setattr(LegendEntriesDialog, "exec", pick)
     w._last_push = 0.0                             # a separate undo step
     w.edit_legend_entries()
     assert w.leg_entries.text() == "Entries (1 hidden)"
     L = w.session.spec.legends[0]
-    assert L.ncol == 2 and L.title == "Layer" and [e.label for e in L.entries] == [C, A]
+    assert L.ncol == 2 and L.title == "Layer" and [e.label for e in L.entries] == [C, Z, A]
     w.undo()                                       # entries back; columns and title stay
     assert w.leg_entries.text() == "Entries\u2026" and w.session.spec.legends[0].entries == "auto"
     assert w.leg_ncol.value() == 2 and w.leg_title.text() == "Layer"

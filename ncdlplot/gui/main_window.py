@@ -1087,6 +1087,9 @@ class MainWindow(QMainWindow):
         self.table.setColumnWidth(3, 78)
         self.table.verticalHeader().setVisible(False)
         cb.addWidget(self.table)
+        self.row_note = QLabel()            # F-032: no column is X -> say what X is
+        self.row_note.setVisible(False)
+        cb.addWidget(self.row_note)
         cb.addStretch()
         gv.addWidget(cols_box)
         self.axes = AxesGrid()
@@ -1364,6 +1367,13 @@ class MainWindow(QMainWindow):
         fm = self.table.fontMetrics()
         self.table.setColumnWidth(0, min(max([fm.horizontalAdvance(c.name) + 18 for c in cols] + [90]), 220))
         self._building = False
+        self.update_row_note()
+
+    def update_row_note(self):
+        """F-032: with no X column the curves are drawn against the row index; say so under the table."""
+        name = self.session.row_x() if any(v == "y" for v in self.session.roles.values()) else None
+        self.row_note.setText(f"X: {name} (row index)" if name else "")
+        self.row_note.setVisible(bool(name) and not getattr(self.session, "heatmap", False))
 
     def sync_roles(self):
         self._building = True
@@ -1373,6 +1383,7 @@ class MainWindow(QMainWindow):
             w.setCurrentIndex(w.findData(self.session.roles.get(c.name, "none")))
             w.blockSignals(False)
         self._building = False
+        self.update_row_note()
 
     def on_role(self, col, role):
         if self._building:

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ..core import preset as presets
 from ..core import recipe
-from ..core.auto import assign_roles, stack_offsets
+from ..core.auto import READ_NUMBER, assign_roles, read_number_ys, stack_offsets
 from ..core.preset import ColumnPick, Preset
 from ..core.renderer import RenderResult, auto_entries, pick_entries
 from ..core.spec import Arrow, Axis, FigureSpec, FrameStyle, Legend, RefLine, Series, Shade, Size, Text
@@ -84,6 +84,7 @@ class Session:
         self.preset: Preset | None = None
         self.fixed: FigureSpec | None = None   # a saved figure being re-edited (B-026)
         self.annotations: dict = empty_annotations()   # O-003: texts, reference lines, shades, arrows
+        self.read_number = False             # F-032: no X column -> X is "Read number" (else "Row number")
 
     # ------------------------------------------------------------ data
     def load(self, path, sheet=None) -> None:
@@ -96,6 +97,8 @@ class Session:
             if c.features.get("error") and self.roles[c.name] == "none":
                 self.roles[c.name] = "yerr"
         self.heatmap = is_matrix(self.df)      # B-019: confusion-matrix tables open as a heatmap
+        # F-032: readings with no X column (RTN) are plotted against the read number, not the row number
+        self.read_number = bool(read_number_ys(self.columns, "matrix" if self.heatmap else "columns"))
         self.stack = None
         self.heatmap_norm = "none"
         self.heatmap_opts = {}
@@ -305,6 +308,12 @@ class Session:
             if c.name in formulas:
                 c.role = "formula"
 
+    def row_x(self) -> str | None:
+        """Name of the X used when no column is X (the row formula), or None when a column is X."""
+        if any(v == "x" for v in self.roles.values()):
+            return None
+        return READ_NUMBER if self.read_number else ROW_COLUMN
+
     def quantity(self, col: str) -> str:
         return self.quantities.get(col) or next(c.quantity for c in self.columns if c.name == col)
 
@@ -428,8 +437,8 @@ class Session:
         y2 = [k for k, v in self.roles.items() if v == "y2"]
         formulas = dict(self.formulas or {})
         if not x and ys:                          # no X: plot against the row number (Origin does the same)
-            x = ROW_COLUMN
-            formulas[ROW_COLUMN] = "row"
+            x = self.row_x()
+            formulas[x] = "row"
         if not x or not ys:
             raise ValueError("Choose one X column and at least one Y column")
 

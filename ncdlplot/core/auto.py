@@ -22,6 +22,25 @@ from .recipe import leakage_look
 from .spec import Axis, Condition, DataSource, FigureSpec, Heatmap, Legend, Series, Size
 
 
+READ_NUMBER = "Read number"   # F-032: X of tables with no X column (RTN reads): the row formula, 1..N
+_NO_TRACE = ("count", "time", "category", "unknown")
+
+
+def read_number_ys(cols: list[ColumnInfo], kind: str = "columns") -> list[str]:
+    """F-032 (PI): columns that are all readings of one quantity (RTN: "1st..4th Layer (nA)"), with no
+    column that could be X, are plotted against the read number. Returns those columns, else []."""
+    if kind == "matrix":
+        return []
+    free = [c for c in cols if not any(c.features.get(k) for k in ("constant", "flag", "skip", "error"))]
+    if not free or any(c.features.get("categorical") for c in free):
+        return []
+    if len({(c.quantity, c.unit) for c in free}) != 1 or free[0].quantity in _NO_TRACE:
+        return []
+    if any(c.features.get(k) for c in free for k in ("x_hint", "sweep", "monotonic", "repeating")):
+        return []
+    return [c.name for c in free]
+
+
 def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | None = None,
                  group: str | None = None, y2: list[str] | None = None) -> list[ColumnInfo]:
     auto_y = y is None
@@ -32,6 +51,12 @@ def assign_roles(cols: list[ColumnInfo], x: str | None = None, y: list[str] | No
         elif c.features.get("flag"):
             c.role = "flag"
     free = [c for c in cols if c.role == "unused" and not c.features.get("skip") and not c.features.get("error")]
+    trace = read_number_ys(cols) if x is None and y is None and group is None and y2 is None else []
+    if trace:                    # F-032: every column is Y; X is the read number (no column has role X)
+        for c in cols:
+            if c.name in trace:
+                c.role = "y"
+        return cols
     if x is None:
         def xkey(c):
             pref = X_PREFERENCE.index(c.quantity) if c.quantity in X_PREFERENCE else len(X_PREFERENCE)
@@ -133,6 +158,13 @@ def auto_spec(ds: DataSet, x: str | None = None, y: list[str] | None = None,
             c.quantity, c.confidence = quantities[c.name], 1.0
         if not c.unit and c.quantity in ("voltage", "current"):
             c.unit = QUANTITIES[c.quantity][1]  # instrument names (GateV, Id) are in SI base units
+    if x is None and y is None and group is None and y2 is None and read_number_ys(cols, ds.kind):
+        x, y = READ_NUMBER, read_number_ys(cols)       # F-032: readings in file order -> vs read number
+        formulas = {**(formulas or {}), READ_NUMBER: "row"}
+    if x == READ_NUMBER and x not in df.columns and (formulas or {}).get(x) == "row":
+        df = df.assign(**{x: np.arange(1, len(df) + 1, dtype=float)})    # the row formula, as io/formulas
+    if x == READ_NUMBER and not any(c.name == x for c in cols):
+        cols.append(ColumnInfo(x, x, "", "count", 1.0, features={"integer": True, "monotonic": True}))
     assign_roles(cols, x=x, y=y, group=group, y2=y2)
     xc = next(c for c in cols if c.role == "x")
     ycs = [c for c in cols if c.role == "y"]
@@ -191,7 +223,10 @@ def auto_spec(ds: DataSet, x: str | None = None, y: list[str] | None = None,
     # Pulse/cycle data keep symbols only; spectra and long time traces stay lines.
     base_k = (size or Size()).base_pt / 15
     every = 1
-    if xc.quantity == "count" and n_pts <= 400:
+    read_x = xc.name == READ_NUMBER and (formulas or {}).get(READ_NUMBER) == "row"
+    if read_x:                   # F-032: a trace of readings, as a time trace (not the count -> scatter rule)
+        kind = "line" if n_pts > 40 else "line+symbol"
+    elif xc.quantity == "count" and n_pts <= 400:
         kind = "scatter"
     elif xc.quantity in ("wavenumber", "energy", "wavelength") or (xc.quantity == "time" and n_pts > 40):
         kind = "line"
@@ -288,7 +323,7 @@ def auto_spec(ds: DataSet, x: str | None = None, y: list[str] | None = None,
             return f"{sym} (a.u.)"
         return f"{sym} ({unit})" if unit else sym
 
-    xa = Axis(title=title(xc, xunit), scale="log" if xlog else "linear",
+    xa = Axis(title=READ_NUMBER if read_x else title(xc, xunit), scale="log" if xlog else "linear",
               reverse=xc.quantity == "energy")
     multi_y = len(ycs) > 1 and (gc is None or any(c.features.get("secondary") for c in ycs))
     ya = Axis(title=title(ycs[0], yunit, multi=multi_y), scale="log" if ylog else "linear",
