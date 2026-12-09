@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0.dev12 (2026-12-09, nightly, skill run 2)
+- RTN / repeated reads (F-032, PI 12/09): a table with no X column whose columns are all one quantity (e.g. currents of
+  four layers) is drawn as one curve per column against "Read number" (1..N); the Data columns table says
+  "X: Read number (row index)". Picking an X by hand gives the old plot.
+- Text helper inserts (symbols, x₂, x²) apply at once, also inside a curve-name cell (UI-07).
+- Legend Entries dialog shows names with sub/superscripts and Greek (UI-06).
+
 ## 0.1.0.dev11 (2026-12-09, nightly, first run of the ncdl-plot-loop skill)
 - Legend entries (O-026, Origin's legend dialog): number of columns, legend title, hide single entries and
   reorder them in an "Entries..." dialog (tick = shown, drag or Up/Down); the button says how many are hidden.
