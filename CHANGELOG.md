@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0.dev11 (2026-12-09, nightly, first run of the ncdl-plot-loop skill)
+- Legend entries (O-026, Origin's legend dialog): number of columns, legend title, hide single entries and
+  reorder them in an "Entries..." dialog (tick = shown, drag or Up/Down); the button says how many are hidden.
+- Axis fonts (UI-05): "Title font" row per axis (size, auto / bold / regular); number weight in Ticks...
+- Text helper (UI-04): the αβ menu has Symbols (°, ±, ×, Ω, ≈, ·); it types into curve names in the Plots
+  table, the legend title and the Annotations dialog (own helper row).
+- Default figures unchanged (snapshot: 149 figures pixel-identical).
+
 ## 0.1.0.dev10 (2026-11-24, nightly, Origin parity from the PI's figure sets)
 - Axes panel (F-029): changes apply while typing (no Enter), wrong numbers turn red; the grid shows what a preset
   or file set; only one range end typed keeps the other automatic; Step on a log axis = decades between labels;

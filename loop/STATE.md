@@ -1,20 +1,20 @@
 # Loop state
 
-- Version: 0.1.0.dev10 (rules v0.1)
+- Version: 0.1.0.dev11 (rules v0.1)
 - Mode (12/09): `ncdl-plot-loop` skill, one run per PI call; Fable 5.2 plans, Opus 5.5 implements. See loop/CONTROL.md.
 - Runner: the claude.ai project chat the PI calls the skill from; PI PC desktop-108s0t0, folder
   C:\Users\PC\Desktop\_Claude작업공간 (samples in _General\ncdl_plot_Example: 8 figure-set PPTs + Keithley RawData).
 - Storage: GitHub `jungyeopoh/ncdl-plot` (private). Loop works on `nightly`; `main` = last PI-approved state (11/22).
 - PI files (never committed): stage into `samples/private/` from the PI folder when a run needs them.
-- Gates (12/09 baseline): 204 passed + 2 skipped (private samples absent), bench 32/32, snapshot baseline 149 cases.
+- Gates (12/09 after run SK-1): 219 passed + 2 skipped (private samples absent), bench 32/32, snapshot 149 cases pixel-identical.
 - Fonts here: Liberation Sans Bold (Arial not installed in the workspace; Windows PCs have Arial).
 - Last build delivered: 3e6af74 (11/24). Builds only on request.
 
 ## Next 3
-(updated at the end of each run)
-1. O-026 legend entries (rename, hide, reorder, columns)
-2. UI-04 text helper rest, UI-05 per-axis fonts
-3. UI-03 drag on the preview
+(updated at the end of each run; SK-1 12/09 did O-026, UI-05, UI-04)
+1. UI-03 drag legend / texts / arrows on the preview (writes pos_mm)
+2. O-025 copy / paste format between figures; O-024 data reader
+3. First "figure + raw data -> preset" when the PI sends a pair (skill section 6); UI-06/UI-07 small fixes
 
 ## History (before 12/09)
 ## Done today by the home chat (cycles 10-31)
