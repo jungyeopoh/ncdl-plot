@@ -60,3 +60,4 @@ CI fix, Korean manual. B-024 dropped (PI adds arrows in PPT). Default style valu
 - 2026-11-26 18:55 (CAU-18): UI-01 done (Ticks dialog). Next: UI-02 click the preview to edit. Next wake-up 22:30 KST.
 - 2026-11-26 22:55 (CAU-19): UI-02 done. Next: O-026 legend entries, UI-04 text helper. Next wake-up 02:30 KST.
 - 2026-11-27 01:44: paused by the PI; wake-up trig_01FfRH8MWx32QrZftQkQhuii disabled. On resume: O-026, then UI-04 rest, UI-05, UI-03.
+- 2026-12-13 14:00: PI asked for a build ("이제 좀 써먹게"). dev12 (231 tests, bench 32/32) built by CI ([build]) and delivered.

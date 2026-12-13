@@ -78,3 +78,6 @@ Example:
 - The layer_current figure (four current columns, no X column) is RTN data: the current changes at every read. It came out
   as a zigzag scatter because the first column was taken as X; with no X label the columns should be plotted against
   the read number. Run more cycles.
+
+## 2026-12-13 13:56 (chat)
+- Build once so he can start using it. -> dev12 [build].

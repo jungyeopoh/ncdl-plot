@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0.dev12 (2026-12-09, nightly, skill run 2)
+## 0.1.0.dev12 (2026-12-09, nightly, skill run 2; Windows build for the PI 2026-12-13)
 - RTN / repeated reads (F-032, PI 12/09): a table with no X column whose columns are all one quantity (e.g. currents of
   four layers) is drawn as one curve per column against "Read number" (1..N); the Data columns table says
   "X: Read number (row index)". Picking an X by hand gives the old plot.
