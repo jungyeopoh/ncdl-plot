@@ -41,6 +41,7 @@ Data columns의 **ƒ(x) Formula columns…**: 한 줄에 하나씩 `이름 = 식
 **Update selected**로 덮어쓰기. 내 프리셋은 `%USERPROFILE%\.ncdlplot\presets` (**Open preset folder**).
 프리셋은 열 이름이 아니라 **뜻**(게이트 전압, 드레인 전류, 게이트 전류 …)으로 열을 고르므로, 장비가 달라도 같은 프리셋이 맞습니다.
 쓸 수 없는 프리셋 파일은 목록 아래에 주황색으로 이유와 함께 표시됩니다.
+그림과 원시 데이터를 Claude(Claude Code)에게 주고 프리셋을 만들어 달라고 할 때의 요청 양식: `docs/PRESET_REQUEST_ko.md`.
 
 ## 5-4. 새 파일 형식 가르치기 (코드 없이 / 코드로)
 **File → Open my folder**를 누르면 내 폴더(`%USERPROFILE%\.ncdlplot`)가 열립니다. 프로그램을 업데이트해도 이 폴더는 그대로입니다.

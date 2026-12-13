@@ -43,6 +43,8 @@ lands in `~/.ncdlplot/presets/<name>.json`. To write or edit one by hand:
   marker_fill, marker_size, marker_edge_width, line_style, line_width, fit, fit_text, stat, bins, bar_width.
 - `axis`, `frame`, `legend`, `size` take the values of the Figure and Axes panels.
 - A preset that cannot be used is listed in orange under the preset list, with the reason.
+- Making a preset for someone from their target figure and raw data: follow `docs/PRESET_REQUEST_ko.md`
+  (request form in Korean for the requester; the last section is the work order for Claude).
 
 ## 2. A format file (new layout, no code)
 
