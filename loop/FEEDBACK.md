@@ -81,3 +81,7 @@ Example:
 
 ## 2026-12-13 13:56 (chat)
 - Build once so he can start using it. -> dev12 [build].
+
+## 2026-12-18 08:28 (project 'Mem RTN Autocorelation', chat)
+- "Ncdl plot loop 이거 써": make the RTN autocorrelation / AI-benefit figures with NCDL Plot. Done as six one-graph
+  specs on the Origin PI standard frame (74 x 60 mm, 11 pt); gaps found -> O-029 asymmetric error bars, O-030 auto legend.
