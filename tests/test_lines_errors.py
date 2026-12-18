@@ -61,3 +61,24 @@ def test_histogram_on_a_log_axis_uses_equal_log_width_bins(tmp_path):
                             x=Axis(title="G (S)", scale="log"), y=Axis(title="Count")))
     w = np.array([b.get_width() for b in res.ax.patches if b.get_gid() == "ncdl-bar"])
     assert np.allclose(w[1:] / w[:-1], w[1] / w[0])           # O-010: log-spaced bins
+
+
+def test_asymmetric_y_errors_plus_and_minus_columns(tmp_path):
+    """O-029: yerr = + error, yerr_minus = - error (Origin Plus / Minus columns), bars and band."""
+    spec = _spec(tmp_path, kind="scatter", yerr="ey", yerr_minus="ex", error_cap=0)
+    res = render(spec)
+    eb = [c for c in res.ax.containers if c.__class__.__name__ == "ErrorbarContainer"][0]
+    segs = eb.lines[2][0].get_segments()
+    lo = np.array([s[0][1] for s in segs])
+    hi = np.array([s[1][1] for s in segs])
+    y = np.array([1.0, 3.0, 2.0, 5.0, 4.0, 7.0, 6.0, 8.0])
+    assert np.allclose(y - lo, 0.2) and np.allclose(hi - y, 0.3)
+    band = render(_spec(tmp_path, kind="line", yerr="ey", yerr_minus="ex", error_style="band"))
+    poly = [c for c in band.ax.collections if c.__class__.__name__ in ("PolyCollection", "FillBetweenPolyCollection")]
+    v = poly[0].get_paths()[0].vertices
+    assert np.isclose(v[:, 1].min(), 1.0 - 0.2) and np.isclose(v[:, 1].max(), 8.0 + 0.3)
+
+
+def test_minus_column_without_plus_column_draws_nothing(tmp_path):
+    res = render(_spec(tmp_path, kind="scatter", yerr_minus="ex"))
+    assert not [c for c in res.ax.containers if c.__class__.__name__ == "ErrorbarContainer"]

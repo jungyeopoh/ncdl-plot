@@ -481,13 +481,15 @@ class SeriesMoreDialog(QDialog):
         self.edge = ColorButton(s.marker_edge_color, allow_auto=True)
         errs = [("—", None)] + [(c, c) for c in columns if c not in (s.x, s.y)]
         self.yerr = _combo(errs, s.yerr)
+        self.yerr_minus = _combo([("same as +", None)] + errs[1:], s.yerr_minus)   # O-029
         self.xerr = _combo(errs, s.xerr)
         self.style = _combo([("bars", "bars"), ("shaded band (y ± error)", "band")], s.error_style)
         self.cap = _auto_spin(0, 20, 0.5, 1)
         if s.error_cap is not None:
             self.cap.setValue(s.error_cap)
         for lab, w in (("Line joins points by", self.connect_box), ("Symbol outline colour", self.edge),
-                       ("Y error (±) column", self.yerr), ("X error (±) column", self.xerr),
+                       ("Y error (±, or +) column", self.yerr), ("Y error (−) column", self.yerr_minus),
+                       ("X error (±) column", self.xerr),
                        ("Errors drawn as", self.style), ("Cap length (pt)", self.cap)):
             f.addRow(lab, w)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -497,7 +499,8 @@ class SeriesMoreDialog(QDialog):
 
     def values(self) -> dict:
         return {"connect": self.connect_box.currentData(), "marker_edge_color": self.edge.color,
-                "yerr": self.yerr.currentData(), "xerr": self.xerr.currentData(),
+                "yerr": self.yerr.currentData(), "yerr_minus": self.yerr_minus.currentData(),
+                "xerr": self.xerr.currentData(),
                 "error_style": self.style.currentData(), "error_cap": _auto_value(self.cap)}
 
 

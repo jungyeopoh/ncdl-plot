@@ -1068,32 +1068,36 @@ def _err_column(df: pd.DataFrame, s: Series, col: str | None, factor: float, n: 
 
 def _draw_errors(target, s: Series, df: pd.DataFrame, x, y, k: float, ms: float) -> np.ndarray | None:
     """B-035 / O-007: ± error bars (y, and x when given) with caps in the series colour, or a shaded band
-    y ± error around the curve; returns y-e and y+e for the axis range."""
+    y ± error around the curve; O-029: a separate minus column makes y errors asymmetric.
+    Returns y - e(minus) and y + e(plus) for the axis range."""
     if s.stat != "none":
         return None
     ey = _err_column(df, s, s.yerr, s.y_factor, x.size)
+    ey_lo = _err_column(df, s, s.yerr_minus, s.y_factor, x.size) if ey is not None else None   # O-029
+    if ey_lo is None:
+        ey_lo = ey
     ex = _err_column(df, s, s.xerr, s.x_factor, x.size)
     if ey is None and ex is None:
         return None
     w = theme.AT15["ref_w"] * k
     zero = np.zeros_like(x)
-    ok = np.isfinite(x) & np.isfinite(y) & np.isfinite(ey if ey is not None else zero) & \
+    ok = np.isfinite(x) & np.isfinite(y) & np.isfinite(ey if ey is not None else zero) & np.isfinite(ey_lo if ey_lo is not None else zero) & \
         np.isfinite(ex if ex is not None else zero)
     bar = s.kind == "bar"      # on bars: black, drawn over the bar (a red bar with a red bar-error is invisible)
     color = theme.FRAME_COLOR if (bar and s.marker_fill == "filled") else s.color
     z = (s.z if s.z is not None else (2.5 if bar else 3)) + (0.1 if bar else -0.1)
     if s.error_style == "band" and ey is not None and not bar:
         order = np.argsort(x[ok], kind="stable") if s.kind == "scatter" else np.arange(int(ok.sum()))
-        xs_, lo, hi = x[ok][order], (y - ey)[ok][order], (y + ey)[ok][order]
+        xs_, lo, hi = x[ok][order], (y - ey_lo)[ok][order], (y + ey)[ok][order]
         target.fill_between(xs_, lo, hi, color=s.color, alpha=0.22, lw=0, zorder=z - 0.5)
     else:
         cap = s.error_cap if s.error_cap is not None else 0.6 * ms
-        target.errorbar(x[ok], y[ok], yerr=ey[ok] if ey is not None else None,
+        target.errorbar(x[ok], y[ok], yerr=np.vstack([ey_lo[ok], ey[ok]]) if ey is not None else None,
                         xerr=ex[ok] if ex is not None else None, fmt="none", ecolor=color, elinewidth=w,
                         capthick=w, capsize=cap, zorder=z)
     if ey is None:
         return None
-    return np.concatenate([y[ok] - ey[ok], y[ok] + ey[ok]])
+    return np.concatenate([y[ok] - ey_lo[ok], y[ok] + ey[ok]])
 
 
 def _logs(spec: FigureSpec, right: bool) -> tuple[bool, bool]:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0.dev13 (2026-12-18, nightly, RTN figure run)
+- Asymmetric error bars (O-029, Origin Plus / Minus columns): a curve can have a separate "Y error (−) column"
+  (Plots > More); the "Y error" column is then the + error. Works for bars and the shaded band.
+- Default figures unchanged (snapshot: 149 figures pixel-identical).
+
 ## 0.1.0.dev12 (2026-12-09, nightly, skill run 2; Windows build for the PI 2026-12-13)
 - RTN / repeated reads (F-032, PI 12/09): a table with no X column whose columns are all one quantity (e.g. currents of
   four layers) is drawn as one curve per column against "Read number" (1..N); the Data columns table says

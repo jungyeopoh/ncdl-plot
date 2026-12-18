@@ -78,6 +78,8 @@ class Series(Strict):
     arrows: Literal["none", "auto"] = "none"   # sweep-direction arrowheads on round-trip sweeps (B-006)
     axis: Literal["left", "right"] = "left"    # right = second y axis (B-005)
     yerr: Optional[str] = None                        # B-035: column with the ± error of y (same unit as y)
+    yerr_minus: Optional[str] = None                  # O-029: column with the - error of y (then yerr = the + error);
+                                                      # None = symmetric. Origin "Plus" / "Minus" error columns
     xerr: Optional[str] = None                        # O-007: column with the ± error of x
     error_style: Literal["bars", "band"] = "bars"     # O-007: band = shaded y ± error around the curve
     error_cap: Optional[float] = None                 # O-007: cap length in pt (None = from the symbol size, 0 = none)

@@ -45,7 +45,7 @@ AXIS_KEYS = ("title", "scale", "range", "major", "minor", "reverse", "decimals",
              "label_bold", "title_size", "title_bold")
 SERIES_KEYS = ("visible", "kind", "color", "marker", "marker_size", "marker_edge_width", "marker_fill",
                "line_style", "line_width", "axis", "label", "fit", "fit_range", "fit_text", "stat", "bins",
-               "hist_norm", "box_group", "box_points", "marker_edge_color", "connect", "yerr", "xerr",
+               "hist_norm", "box_group", "box_points", "marker_edge_color", "connect", "yerr", "yerr_minus", "xerr",
                "error_style", "error_cap")
 TEMPLATE_DIR = Path.home() / ".ncdlplot" / "templates"
 
