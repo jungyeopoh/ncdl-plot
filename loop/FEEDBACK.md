@@ -85,3 +85,7 @@ Example:
 ## 2026-12-18 08:28 (project 'Mem RTN Autocorelation', chat)
 - "Ncdl plot loop 이거 써": make the RTN autocorrelation / AI-benefit figures with NCDL Plot. Done as six one-graph
   specs on the Origin PI standard frame (74 x 60 mm, 11 pt); gaps found -> O-029 asymmetric error bars, O-030 auto legend.
+
+## 2026-12-22 13:37 (project 'memristor', chat)
+- "Ncdl plot loop 써서 플랏해서 ppt 만들어줘" with a 26-sheet Origin data export: plot every sheet with NCDL Plot and deliver a PPT.
+  Done as 40 one-graph specs on the Origin PI standard frame, two per slide at 140 %. Gap found -> O-031 legend wider than the frame.
